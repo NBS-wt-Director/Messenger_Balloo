@@ -174,7 +174,8 @@ model User {
   resolvedReports     Report[]         @relation("ReportResolver")
   bots                Bot[]            @relation("BotCreator")
   auditLogs           AuditLog[]
-  messageReactions    MessageReaction[]
+    messageReactions    MessageReaction[]
+    attachmentResponses AttachmentResponse[]
   messageReadCounts   MessageReadCount[]
   pushSubscriptions   PushSubscription[]
   verificationTokens  VerificationToken[]
@@ -486,9 +487,34 @@ model MessageAttachment {
 
   // Relations
   message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  responses AttachmentResponse[]
 
   @@index([messageId])
   @@map("message_attachments")
+}
+
+// ============================================================
+// Ответы на не-файловые вложения (тик. 1795894524)
+// ============================================================
+// Активный список, опрос, квиз, персонали — интерактивны: каждый участник
+// чата хранит свой набор выбранных индексов. Одна строка на пару
+// (вложение, пользователь); `selected` — массив индексов пунктов.
+model AttachmentResponse {
+  id           String   @id @default(cuid()) @db.VarChar(25)
+  attachmentId String
+  userId       String
+  selected     Int[]    @default([])
+  createdAt    BigInt   @default(0)
+  updatedAt    BigInt   @default(0)
+
+  // Relations
+  attachment MessageAttachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([attachmentId, userId])
+  @@index([attachmentId])
+  @@index([userId])
+  @@map("attachment_responses")
 }
 
 model MessageReaction {

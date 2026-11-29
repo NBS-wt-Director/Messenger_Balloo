@@ -271,6 +271,21 @@ export interface WsChatNotification {
 }
 
 /**
+ * Ответ на не-файловое вложение (тик. 1795894524): участник отметил пункт
+ * активного списка / проголосовал в опросе. `counts` — счётчики по индексам
+ * пунктов, `total` — сколько участников уже ответили. Рассылается в комнату
+ * чата, чтобы у остальных обновлялись проценты и отметки.
+ */
+export interface WsAttachmentResponded {
+  type: 'attachment.responded';
+  chatId: string;
+  messageId: string;
+  attachmentId: string;
+  counts: number[];
+  total: number;
+}
+
+/**
  * Уведомление для морзе-тикера подвала и колокольчика (тик. 1795677854):
  * `source` — что случилось (чат/группа/контакт/приглашение/вызов/обновление),
  * `body` — тело для правого тикера.
@@ -350,6 +365,7 @@ export type WsOutgoingMessage =
   | WsStoryViewBroadcast
   | WsReactionUpdate
   | WsChatNotification
+  | WsAttachmentResponded
   | WsNotificationNew
   | WsCallIncoming
   | WsCallAnswered

@@ -187,6 +187,7 @@ POST /api/admin/users/:id/unban
 POST /api/admin/versions
 POST /api/archive/:id
 POST /api/archive/:id/restore
+POST /api/attachments/:id/respond
 POST /api/auth/2fa/disable
 POST /api/auth/2fa/enable
 POST /api/auth/2fa/send-code

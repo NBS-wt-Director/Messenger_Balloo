@@ -378,4 +378,195 @@ describe('Messages API', () => {
       }
     });
   });
+
+  // Тик. 1795894524: интерактивные ответы на не-файловые вложения.
+  describe('ответы на не-файловые вложения', () => {
+    it('list_active: toggle пункта сохраняется и отдаётся в истории', async () => {
+      const user = await registerTestUser();
+      const chatId = await createChatAndGetId(user.accessToken);
+
+      const msgRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'list_active',
+          content: '',
+          attachments: [{ type: 'list_active', url: '', data: { title: 'Дела', items: ['Хлеб', 'Молоко', 'Сыр'] } }],
+        });
+      expect(msgRes.status).toBe(201);
+      const attachmentId = msgRes.body.attachments[0].id;
+      // sendMessage отдаёт emptyResponses (пустые массивы, клиент строит UI по data.items.length)
+      expect(msgRes.body.attachments[0].responses).toMatchObject({
+        counts: [],
+        mine: [],
+        total: 0,
+        interactive: true,
+      });
+
+      const pick = await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ itemIndex: 1 });
+      expect(pick.status).toBe(200);
+      expect(pick.body).toMatchObject({
+        attachmentId,
+        mine: [1],
+        counts: [0, 1, 0],
+        total: 1,
+      });
+
+      // Повторный клик — снимает отметку, но запись остаётся (total=1, counts=[0,0,0])
+      const unpick = await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ itemIndex: 1 });
+      expect(unpick.status).toBe(200);
+      expect(unpick.body).toMatchObject({ mine: [], counts: [0, 0, 0], total: 1 });
+
+      const history = await request(app)
+        .get(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+      const msg = history.body.messages.find((m: any) => m.id === msgRes.body.id);
+      // После снятия: counts обнулились, total=1 (участник оставил запись), mine=[]
+      expect(msg.attachments[0].responses).toMatchObject({ counts: [0, 0, 0], mine: [], total: 1 });
+    });
+
+    it('poll: одиночный выбор заменяется, multiple — накапливается', async () => {
+      const user = await registerTestUser();
+      const chatId = await createChatAndGetId(user.accessToken);
+
+      const single = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'poll',
+          content: '',
+          attachments: [{ type: 'poll', url: '', data: { question: 'Q', options: ['A', 'B', 'C'], multiple: false } }],
+        });
+      const singleId = single.body.attachments[0].id;
+
+      await request(app)
+        .post(`/api/attachments/${singleId}/respond`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ itemIndex: 0 });
+      const replaced = await request(app)
+        .post(`/api/attachments/${singleId}/respond`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ itemIndex: 2 });
+      expect(replaced.body).toMatchObject({ mine: [2], counts: [0, 0, 1], total: 1 });
+
+      const multi = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'poll',
+          content: '',
+          attachments: [{ type: 'poll', url: '', data: { question: 'Q2', options: ['A', 'B', 'C'], multiple: true } }],
+        });
+      const multiId = multi.body.attachments[0].id;
+      await request(app)
+        .post(`/api/attachments/${multiId}/respond`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ itemIndex: 0 });
+      const multiRes = await request(app)
+        .post(`/api/attachments/${multiId}/respond`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ itemIndex: 2 });
+      expect(multiRes.body).toMatchObject({ mine: [0, 2], counts: [1, 0, 1], total: 1 });
+    });
+
+    it('агрегирует ответы разных участников и отдаёт mine для каждого', async () => {
+      const user1 = await registerTestUser();
+      const user2 = await registerTestUser();
+      const chatId = await createChatAndGetId(user1.accessToken);
+
+      // Добавляем user2 в чат
+      await request(app)
+        .post(`/api/chats/${chatId}/members`)
+        .set('Authorization', `Bearer ${user1.accessToken}`)
+        .send({ memberId: user2.id });
+
+      const msgRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user1.accessToken}`)
+        .send({
+          type: 'poll',
+          content: '',
+          attachments: [{ type: 'poll', url: '', data: { question: 'Q', options: ['Да', 'Нет'], multiple: false } }],
+        });
+      const attachmentId = msgRes.body.attachments[0].id;
+
+      await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${user1.accessToken}`)
+        .send({ itemIndex: 0 });
+      await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${user2.accessToken}`)
+        .send({ itemIndex: 1 });
+
+      const history1 = await request(app)
+        .get(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user1.accessToken}`);
+      const history2 = await request(app)
+        .get(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user2.accessToken}`);
+
+      const msg1 = history1.body.messages.find((m: any) => m.id === msgRes.body.id);
+      const msg2 = history2.body.messages.find((m: any) => m.id === msgRes.body.id);
+      expect(msg1.attachments[0].responses).toMatchObject({ counts: [1, 1], total: 2, mine: [0] });
+      expect(msg2.attachments[0].responses).toMatchObject({ counts: [1, 1], total: 2, mine: [1] });
+    });
+
+    it('отказывает не-участнику и на некорректный индекс', async () => {
+      const owner = await registerTestUser();
+      const stranger = await registerTestUser();
+      const chatId = await createChatAndGetId(owner.accessToken);
+
+      const msgRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({
+          type: 'list_active',
+          content: '',
+          attachments: [{ type: 'list_active', url: '', data: { title: 'T', items: ['A', 'B'] } }],
+        });
+      const attachmentId = msgRes.body.attachments[0].id;
+
+      const forbidden = await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${stranger.accessToken}`)
+        .send({ itemIndex: 0 });
+      expect(forbidden.status).toBe(403);
+
+      const badIndex = await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ itemIndex: 5 });
+      expect(badIndex.status).toBe(400);
+    });
+
+    it('list_passive не принимает ответы, но отдаёт responses.interactive=false', async () => {
+      const user = await registerTestUser();
+      const chatId = await createChatAndGetId(user.accessToken);
+
+      const msgRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'list_passive',
+          content: '',
+          attachments: [{ type: 'list_passive', url: '', data: { title: 'Список', items: ['A', 'B'] } }],
+        });
+      const attachmentId = msgRes.body.attachments[0].id;
+      expect(msgRes.body.attachments[0].responses).toMatchObject({ interactive: false, total: 0 });
+
+      const res = await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ itemIndex: 0 });
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/не поддерживает/);
+    });
+  });
 });

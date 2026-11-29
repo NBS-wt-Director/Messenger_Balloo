@@ -24,6 +24,18 @@ export interface UserChat extends Chat {
   } | null;
 }
 
+/** Ответы на интерактивное не-файловое вложение (тик. 1795894524). */
+export interface AttachmentResponses {
+  /** Сколько раз отмечен каждый пункт (индекс = индекс пункта). */
+  counts: number[];
+  /** Пункты, отмеченные текущим пользователем. */
+  mine: number[];
+  /** Сколько участников чата уже ответили. */
+  total: number;
+  /** false для list_passive и файлов — интерактив отключён. */
+  interactive: boolean;
+}
+
 /**
  * Вложение сообщения — как отдаёт сервер
  * (messageService.ts:362-372, ws/handlers.ts:211-220): массив `attachments`.
@@ -41,6 +53,18 @@ export interface MessageAttachment {
   duration?: number | null;
   /** Не-файловые вложения (тик. 1795677071): данные формы. */
   data?: Record<string, unknown> | null;
+  /** Ответы участников (тик. 1795894524). */
+  responses?: AttachmentResponses | null;
+}
+
+/** Возвращает пустой AttachmentResponses для заданного типа вложения. */
+export function emptyResponses(isInteractive: boolean): AttachmentResponses {
+  return {
+    counts: [],
+    mine: [],
+    total: 0,
+    interactive: isInteractive,
+  };
 }
 
 export interface MessageWithSender extends Message {
@@ -125,6 +149,17 @@ interface ChatState {
   deleteMessage: (chatId: string, messageId: string) => void;
   setMessagesCursor: (chatId: string, cursor: string | null) => void;
   setHasMoreMessages: (chatId: string, hasMore: boolean) => void;
+  /**
+   * Обновить ответы не-файлового вложения (тик. 1795894524): после своего клика
+   * (ответ сервера) и после WS `attachment.responded` (клик другого участника).
+   * `mine` меняется только своим ответом — в чужом мы его не знаем и не трогаем.
+   */
+  setAttachmentResponses: (
+    chatId: string,
+    messageId: string,
+    attachmentId: string,
+    responses: Partial<AttachmentResponses>
+  ) => void;
 
   // Actions — Typing
   setTypingUsers: (chatId: string, users: TypingUser[]) => void;
@@ -195,7 +230,7 @@ export const useChatStore = create<ChatState>()((set, get) => ({
     get().updateChat(chatId, { muted: !get().chats.find((c) => c.id === chatId)?.muted }),
 
   // Messages
-  setMessages: (chatId, messages) =>
+  setMessages: (chatId: string, messages: MessageWithSender[]) =>
     set((state) => ({
       messages: { ...state.messages, [chatId]: messages },
     })),
@@ -268,4 +303,38 @@ export const useChatStore = create<ChatState>()((set, get) => ({
 
   // Utility
   getActiveChat: () => get().activeChat,
+
+  // Actions — Attachment responses (тик. 1795894524)
+  setAttachmentResponses: (
+    chatId: string,
+    messageId: string,
+    attachmentId: string,
+    responses: Partial<AttachmentResponses>
+  ) => set((state) => {
+    const chatMessages = state.messages[chatId] || [];
+    const msgIdx = chatMessages.findIndex((m) => m.id === messageId);
+    if (msgIdx < 0) return state;
+    const msg = chatMessages[msgIdx];
+    const att = msg.attachments?.find((a) => a.id === attachmentId);
+    if (!att) return state;
+    const newResponses: AttachmentResponses = {
+      ...(att.responses ?? emptyResponses(true)),
+      ...responses,
+    };
+    // Build updated message with new responses
+    const updatedMsg: MessageWithSender = {
+      ...msg,
+      attachments: msg.attachments?.map((a) =>
+        a.id === attachmentId ? { ...a, responses: newResponses } : a
+      ),
+    };
+    return {
+      messages: {
+        ...state.messages,
+        [chatId]: msgIdx >= 0 && msgIdx < chatMessages.length
+          ? [...chatMessages.slice(0, msgIdx), updatedMsg, ...chatMessages.slice(msgIdx + 1)]
+          : state.messages[chatId],
+      },
+    };
+  }),
 }));

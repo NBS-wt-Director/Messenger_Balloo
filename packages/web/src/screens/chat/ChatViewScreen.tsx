@@ -299,6 +299,19 @@ export const ChatViewScreen: React.FC = () => {
                 }
               }
               break;
+            // Тик. 1795894524: ответ на не-файловое вложение от другого участника.
+            // Обновляем счётчики (counts/total) в store, чтобы проценты обновились
+            // у всех, кто открыл чат.
+            case 'attachment.responded':
+              if (data.chatId === chatId) {
+                useChatStore
+                  .getState()
+                  .setAttachmentResponses(chatId, data.messageId, data.attachmentId, {
+                    counts: data.counts,
+                    total: data.total,
+                  });
+              }
+              break;
           }
         };
 
@@ -458,6 +471,29 @@ export const ChatViewScreen: React.FC = () => {
     [chatId, deleteMessage]
   );
 
+  // Ответ на интерактивное не-файловое вложение (тик. 1795894524).
+  const handleRespondAttachment = useCallback(
+    async (attachmentId: string, itemIndex: number) => {
+      try {
+        const res = await api.respondAttachment(attachmentId, itemIndex);
+        // Находим сообщение с этим вложением и обновляем responses
+        const msgs = useChatStore.getState().messages[chatId!] || [];
+        const msg = msgs.find((m) => m.attachments?.some((a) => a.id === attachmentId));
+        if (msg) {
+          useChatStore.getState().setAttachmentResponses(chatId!, msg.id, attachmentId, {
+            counts: res.counts,
+            mine: res.mine,
+            total: res.total,
+            interactive: res.interactive,
+          });
+        }
+      } catch (error) {
+        console.error('Failed to respond to attachment:', error);
+      }
+    },
+    [chatId]
+  );
+
   // Forward message
   const handleForward = useCallback((message: MessageWithSender) => {
     console.log('Forward message:', message.id);
@@ -527,6 +563,7 @@ export const ChatViewScreen: React.FC = () => {
                 onDelete={handleDelete}
                 onForward={handleForward}
                 onFileView={handleFileView}
+                onRespondAttachment={handleRespondAttachment}
               />
 
               {/* Message input */}

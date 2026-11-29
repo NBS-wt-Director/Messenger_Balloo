@@ -15,6 +15,7 @@ import {
 } from '../services/messageService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { internalError } from '../middleware/errorHandler';
+import { respondToAttachment as respondToAttachmentService } from '../services/attachmentResponseService';
 
 // ============================================================
 // POST /api/chats/:chatId/messages — отправка сообщения
@@ -392,6 +393,43 @@ export const getMessageHistory = async (req: AuthenticatedRequest, res: Response
       res.status(403).json({ error: 'Forbidden', message: error.message });
     } else {
       internalError(res, error, 'messageController.getMessageHistory');
+    }
+  }
+};
+
+// ============================================================
+// POST /api/attachments/:id/respond — ответ на не-файловое вложение
+// (активный список / опрос / квиз / персонали, тик. 1795894524)
+// ============================================================
+
+export const respondToAttachment = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { itemIndex } = req.body ?? {};
+
+    if (!Number.isInteger(itemIndex)) {
+      res.status(400).json({ error: 'Bad Request', message: 'itemIndex обязателен' });
+      return;
+    }
+
+    const data = await respondToAttachmentService(id, req.user!.id, itemIndex);
+    res.json(data);
+  } catch (error: any) {
+    if (error.message.includes('не найдено')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('участником')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (
+      error.message.includes('не поддерживает') ||
+      error.message.includes('Такого пункта')
+    ) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else {
+      internalError(res, error, 'messageController.respondToAttachment');
     }
   }
 };

@@ -14,6 +14,7 @@ import {
   pinMessage,
   searchMessages,
   getMessageHistory,
+  respondToAttachment,
 } from '../controllers/messageController';
 import { authRequired } from '../middleware/auth';
 
@@ -76,5 +77,11 @@ router.post('/messages/:id/pin', authRequired, pinMessage);
 // GET /api/messages/:id/history — история редактирования (тик. 1792335000)
 // ============================================================
 router.get('/messages/:id/history', authRequired, getMessageHistory);
+
+// ============================================================
+// POST /api/attachments/:id/respond — ответ на не-файловое вложение
+// (активный список / опрос / квиз / персонали, тик. 1795894524)
+// ============================================================
+router.post('/attachments/:id/respond', authRequired, respondToAttachment);
 
 export { router };

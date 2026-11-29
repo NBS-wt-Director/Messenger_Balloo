@@ -306,6 +306,154 @@ describe('MessageBubble', () => {
     });
   });
 
+  // Тик. 1795894524: интерактивные ответы на не-файловые вложения.
+  describe('интерактивные ответы (тик. 1795894524)', () => {
+    it('list_active: клик по пункту вызывает onRespondAttachment с индексом', () => {
+      const onRespondAttachment = vi.fn();
+      const msg = {
+        ...baseMessage,
+        type: 'list_active' as const,
+        content: '',
+        attachments: [
+          {
+            id: 'att-la',
+            type: 'list_active',
+            url: '',
+            data: { title: 'Дела', items: ['Хлеб', 'Молоко', 'Сыр'] },
+            responses: { counts: [0, 0, 0], mine: [], total: 0, interactive: true },
+          },
+        ],
+      };
+      render(
+        <MessageBubble message={msg} isOwn={false} onRespondAttachment={onRespondAttachment} />
+      );
+      fireEvent.click(screen.getByText('Молоко'));
+      expect(onRespondAttachment).toHaveBeenCalledWith('att-la', 1);
+    });
+
+    // Регресс: клик по строке list_active/personali давал ДВА вызова — строка
+    // была обёрнута в <label>, который нативно активирует вложенный чекбокс, и
+    // на <li> всплывали два click. Отметка ставилась и сразу снималась, пункт
+    // выглядел неактивным (тик. 1795894524).
+    it('list_active: один клик по строке = ровно один вызов (без label-двойника)', () => {
+      const onRespondAttachment = vi.fn();
+      const msg = {
+        ...baseMessage,
+        type: 'list_active' as const,
+        content: '',
+        attachments: [
+          {
+            id: 'att-la',
+            type: 'list_active',
+            url: '',
+            data: { title: 'Дела', items: ['Хлеб', 'Молоко'] },
+            responses: { counts: [0, 0], mine: [], total: 0, interactive: true },
+          },
+        ],
+      };
+      const { container } = render(
+        <MessageBubble message={msg} isOwn={false} onRespondAttachment={onRespondAttachment} />
+      );
+      // Строка не должна быть <label> — иначе двойная активация чекбокса.
+      expect(container.querySelector('label')).toBeNull();
+      const row = screen.getByText('Молоко').closest('li')!;
+      fireEvent.click(row);
+      expect(onRespondAttachment).toHaveBeenCalledTimes(1);
+      expect(onRespondAttachment).toHaveBeenCalledWith('att-la', 1);
+    });
+
+    it('list_active: отмеченный пункт показан как checked', () => {
+      const msg = {
+        ...baseMessage,
+        type: 'list_active' as const,
+        content: '',
+        attachments: [
+          {
+            id: 'att-la',
+            type: 'list_active',
+            url: '',
+            data: { title: 'Дела', items: ['Хлеб', 'Молоко'] },
+            responses: { counts: [1, 0], mine: [0], total: 1, interactive: true },
+          },
+        ],
+      };
+      const { container } = render(<MessageBubble message={msg} isOwn={false} />);
+      const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+      expect(checkboxes[0].checked).toBe(true);
+      expect(checkboxes[1].checked).toBe(false);
+    });
+
+    it('poll: показывает проценты и вызывает onRespondAttachment', () => {
+      const onRespondAttachment = vi.fn();
+      const msg = {
+        ...baseMessage,
+        type: 'poll' as const,
+        content: '',
+        attachments: [
+          {
+            id: 'att-poll',
+            type: 'poll',
+            url: '',
+            data: { question: 'Куда?', options: ['Море', 'Горы'], multiple: false },
+            responses: { counts: [3, 1], mine: [], total: 4, interactive: true },
+          },
+        ],
+      };
+      render(
+        <MessageBubble message={msg} isOwn={false} onRespondAttachment={onRespondAttachment} />
+      );
+      expect(screen.getByText('75%')).toBeInTheDocument();
+      expect(screen.getByText('25%')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Горы'));
+      expect(onRespondAttachment).toHaveBeenCalledWith('att-poll', 1);
+    });
+
+    it('quiz: после выбора показывает верно/неверно', () => {
+      const msg = {
+        ...baseMessage,
+        type: 'quiz' as const,
+        content: '',
+        attachments: [
+          {
+            id: 'att-quiz',
+            type: 'quiz',
+            url: '',
+            data: { question: '2+2?', options: ['3', '4'], multiple: false, correctIndex: 1 },
+            responses: { counts: [1, 0], mine: [0], total: 1, interactive: true },
+          },
+        ],
+      };
+      render(<MessageBubble message={msg} isOwn={false} />);
+      // Выбран неверный вариант — показывается ✗
+      expect(screen.getByText('✗')).toBeInTheDocument();
+      // Верный вариант помечен ✓
+      expect(screen.getByText('✓')).toBeInTheDocument();
+    });
+
+    it('list_passive: не интерактивен, onRespondAttachment не вызывается', () => {
+      const onRespondAttachment = vi.fn();
+      const msg = {
+        ...baseMessage,
+        type: 'list_passive' as const,
+        content: '',
+        attachments: [
+          {
+            id: 'att-lp',
+            type: 'list_passive',
+            url: '',
+            data: { title: 'Список', items: ['A', 'B'] },
+            responses: { counts: [], mine: [], total: 0, interactive: false },
+          },
+        ],
+      };
+      render(
+        <MessageBubble message={msg} isOwn={false} onRespondAttachment={onRespondAttachment} />
+      );
+      fireEvent.click(screen.getByText('A'));
+      expect(onRespondAttachment).not.toHaveBeenCalled();
+    });
+  });
+
   /**
    * Регрессия приёмки «два окна» (тик. 1793567633, 15.11.2026).
    *

@@ -3,6 +3,14 @@ import { roomManager } from '../ws/room-manager';
 import { serializeWsMessage } from '../ws/types';
 import { sendVapidPushToUsers } from './pushService';
 import { notifyUser } from './notificationService';
+// Тик. 1795894524: ответы на не-файловые вложения (активный список и др.).
+// Импорт типизирован через `import type` только для форм — сами функции нужны
+// значениями, поэтому обычный импорт.
+import {
+  getResponsesForAttachments,
+  emptyResponses,
+  INTERACTIVE_ATTACHMENT_TYPES,
+} from './attachmentResponseService';
 
 const prisma = new PrismaClient();
 
@@ -205,6 +213,10 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
       height: att.height,
       duration: att.duration,
       data: att.data ?? undefined,
+      // Тик. 1795894524: свежее вложение ещё без ответов, но признак
+      // интерактивности клиент должен получить сразу — иначе чекбоксы не
+      // появятся до перезагрузки чата.
+      responses: emptyResponses(INTERACTIVE_ATTACHMENT_TYPES.includes(att.type)),
     })),
     editCount: message.editCount,
     deleted: message.deleted,
@@ -393,6 +405,19 @@ export const getMessages = async ({ chatId, userId, cursor, limit = 50, before, 
   const hasMore = messages.length > limit;
   const sliced = hasMore ? messages.slice(0, limit) : messages;
 
+  // Тик. 1795894524: интерактивные вложения (активный список, опрос, квиз,
+  // персонали) отдаются вместе с ответами — иначе клиент рисует пустые
+  // чекбоксы и не знает, что пользователь уже отмечал.
+  const responseMap = await getResponsesForAttachments(
+    sliced.flatMap((m) =>
+      m.attachments.map((att) => ({ id: att.id, type: att.type, data: att.data }))
+    ),
+    userId
+  );
+  const responsesFor = (att: { id: string; type: string }) =>
+    responseMap.get(att.id) ??
+    emptyResponses(INTERACTIVE_ATTACHMENT_TYPES.includes(att.type));
+
   return {
     messages: sliced.map((msg) => ({
       id: msg.id,
@@ -421,6 +446,7 @@ export const getMessages = async ({ chatId, userId, cursor, limit = 50, before, 
         height: att.height,
         duration: att.duration,
         data: att.data ?? undefined,
+        responses: responsesFor(att),
       })),
       // Тик. 1795094089 (A2): форма идентична getReactions() ниже — клиент
       // получает один и тот же объект и из истории, и из точечного запроса.

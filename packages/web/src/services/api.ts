@@ -406,6 +406,24 @@ export const api = {
   getMessageReadStatus: (messageId: string) =>
     request<any>(`/api/messages/${messageId}/read`),
 
+  // Не-файловые вложения (тик. 1795894524): ответ на пункт активного
+  // списка / опроса / квиза / персоналей. Возвращает актуальный агрегат
+  // { counts, mine, total, interactive } — тот же, что приходит с GET
+  // /api/chats/:id/messages в attachment.responses.
+  respondAttachment: (attachmentId: string, itemIndex: number) =>
+    request<{
+      attachmentId: string;
+      messageId: string;
+      chatId: string;
+      counts: number[];
+      mine: number[];
+      total: number;
+      interactive: boolean;
+    }>(`/api/attachments/${attachmentId}/respond`, {
+      method: 'POST',
+      data: { itemIndex },
+    }),
+
   // Upload
   uploadAvatar: (file: File) => {
     const formData = new FormData();

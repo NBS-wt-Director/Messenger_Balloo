@@ -8,7 +8,8 @@
 //   - reply-quote, реакции-chips, edit history с diff, msg-ticks (✓✓)
 
 import React, { useState, useMemo } from 'react';
-import type { MessageWithSender, MessageAttachment } from '@/store/chatStore';
+import type { MessageWithSender, MessageAttachment, AttachmentResponses } from '@/store/chatStore';
+import { emptyResponses } from '@/store/chatStore';
 import {
   isNonFileType,
   attachmentTypeIcon,
@@ -25,8 +26,8 @@ interface MessageBubbleProps {
   onEdit?: (messageId: string, content: string) => void;
   onDelete?: (messageId: string) => void;
   onForward?: (message: MessageWithSender) => void;
-  /** Клик по вложению — открыть просмотрщик (index + весь список). */
   onFileView?: (attachment: MessageAttachment, index: number, all: MessageAttachment[]) => void;
+  onRespondAttachment?: (attachmentId: string, itemIndex: number) => void;
 }
 
 /** Вложения сообщения: сервер отдаёт массив, legacy — одиночный объект. */
@@ -37,6 +38,13 @@ export function resolveAttachments(message: MessageWithSender): MessageAttachmen
     return [{ type: message.type || 'file', ...legacy, url: legacy.url || '' }];
   }
   return [];
+}
+
+/** Типы, которые имеют интерактив: чекбоксы, кнопки, счётчики. */
+const INTERACTIVE_TYPES = ['list_active', 'poll', 'quiz', 'personali'];
+
+function isInteractiveType(type: string): boolean {
+  return INTERACTIVE_TYPES.includes(type);
 }
 
 function isImageAtt(att: MessageAttachment): boolean {
@@ -67,6 +75,7 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
   onDelete,
   onForward,
   onFileView,
+  onRespondAttachment,
 }) => {
   const [showActions, setShowActions] = useState(false);
   const [showEditHistory, setShowEditHistory] = useState(false);
@@ -251,13 +260,21 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
     );
   };
 
-  // Карточка не-файлового вложения: опрос/квиз (вопрос + варианты) или
-  // список/персонали (заголовок + пункты). Данные — в attachment.data.
-  function renderNonFileAttachment(att: MessageAttachment) {
+  // Карточка не-файлового вложения (тик. 1795894524): интерактивные
+  // чекбоксы/варианты, счётчики ответов, проценты для poll/quiz.
+  const renderNonFileAttachment = (att: MessageAttachment) => {
+    const responses = att.responses ?? emptyResponses(isInteractiveType(att.type));
     const data = (att.data || {}) as Partial<PollData & ListData>;
     const isPollLike = att.type === 'poll' || att.type === 'quiz';
     const items = isPollLike ? data.options || [] : data.items || [];
     const heading = isPollLike ? data.question : data.title;
+    const totalResponses = responses.total || 0;
+    const showPercentages = (att.type === 'poll' || att.type === 'quiz') && totalResponses > 0;
+
+    const handleItemClick = (index: number) => {
+      if (!responses.interactive || !att.id) return;
+      onRespondAttachment?.(att.id, index);
+    };
 
     return (
       <div
@@ -280,15 +297,78 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
           </div>
         )}
         {items.length > 0 ? (
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
-            {items.map((item, i) => (
-              <li key={i} style={{ marginBottom: 2 }}>
-                {item}
-                {att.type === 'quiz' && data.correctIndex === i && (
-                  <span style={{ color: 'var(--accent)', marginLeft: 6 }}>✓</span>
-                )}
-              </li>
-            ))}
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, listStyle: isPollLike ? 'none' : undefined }}>
+            {items.map((item, i) => {
+              const selected = responses.mine?.includes(i);
+              const count = responses.counts?.[i] ?? 0;
+              const pct = showPercentages ? Math.round((count / totalResponses) * 100) : 0;
+              const isCorrect = att.type === 'quiz' && data.correctIndex === i;
+
+              return (
+                <li
+                  key={i}
+                  style={{
+                    marginBottom: 4,
+                    cursor: responses.interactive ? 'pointer' : 'default',
+                    display: isPollLike ? 'flex' : undefined,
+                    alignItems: isPollLike ? 'center' : undefined,
+                    gap: isPollLike ? 6 : undefined,
+                  }}
+                  onClick={() => handleItemClick(i)}
+                >
+                  {att.type === 'list_active' || att.type === 'personali' ? (
+                    // НЕ <label>: label нативно активирует вложенный input, и
+                    // один клик даёт два всплывающих click на <li> — отметка
+                    // ставилась и сразу снималась (пункт выглядел неактивным).
+                    // Чекбокс здесь декоративный, единственный обработчик — на <li>.
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={!!selected}
+                        readOnly
+                        tabIndex={-1}
+                        aria-hidden
+                        style={{ pointerEvents: 'none' }}
+                      />
+                      <span>{item}</span>
+                      {responses.total > 0 && (
+                        <span className="text-xs text-muted" style={{ marginLeft: 4 }}>
+                          {count}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          width: 14,
+                          height: 14,
+                          border: '1px solid var(--border-color)',
+                          borderRadius: att.type === 'poll' ? '50%' : 2,
+                          background: selected ? 'var(--accent)' : 'transparent',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span style={{ flex: 1 }}>
+                        {item}
+                        {isCorrect && (
+                          <span style={{ color: 'var(--accent)', marginLeft: 6 }}>✓</span>
+                        )}
+                        {selected && !isCorrect && (
+                          <span style={{ color: 'var(--danger, #e55)', marginLeft: 6 }}>✗</span>
+                        )}
+                      </span>
+                      {showPercentages && (
+                        <span className="text-xs text-muted" style={{ minWidth: 36, textAlign: 'right' }}>
+                          {pct}%
+                        </span>
+                      )}
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <div className="text-xs text-muted">Нет данных</div>
@@ -298,9 +378,14 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
             Можно выбрать несколько
           </div>
         )}
+        {(att.type === 'poll' || att.type === 'quiz') && totalResponses > 0 && (
+          <div className="text-xs text-muted" style={{ marginTop: 6 }}>
+            Ответов: {totalResponses}
+          </div>
+        )}
       </div>
     );
-  }
+  };
 
   const renderPollMessage = () => {
     const poll = message.poll || (message.content ? parsePollContent(message.content) : null);

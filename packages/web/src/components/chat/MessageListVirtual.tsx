@@ -17,6 +17,8 @@ interface MessageListProps {
   onForward?: (message: MessageWithSender) => void;
   /** Клик по вложению — открыть полноэкранный просмотрщик */
   onFileView?: (attachment: MessageAttachment, index: number, all: MessageAttachment[]) => void;
+  /** Ответ на интерактивное вложение (тик. 1795894524). */
+  onRespondAttachment?: (attachmentId: string, itemIndex: number) => void;
   onScrollToBottom?: () => void;
 }
 
@@ -32,6 +34,8 @@ export const MessageList = React.memo<MessageListProps>(({
   onDelete,
   onForward,
   onFileView,
+  onRespondAttachment,
+  onScrollToBottom,
 }) => {
   const messages = useChatStore((s) => s.messages[chatId] || []);
   const typingUsers = useChatStore((s) => s.typingUsers[chatId] || []);
@@ -80,13 +84,14 @@ export const MessageList = React.memo<MessageListProps>(({
                 onDelete={onDelete}
                 onForward={onForward}
                 onFileView={onFileView}
+                onRespondAttachment={onRespondAttachment}
               />
             );
           })}
         </div>
       );
     },
-    [groupedMessages, onReact, onReply, onEdit, onDelete, onForward, onFileView]
+    [groupedMessages, onReact, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment]
   );
 
   // Count total items (groups)
