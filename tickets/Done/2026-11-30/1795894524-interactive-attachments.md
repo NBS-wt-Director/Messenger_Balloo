@@ -86,3 +86,24 @@
 Остаток: батч-деплой (команда владельца) + браузерная приёмка H
 (отметка пункта, голос в опросе, верный/неверный в квизе, статичный
 `list_passive`, счётчики у второго участника).
+
+### Деплой 30.11.2026 (команда владельца «деплой», HEAD `13b521d`)
+
+| Батч | Результат |
+|---|---|
+| C (read-only) | `HEAD=bc3c95d` до правки, 9 сервисов Up, миграций 29 |
+| D (код) | `git checkout -B main origin/main` → `13b521d` |
+| E (откат) | теги `balloo/server:rollback-20261130-002706`, `balloo/web:rollback-20261130-002706`; дамп `/data/balloo/backups/balloo-pre-13b521d-20261130-002706.sql`, symlink `LATEST.sql` |
+| F (сборка) | `build server web` (203 с, COPY/vite НЕ cached), `up -d --no-deps --force-recreate server web` → server Healthy, web Started |
+| G (доказательства) | web `200`; `Applying migration 20261129000000_attachment_responses` → `All migrations have been successfully applied`; роут найден: `dist/routes/messages.js:58`; в `_prisma_migrations` — `20261129000000_attachment_responses`, `finished_at 2026-11-29 19:31:13.979226+00` |
+
+**Приёмка H:** проведена владельцем 30.11.2026 («результаты приёмки днём»,
+затем «текущий отметь выполненным»). Тикет закрыт.
+
+**Замечание владельца по сборке:** 203 с — долго; править не просил
+(«пока не правим это — просто замечание»). Причина: `COPY packages/shared/prisma/`
+меняется → слетает кэш начиная с 14-го шага, пересобираются все 5 frontend-пакетов
+внутри одного `Dockerfile.web`.
+
+**Развитие требований** → новый тикет `1796027870` (окно подробностей по
+вложениям, реакции, панель ввода 3×3).
