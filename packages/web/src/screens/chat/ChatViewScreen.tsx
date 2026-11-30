@@ -272,7 +272,11 @@ export const ChatViewScreen: React.FC = () => {
                 });
               }
               break;
-            case 'message.read':
+            // Тик. 1796027870 B5: сервер шлёт `message.read.update`
+            // (ws/handlers.ts:278), а не `message.read` — прежний case
+            // слушал несуществующее событие, галочки прочтения не
+            // обновлялись в живом чате.
+            case 'message.read.update':
               if (data.chatId === chatId) {
                 updateMessage(chatId, data.messageId, { status: 'read' });
               }

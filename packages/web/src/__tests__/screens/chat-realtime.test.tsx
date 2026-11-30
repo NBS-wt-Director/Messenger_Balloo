@@ -191,4 +191,23 @@ describe('ChatViewScreen — realtime-доставка (тик. 1793791062)', ()
     await new Promise((r) => setTimeout(r, 50));
     expect(addMessage).not.toHaveBeenCalled();
   });
+
+  it('message.read.update отмечает сообщение прочитанным (тик. 1796027870 B5)', async () => {
+    // Сервер шлёт `message.read.update`, а не `message.read`
+    // (packages/server/src/ws/handlers.ts:278). Прежний case 'message.read'
+    // не совпадал ни с чем — галочки прочтения не обновлялись живьём.
+    renderChat();
+    const sock = await openSocket();
+
+    deliver(sock, {
+      type: 'message.read.update',
+      chatId: 'c1',
+      messageId: 'm7',
+      readerId: 'u2',
+    });
+
+    await waitFor(() =>
+      expect(mockStore.updateMessage).toHaveBeenCalledWith('c1', 'm7', { status: 'read' })
+    );
+  });
 });

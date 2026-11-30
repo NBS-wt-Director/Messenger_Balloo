@@ -185,6 +185,104 @@ describe('Messages API', () => {
 
       expect([200, 201]).toContain(res.status);
     });
+
+    // Тик. 1796027870 B7: toggle-последовательность POST→DELETE→POST.
+    it('toggle: add → remove → add оставляет ровно одну реакцию', async () => {
+      const user = await registerTestUser();
+      const chatId = await createChatAndGetId(user.accessToken);
+
+      const sendRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'text', content: 'Toggle me' });
+      const msgId = sendRes.body.id;
+
+      await request(app)
+        .post(`/api/messages/${msgId}/reactions`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ emoji: '👍' });
+
+      const del = await request(app)
+        .delete(`/api/messages/${msgId}/reactions?emoji=${encodeURIComponent('👍')}`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+      expect(del.status).toBe(200);
+
+      await request(app)
+        .post(`/api/messages/${msgId}/reactions`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ emoji: '👍' });
+
+      const history = await request(app)
+        .get(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+      const msg = history.body.messages.find((m: any) => m.id === msgId);
+      const mine = (msg?.reactions || []).filter((r: any) => r.userId === user.id);
+      expect(mine).toHaveLength(1);
+      expect(mine[0].emoji).toBe('👍');
+    });
+  });
+
+  describe('DELETE /api/messages/:id/reactions', () => {
+    it('removes own reaction', async () => {
+      const user = await registerTestUser();
+      const chatId = await createChatAndGetId(user.accessToken);
+
+      const sendRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'text', content: 'React' });
+      const msgId = sendRes.body.id;
+
+      await request(app)
+        .post(`/api/messages/${msgId}/reactions`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ emoji: '🎉' });
+
+      const res = await request(app)
+        .delete(`/api/messages/${msgId}/reactions?emoji=${encodeURIComponent('🎉')}`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+      expect(res.status).toBe(200);
+
+      const history = await request(app)
+        .get(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+      const msg = history.body.messages.find((m: any) => m.id === msgId);
+      expect((msg?.reactions || []).filter((r: any) => r.userId === user.id)).toHaveLength(0);
+    });
+
+    // Тик. 1796027870 B7: удаление чужой реакции запрещено.
+    it('нельзя удалить чужую реакцию', async () => {
+      const author = await registerTestUser();
+      const other = await registerTestUser();
+      const chatRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${author.accessToken}`)
+        .send({ type: 'group', name: 'Reactions ACL', memberIds: [other.id] });
+      expect(chatRes.status).toBe(201);
+      const chatId = chatRes.body.id;
+
+      const sendRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${author.accessToken}`)
+        .send({ type: 'text', content: 'Hello' });
+      const msgId = sendRes.body.id;
+
+      await request(app)
+        .post(`/api/messages/${msgId}/reactions`)
+        .set('Authorization', `Bearer ${author.accessToken}`)
+        .send({ emoji: '👍' });
+
+      const res = await request(app)
+        .delete(`/api/messages/${msgId}/reactions?emoji=${encodeURIComponent('👍')}`)
+        .set('Authorization', `Bearer ${other.accessToken}`);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+
+      const history = await request(app)
+        .get(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${author.accessToken}`);
+      const msg = history.body.messages.find((m: any) => m.id === msgId);
+      expect((msg?.reactions || []).some((r: any) => r.userId === author.id && r.emoji === '👍')).toBe(true);
+    });
   });
 
   describe('GET /api/messages/:id/reactions', () => {
