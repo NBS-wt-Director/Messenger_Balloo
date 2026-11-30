@@ -416,8 +416,8 @@
       </div>
     </div>
 
-    <!-- Input area -->
-    <div class="input-area" style="position:relative;">
+    <!-- Input area — тик. 1796027870 C: сетка 3×3 -->
+    <div class="input-area input-area--grid" style="position:relative;">
       <!-- A1.1 Эмодзи-панель (базовая) -->
       <div class="emoji-panel" id="emoji-panel">
         <span class="emoji-panel__btn" onclick="insertEmoji('😀')">😀</span>
@@ -465,13 +465,27 @@
         </div>
       </div>
 
-      <button class="input-area__btn" title="Прикрепить файл" onclick="openAttachmentsPanel()">📎</button>
-      <button class="input-area__btn" title="Фото/видео">🖼</button>
-      <button class="input-area__btn" title="Голосовое">🎤</button>
-      <textarea class="input-area__field" placeholder="Напишите сообщение... (или / для команд)" rows="1"></textarea>
-      <button class="input-area__btn" title="Интерактив" onclick="openPollEditor()">📊</button>
-      <button class="input-area__btn" title="Эмодзи" onclick="toggleEmojiPanel()">😊</button>
-      <button class="input-area__btn input-area__btn--send" onclick="sendMessage()" title="Отправить">➤</button>
+      <!-- Сетка 3×3: слева поле ввода, справа кнопки -->
+      <div class="input-area__grid">
+        <!-- Левая колонка: textarea 3 строки -->
+        <div class="input-area__field-col">
+          <textarea class="input-area__field" placeholder="Напишите сообщение... (или / для команд)" rows="3"></textarea>
+        </div>
+
+        <!-- Средняя колонка: 1×1 кнопки -->
+        <div class="input-area__icons-col">
+          <button class="input-area__btn" title="Прикрепить файл" onclick="openAttachmentsPanel()">📎</button>
+          <button class="input-area__btn" title="Голосовое" onclick="startVoiceRecord()">🎤</button>
+          <button class="input-area__btn" title="Видеосообщение" onclick="startVideoRecord()">🎥</button>
+          <button class="input-area__btn" title="Отложенное" onclick="openScheduledPicker()">⏱</button>
+        </div>
+
+        <!-- Правая колонка: 2×2 -->
+        <div class="input-area__actions-col">
+          <button class="input-area__btn input-area__btn--emoji" title="Эмодзи" onclick="toggleEmojiPanel()">😊</button>
+          <button class="input-area__btn input-area__btn--send" onclick="sendMessage()" title="Отправить" style="grid-column: span 1; grid-row: span 2;">➤</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>

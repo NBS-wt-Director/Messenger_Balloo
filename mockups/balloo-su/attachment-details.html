@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Balloo — Подробности вложения</title>
+  <link rel="stylesheet" href="../assets/common.css">
+  <style>
+    /* Локальные стили модалки подробностей (тик. 1796027870 A1) */
+    .details-modal {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: none; align-items: center; justify-content: center;
+      z-index: 200;
+    }
+    .details-modal--open { display: flex; }
+    .details-card {
+      width: 600px; max-width: 90vw; max-height: 80vh;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-glass);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .details-card__header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+    .details-card__title { flex: 1; font-weight: 600; font-size: 16px; color: var(--text-primary); }
+    .details-card__close { cursor: pointer; color: var(--text-muted); font-size: 18px; }
+    .details-card__body { flex: 1; overflow-y: auto; padding: 16px 18px; }
+    .details-summary {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 18px;
+    }
+    .details-stat {
+      background: var(--bg-tertiary); border: 1px solid var(--border-color);
+      padding: 10px 12px;
+    }
+    .details-stat__value { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .details-stat__label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-top: 2px; }
+    .details-section__title { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 14px 0 8px; text-transform: uppercase; }
+    .details-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .details-table th { text-align: left; color: var(--text-muted); font-weight: 600; font-size: 11px; text-transform: uppercase; padding: 6px 10px; border-bottom: 1px solid var(--border-color); }
+    .details-table td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+    .details-participant { display: flex; align-items: center; gap: 8px; }
+    .details-participant__name { font-weight: 600; color: var(--text-primary); }
+    .details-participant__username { font-size: 11px; color: var(--text-muted); }
+    .details-time { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .details-mark { font-weight: 700; }
+    .details-mark--on { color: var(--accent); }
+    .details-mark--off { color: var(--text-muted); }
+    .details-mark--wrong { color: var(--danger); }
+    .details-breakdown__row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px; }
+    .details-breakdown__bar { flex: 1; height: 6px; background: var(--bg-tertiary); position: relative; }
+    .details-breakdown__fill { position: absolute; inset: 0; background: rgba(45,184,77,0.35); }
+    .details-empty { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .details-empty__icon { font-size: 40px; margin-bottom: 10px; }
+    .details-card__footer {
+      display: flex; gap: 10px; justify-content: flex-end;
+      padding: 12px 18px; border-top: 1px solid var(--border-color); flex-shrink: 0;
+    }
+    .msg-details-btn { margin-top: 8px; }
+    @media (max-width: 768px) {
+      .details-card { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="topbar__logo"><div class="topbar__logo-icon">B</div><span>Balloo</span>
+    <div class="topbar__dropdown">
+      <div class="topbar__dropdown-item" onclick="window.location.href='chats.html'">💬 Balloo</div>
+      <div class="topbar__dropdown-divider"></div>
+      <div class="topbar__dropdown-item" onclick="window.location.href='../admin-balloo-su/index.html'">🛡️ Admin</div>
+      <div class="topbar__dropdown-item" onclick="window.location.href='../command-balloo-su/index.html'">🏢 Command</div>
+      <div class="topbar__dropdown-item" onclick="window.location.href='../features-balloo-su/index.html'">💡 Features</div>
+      <div class="topbar__dropdown-item" onclick="window.location.href='../history-balloo-su/index.html'">📜 History</div>
+      <div class="topbar__dropdown-item" onclick="window.location.href='../download-balloo-su/index.html'">⬇️ Download</div>
+      <div class="topbar__dropdown-item" onclick="window.location.href='../docs-balloo-su/index.html'">📚 API Docs</div>
+    </div>
+  </div>
+  <div class="topbar__title">Чаты</div>
+  <div class="topbar__right">
+    <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact"><div class="avatar__inner"><span>ИИ</span></div></div>
+    <span class="topbar__lang" data-lang-toggle>🇷🇺 RU</span>
+    <span class="topbar__theme" data-theme-toggle>🌙 Тёмная</span>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar__search"><input class="search-input" placeholder="Поиск..."></div>
+    <div class="list">
+      <div class="list__item list__item--active">
+        <div class="avatar avatar--md avatar--bordered avatar--status-online avatar--ctx-contact"><div class="avatar__inner"><span>ГП</span></div></div>
+        <div class="list__item-body">
+          <div class="list__item-title">Группа проекта</div>
+          <div class="list__item-subtitle">Алиса: Зелёный</div>
+        </div>
+        <div class="list__item-meta"><span class="list__item-time">14:30</span></div>
+      </div>
+      <div class="list__item">
+        <div class="avatar avatar--md avatar--bordered avatar--status-offline avatar--ctx-contact"><div class="avatar__inner"><span>БК</span></div></div>
+        <div class="list__item-body">
+          <div class="list__item-title">Бэкенд-канал</div>
+          <div class="list__item-subtitle">Квиз: 3 ответа</div>
+        </div>
+        <div class="list__item-meta"><span class="list__item-time">13:10</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Content: чат с опросом -->
+  <div class="content">
+    <div class="chat-header">
+      <span class="chat-header__name">Группа проекта</span>
+      <span class="chat-header__status">8 участников</span>
+    </div>
+
+    <div class="messages">
+      <div class="message message--receiver">
+        <div class="message__bubble">
+          <div class="message__header"><span>14:20</span></div>
+          <div class="message__body">Коллеги, выбираем направление дизайна</div>
+        </div>
+      </div>
+
+      <!-- Опрос с кнопкой «Подробности» -->
+      <div class="message message--sender">
+        <div class="message__bubble">
+          <div class="message__header"><span>14:21</span><span class="msg-ticks msg-ticks--read">✓✓</span></div>
+          <div class="message__body">
+            <div class="poll">
+              <div class="poll__question">📊 Какой цвет для акцента?</div>
+              <div class="poll__option">
+                <div class="poll__option-bar" style="width:25%;"></div>
+                <span class="poll__option-text">Зелёный</span>
+                <span class="poll__option-percent">25%</span>
+              </div>
+              <div class="poll__option">
+                <div class="poll__option-bar" style="width:58%;"></div>
+                <span class="poll__option-text">Мятный</span>
+                <span class="poll__option-percent">58%</span>
+              </div>
+              <div class="poll__option">
+                <div class="poll__option-bar" style="width:17%;"></div>
+                <span class="poll__option-text">Бирюзовый</span>
+                <span class="poll__option-percent">17%</span>
+              </div>
+              <div class="poll__meta"><span>12 голосов</span><span>3 пункта</span></div>
+            </div>
+            <!-- Кнопка «Подробности» — только для интерактивных вложений -->
+            <button class="btn btn--tertiary btn--sm msg-details-btn" onclick="openDetails('details-modal')">
+              📊 Подробности
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <button class="input-area__btn">📎</button>
+      <textarea class="input-area__field" rows="1" placeholder="Напишите сообщение..."></textarea>
+      <button class="input-area__btn">😊</button>
+      <button class="input-area__btn input-area__btn--send">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка подробностей (основное состояние — с ответами) -->
+<div class="details-modal details-modal--open" id="details-modal">
+  <div class="details-card">
+    <div class="details-card__header">
+      <span>📊</span>
+      <span class="details-card__title">Какой цвет для акцента?</span>
+      <span class="details-card__close" onclick="closeDetails('details-modal')">✕</span>
+    </div>
+    <div class="details-card__body">
+      <!-- Сводка -->
+      <div class="details-summary">
+        <div class="details-stat">
+          <div class="details-stat__value">3</div>
+          <div class="details-stat__label">Проголосовало</div>
+        </div>
+        <div class="details-stat">
+          <div class="details-stat__value">5 из 8</div>
+          <div class="details-stat__label">Просмотрели</div>
+        </div>
+        <div class="details-stat">
+          <div class="details-stat__value">3</div>
+          <div class="details-stat__label">Использовали</div>
+        </div>
+        <div class="details-stat">
+          <div class="details-stat__value">3</div>
+          <div class="details-stat__label">Всего пунктов</div>
+        </div>
+      </div>
+
+      <!-- Таблица участников -->
+      <div class="details-section__title">Участники</div>
+      <table class="details-table">
+        <thead>
+          <tr><th>Участник</th><th>Отмеченные пункты</th><th>Время</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div class="details-participant">
+                <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact"><div class="avatar__inner"><span>АП</span></div></div>
+                <div>
+                  <div class="details-participant__name">Алиса Петрова</div>
+                  <div class="details-participant__username">@alice</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="details-mark details-mark--on">✅</span> Мятный</td>
+            <td class="details-time">14:23</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="details-participant">
+                <div class="avatar avatar--sm avatar--bordered avatar--status-offline avatar--ctx-contact"><div class="avatar__inner"><span>БК</span></div></div>
+                <div>
+                  <div class="details-participant__name">Борис Ким</div>
+                  <div class="details-participant__username">@bob</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="details-mark details-mark--on">✅</span> Зелёный, <span class="details-mark details-mark--on">✅</span> Бирюзовый</td>
+            <td class="details-time">14:25</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="details-participant">
+                <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact"><div class="avatar__inner"><span>ВС</span></div></div>
+                <div>
+                  <div class="details-participant__name">Вера Смирнова</div>
+                  <div class="details-participant__username">@vera</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="details-mark details-mark--on">✅</span> Мятный</td>
+            <td class="details-time">14:30</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Разбивка по пунктам -->
+      <div class="details-section__title">Голоса по пунктам</div>
+      <div class="details-breakdown">
+        <div class="details-breakdown__row" title="Борис Ким">
+          <span style="width:100px;">Зелёный</span>
+          <div class="details-breakdown__bar"><div class="details-breakdown__fill" style="width:25%;"></div></div>
+          <span style="width:70px;text-align:right;">1 (25%)</span>
+        </div>
+        <div class="details-breakdown__row" title="Алиса Петрова, Вера Смирнова">
+          <span style="width:100px;">Мятный</span>
+          <div class="details-breakdown__bar"><div class="details-breakdown__fill" style="width:58%;"></div></div>
+          <span style="width:70px;text-align:right;">2 (58%)</span>
+        </div>
+        <div class="details-breakdown__row" title="Борис Ким">
+          <span style="width:100px;">Бирюзовый</span>
+          <div class="details-breakdown__bar"><div class="details-breakdown__fill" style="width:17%;"></div></div>
+          <span style="width:70px;text-align:right;">1 (17%)</span>
+        </div>
+      </div>
+    </div>
+    <div class="details-card__footer">
+      <button class="btn btn--tertiary btn--sm" onclick="showToast('Обновлено', 'success')">⟳ Обновить</button>
+      <button class="btn btn--primary btn--sm" onclick="closeDetails('details-modal')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка пустого состояния (переключатель для демонстрации) -->
+<div class="details-modal" id="details-empty-modal">
+  <div class="details-card">
+    <div class="details-card__header">
+      <span>📋</span>
+      <span class="details-card__title">Список дел на спринт</span>
+      <span class="details-card__close" onclick="closeDetails('details-empty-modal')">✕</span>
+    </div>
+    <div class="details-card__body">
+      <div class="details-empty">
+        <div class="details-empty__icon">👥</div>
+        <div style="font-weight:600;color:var(--text-secondary);margin-bottom:4px;">Пока никто не проголосовал</div>
+        <div>Будьте первым!</div>
+      </div>
+    </div>
+    <div class="details-card__footer">
+      <button class="btn btn--primary btn--sm" onclick="closeDetails('details-empty-modal')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Кнопки переключения состояний для ревью -->
+<div style="position:fixed;bottom:16px;left:16px;z-index:300;display:flex;gap:8px;">
+  <button class="btn btn--tertiary btn--sm" onclick="openDetails('details-modal')">С ответами</button>
+  <button class="btn btn--tertiary btn--sm" onclick="openDetails('details-empty-modal')">Пустое состояние</button>
+</div>
+
+<script>
+function openDetails(id) {
+  document.querySelectorAll('.details-modal').forEach(function(m){ m.classList.remove('details-modal--open'); });
+  document.getElementById(id).classList.add('details-modal--open');
+}
+function closeDetails(id) {
+  document.getElementById(id).classList.remove('details-modal--open');
+}
+function showToast(msg, type) {
+  var t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;top:60px;right:20px;z-index:400;padding:10px 16px;background:var(--bg-secondary);border:1px solid var(--border-strong);color:var(--text-primary);';
+  document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 2000);
+}
+</script>
+</body>
+</html>

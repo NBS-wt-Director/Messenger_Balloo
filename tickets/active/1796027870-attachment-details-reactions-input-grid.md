@@ -27,11 +27,15 @@
 
 ### План
 
-- [ ] A1. **Макет** `mockups/balloo-su/attachment-details.md` + `.html` —
+- [x] A1. **Макет** `mockups/balloo-su/attachment-details.md` + `.html` —
       разворачиваемая панель/модалка: заголовок вложения, таблица «участник →
       отмеченные пункты», «просмотрели N из M», «использовали N», пустой
       состояние. **Без принятого макета код не писать** (AGENTS: макет —
       источник правды).
+      **Готово 30.11.2026:** `attachment-details.md` + `attachment-details.html`
+      (модалка 600px, сводка 2×2, таблица участников, разбивка по пунктам,
+      пустое состояние, адаптив ≤768px на весь экран). **Ждёт приёмки владельца
+      до правки кода (A2–A7).**
 - [ ] A2. Сервис: `getAttachmentDetails(attachmentId, viewerId)` — список
       участников с именами и их `selected`, разбивка по пунктам, `viewedCount`
       из `MessageReadCount`, `usedCount` (уникальные автор answers), размер
@@ -90,26 +94,33 @@
 
 ### План
 
-- [ ] B1. `chatStore`: `addMessageReaction(chatId, messageId, emoji, userId,
+- [x] B1. `chatStore`: `addMessageReaction(chatId, messageId, emoji, userId,
       userName?)` / `removeMessageReaction(...)` — идемпотентные
       (повторный клик не дублирует чип), с локальным `mine`-признаком.
-- [ ] B2. `api.removeReaction(messageId, emoji)` → `DELETE
+      **Реализовано как единый идемпотентный `applyReactionUpdate(chatId,
+      messageId, userId, emoji, action)`** — модель сервера одна реакция на
+      пользователя, поэтому add заменяет прежний эмодзи этого автора, remove
+      убирает точное совпадение.
+- [x] B2. `api.removeReaction(messageId, emoji)` → `DELETE
       /api/messages/:id/reactions?emoji=`.
-- [ ] B3. `handleReact`: toggle — если эмодзи уже стоит у меня → `removeReaction`,
+- [x] B3. `handleReact`: toggle — если эмодзи уже стоит у меня → `removeReaction`,
       иначе → `reactToMessage`; **сразу** обновить стор (оптимистично), сверка
-      по ответу сервера.
-- [ ] B4. WS: `case 'reaction.update'` → обновление стора по
-      `messageId/userId/emoji/action` (`add`|`remove`).
-- [ ] B5. WS: `case 'message.read.update'` вместо `message.read` (п.4 диагноза).
-- [ ] B6. `MessageBubble`: чип своей реакции визуально отличается и клик по
-      нему снимает (сейчас клик шлёт `onReact` с тем же эмодзи → замена сама
-      себя, `MessageBubble.tsx:476-486`).
-- [ ] B7. Тесты: web (клик ставит чип без перезагрузки; повторный клик снимает;
-      приём `reaction.update` меняет счётчик), server (toggle-последовательность
-      POST→DELETE, удаление чужой реакции запрещён).
-- [ ] B8. Проверки: `tsc --noEmit` web+server, `pnpm test:web`,
-      `pnpm --filter @balloo/server exec jest messages --runInBand`,
-      `pnpm --filter @balloo/web build`.
+      по ответу сервера (откат при ошибке).
+- [x] B4. WS: `case 'reaction.update'` → обновление стора по
+      `messageId/userId/emoji/action` (`add`|`remove`). Плюс сервер:
+      REST-путь `addReaction`/`removeReaction` теперь рассылает WS (было так,
+      что только WS-хендлер шлёт событие, а web ходит через REST → другие
+      ничего не видели). В `WsReactionUpdate` добавлен `chatId`.
+- [x] B5. WS: `case 'message.read.update'` вместо `message.read` (п.4 диагноза).
+- [x] B6. `MessageBubble`: чип своей реакции визуально отличается (`--mine`
+      теперь по `userId === currentUserId`, а не по совпадению эмодзи) и
+      клик по нему снимает (toggle в `handleReact`).
+- [x] B7. Тесты: web `chat-reactions.test.tsx` (4 теста: add-клик, remove-клик,
+      WS add, WS remove), server `messages.test.ts` (toggle POST→DELETE→POST,
+      удаление чужой реакции запрещено — 403/404).
+- [x] B8. Проверки: `tsc --noEmit` web+server+ui — exit 0; `pnpm test:web` —
+      60 файлов / 467 тестов зелёные; `jest messages --runInBand` — 26 passed;
+      `pnpm --filter @balloo/web build` — exit 0.
 
 ---
 
@@ -156,10 +167,15 @@
 
 ### План
 
-- [ ] C1. **Макет** — обновить `mockups/balloo-su/chats.html` (блок
+- [x] C1. **Макет** — обновить `mockups/balloo-su/chats.html` (блок
       `input-area`) + `.md`: поле в 3 строки, кнопки справа сеткой 3×3,
       состояния (заполнено/пусто, запись голосового/видео, отложенное
       выбрано). Принять у владельца **до** правки кода.
+      **Готово 30.11.2026:** блок `input-area` в `chats.html` переведён на
+      `.input-area--grid` (поле ~3 строки; колонка 2×2 кнопок 📎🎤🎥⏱;
+      колонка 😊 + ➤ на 2 ряда). Стили — в `mockups/assets/common.css`.
+      Адаптив: ≤600px поле сверху + два ряда кнопок; ≤360px — всё в столбец,
+      без наложений и обрезаний. **Ждёт приёмки владельца до C2–C11.**
 - [ ] C2. `MessageInput.tsx`: `<textarea rows={3}>`, потолок авто-ресайза
       поднять (не 120px), `min-height` = 3 строки.
 - [ ] C3. Разметка: слева поле, справа `div` с `display:grid`,
