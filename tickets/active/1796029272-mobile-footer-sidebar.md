@@ -127,7 +127,8 @@ CSS в `packages/ui/src/styles/chrome.css:434-606`, медиа `@media (max-widt
       - `!isSidebarOpen` → sidebar рейл 48px, ChatList показан (если `/chat`),
         Outlet показан (если не `/chat`).
 - [ ] B3. `Sidebar.tsx`:
-      - На мобильных (≤768px) — ширина рейла **48px** (не 64px, как на десктопе).
+      - На мобильных (≤768px) — ширина рейла **48px** (решение владельца 30.11: 48px,
+        не 64px, как на десктопе).
       - Иконки в рейле кликабельны (уже так).
       - При раскрытии (`isSidebarOpen=true`) — `width: 100%` (как сейчас,
         `chat.css:96`).
