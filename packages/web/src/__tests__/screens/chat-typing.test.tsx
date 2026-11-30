@@ -47,6 +47,7 @@ vi.mock('@/services/api', () => ({
     getMessages: vi.fn().mockResolvedValue([]),
     sendMessage: vi.fn().mockResolvedValue({ id: 'm1', content: 'x', senderId: 'u1' }),
     reactToMessage: vi.fn(),
+    removeReaction: vi.fn(),
     updateMessage: vi.fn(),
     deleteMessage: vi.fn(),
     archiveChat: vi.fn(),

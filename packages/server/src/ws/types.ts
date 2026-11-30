@@ -254,6 +254,9 @@ export interface WsStoryViewBroadcast {
 
 export interface WsReactionUpdate {
   type: 'reaction.update';
+  /** Тик. 1796027870 B1: chatId нужен клиенту, чтобы понять, в какой чат
+   * применять событие (WS-комната не гарантирует, что сообщение из текущего). */
+  chatId: string;
   messageId: string;
   userId: string;
   emoji: string;

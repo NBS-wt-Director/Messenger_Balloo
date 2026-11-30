@@ -160,6 +160,19 @@ interface ChatState {
     attachmentId: string,
     responses: Partial<AttachmentResponses>
   ) => void;
+  /**
+   * Тик. 1796027870 (группа B): применить событие WS `reaction.update`
+   * (add | remove) к списку реакций сообщения. Идемпотентно: повторный add
+   * того же эмодзи от того же пользователя не дублирует запись, remove
+   * несуществующей — не роняет стор.
+   */
+  applyReactionUpdate: (
+    chatId: string,
+    messageId: string,
+    userId: string,
+    emoji: string,
+    action: 'add' | 'remove'
+  ) => void;
 
   // Actions — Typing
   setTypingUsers: (chatId: string, users: TypingUser[]) => void;
@@ -337,4 +350,36 @@ export const useChatStore = create<ChatState>()((set, get) => ({
       },
     };
   }),
+
+  // Тик. 1796027870 B3: применяем WS reaction.update к сообщению.
+  // Модель сервера — одна реакция на пользователя на сообщение (upsert).
+  // Поэтому add: убираем любую прежнюю реакцию этого userId и ставим новую
+  // (идемпотентно). remove: убираем точное совпадение userId+emoji.
+  applyReactionUpdate: (chatId, messageId, userId, emoji, action) =>
+    set((state) => {
+      const chatMessages = state.messages[chatId] || [];
+      const msgIdx = chatMessages.findIndex((m) => m.id === messageId);
+      if (msgIdx < 0) return state;
+      const msg = chatMessages[msgIdx];
+      const prev = msg.reactions || [];
+      let next: Array<{ emoji: string; userId: string }>;
+      if (action === 'add') {
+        const withoutUser = prev.filter((r) => r.userId !== userId);
+        const alreadySame = withoutUser.length === prev.length - 1 &&
+          prev.some((r) => r.userId === userId && r.emoji === emoji);
+        next = alreadySame ? prev : [...withoutUser, { emoji, userId }];
+      } else {
+        next = prev.filter((r) => !(r.userId === userId && r.emoji === emoji));
+      }
+      if (next === prev) return state;
+      const updatedMsg: MessageWithSender = { ...msg, reactions: next };
+      const nextMessages = chatMessages.slice();
+      nextMessages[msgIdx] = updatedMsg;
+      return {
+        messages: {
+          ...state.messages,
+          [chatId]: nextMessages,
+        },
+      };
+    }),
 }));

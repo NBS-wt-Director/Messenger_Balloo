@@ -19,6 +19,7 @@ vi.mock('@/services/api', () => ({
     getMessages: vi.fn(),
     sendMessage: vi.fn(),
     reactToMessage: vi.fn(),
+    removeReaction: vi.fn(),
     updateMessage: vi.fn(),
     deleteMessage: vi.fn(),
     archiveChat: vi.fn(),

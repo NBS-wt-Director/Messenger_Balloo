@@ -8,6 +8,7 @@
 //   - reply-quote, реакции-chips, edit history с diff, msg-ticks (✓✓)
 
 import React, { useState, useMemo } from 'react';
+import { useAuthStore } from '@/store/authStore';
 import type { MessageWithSender, MessageAttachment, AttachmentResponses } from '@/store/chatStore';
 import { emptyResponses } from '@/store/chatStore';
 import {
@@ -81,6 +82,9 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
   const [showEditHistory, setShowEditHistory] = useState(false);
   // Раскрыт ли collapsible-блок вложений (макет chats.html:245-255)
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  // Тик. 1796027870 B6: чтобы подсветить «свою» реакцию, нужен id текущего
+  // пользователя — раньше класс --mine ставился любому совпадению эмодзи.
+  const currentUserId = useAuthStore((s) => s.user?.id) ?? null;
 
   // Вложения: массив от сервера либо legacy-одиночное
   const attachments = useMemo(() => resolveAttachments(message), [message]);
@@ -482,7 +486,7 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
             {Object.entries(reactionCounts).map(([emoji, count]) => (
               <span
                 key={emoji}
-                className={`message__reaction${reactions.some((r) => r.emoji === emoji) ? ' message__reaction--mine' : ''}`}
+                className={`message__reaction${reactions.some((r) => r.emoji === emoji && r.userId === currentUserId) ? ' message__reaction--mine' : ''}`}
                 onClick={() => onReact?.(message.id, emoji)}
               >
                 {emoji} <span>{count}</span>

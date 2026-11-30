@@ -5,6 +5,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useChatStore, type MessageWithSender, type MessageAttachment } from '@/store/chatStore';
+import { useAuthStore } from '@/store/authStore';
 import { seedPresenceFromRest } from '@/store/presenceStore';
 import { MessageList } from '@/components/chat/MessageList';
 import { MessageInput } from '@/components/chat/MessageInput';
@@ -312,6 +313,26 @@ export const ChatViewScreen: React.FC = () => {
                   });
               }
               break;
+            // Тик. 1796027870 B4: реакция от другого участника приходит по WS.
+            // Применяем к сообщению без перезагрузки списка.
+            case 'reaction.update':
+              {
+                // У WS reaction.update нет chatId в payload (см. ws/types.ts),
+                // поэтому применяем по messageId в активном чате.
+                const targetChatId = data.chatId || chatId;
+                if (targetChatId && data.messageId) {
+                  useChatStore
+                    .getState()
+                    .applyReactionUpdate(
+                      targetChatId,
+                      data.messageId,
+                      data.userId,
+                      data.emoji,
+                      data.action === 'remove' ? 'remove' : 'add'
+                    );
+                }
+              }
+              break;
           }
         };
 
@@ -426,14 +447,39 @@ export const ChatViewScreen: React.FC = () => {
     }
   }, [chatId, setMessages]);
 
-  // React to message
+  // React to message — тик. 1796027870 B5: toggle. Если у текущего
+  // пользователя уже стоит реакция с этим эмодзи — снимаем (DELETE),
+  // иначе ставим/заменяем (POST). Оптимистично обновляем стор до ответа.
   const handleReact = useCallback(async (messageId: string, emoji: string) => {
+    const currentUserId = useAuthStore.getState().user?.id;
+    if (!chatId || !currentUserId) return;
+
+    const msgs = useChatStore.getState().messages[chatId] || [];
+    const msg = msgs.find((m) => m.id === messageId);
+    const alreadyMine = msg?.reactions?.some(
+      (r) => r.userId === currentUserId && r.emoji === emoji
+    );
+
+    // Оптимистично: сразу меняем локальное состояние, чтобы чип появился/
+    // исчез без перезагрузки (B3 «реакция ставится и снимается кликом»).
+    useChatStore
+      .getState()
+      .applyReactionUpdate(chatId, messageId, currentUserId, emoji, alreadyMine ? 'remove' : 'add');
+
     try {
-      await api.reactToMessage(messageId, emoji);
+      if (alreadyMine) {
+        await api.removeReaction(messageId, emoji);
+      } else {
+        await api.reactToMessage(messageId, emoji);
+      }
     } catch (error) {
-      console.error('Failed to react:', error);
+      // Откат оптимистичного обновления при ошибке сервера
+      useChatStore
+        .getState()
+        .applyReactionUpdate(chatId, messageId, currentUserId, emoji, alreadyMine ? 'add' : 'remove');
+      console.error('Failed to toggle reaction:', error);
     }
-  }, []);
+  }, [chatId]);
 
   // Reply to message
   const handleReply = useCallback((message: MessageWithSender) => {

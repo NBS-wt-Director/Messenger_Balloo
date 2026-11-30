@@ -484,6 +484,7 @@ const handleReactionAdd = async (
   // Broadcast всем в комнате чата
   const broadcast: WsOutgoingMessage & { type: 'reaction.update' } = {
     type: 'reaction.update',
+    chatId: message.chatId,
     messageId,
     userId: ws.userId,
     emoji,
@@ -508,22 +509,23 @@ const handleReactionRemove = async (
     },
   });
 
+  const message = await prisma.message.findUnique({
+    where: { id: messageId },
+  });
+
+  if (!message) return;
+
   // Broadcast всем в комнате чата
   const broadcast: WsOutgoingMessage & { type: 'reaction.update' } = {
     type: 'reaction.update',
+    chatId: message.chatId,
     messageId,
     userId: ws.userId,
     emoji,
     action: 'remove',
   };
 
-  const message = await prisma.message.findUnique({
-    where: { id: messageId },
-  });
-
-  if (message) {
-    roomManager.broadcastToRoom(message.chatId, serializeWsMessage(broadcast));
-  }
+  roomManager.broadcastToRoom(message.chatId, serializeWsMessage(broadcast));
 };
 
 // ============================================================

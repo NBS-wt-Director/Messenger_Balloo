@@ -403,6 +403,13 @@ export const api = {
       data: { emoji },
     }),
 
+  // Тик. 1796027870 B2: снятие своей реакции (toggle). Сервер ждёт emoji
+  // в query-параметре (routes/messages.ts:54, контроллер читает req.query.emoji).
+  removeReaction: (messageId: string, emoji: string) =>
+    request<any>(`/api/messages/${messageId}/reactions?emoji=${encodeURIComponent(emoji)}`, {
+      method: 'DELETE',
+    }),
+
   getMessageReadStatus: (messageId: string) =>
     request<any>(`/api/messages/${messageId}/read`),
 

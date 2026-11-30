@@ -591,39 +591,66 @@ export const addReaction = async (userId: string, messageId: string, emoji: stri
     where: { messageId_userId: { messageId, userId } },
   });
 
+  let result: {
+    id: string;
+    messageId: string;
+    userId: string;
+    emoji: string;
+    createdAt: bigint;
+  };
+
   if (existing) {
     // Обновляем существующую реакцию
     const updated = await prisma.messageReaction.update({
       where: { messageId_userId: { messageId, userId } },
       data: { emoji, updatedAt: now },
     });
-    return {
+    result = {
       id: updated.id,
       messageId: updated.messageId,
       userId: updated.userId,
       emoji: updated.emoji,
       createdAt: updated.createdAt,
     };
+  } else {
+    // Создаём новую реакцию
+    const reaction = await prisma.messageReaction.create({
+      data: {
+        messageId,
+        userId,
+        emoji,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    result = {
+      id: reaction.id,
+      messageId: reaction.messageId,
+      userId: reaction.userId,
+      emoji: reaction.emoji,
+      createdAt: reaction.createdAt,
+    };
   }
 
-  // Создаём новую реакцию
-  const reaction = await prisma.messageReaction.create({
-    data: {
+  // Тик. 1796027870 B1: REST-путь не рассылал WS — другие участники видели
+  // реакцию только после перезагрузки чата. Рассылаем reaction.update в
+  // комнату чата (кроме автора). Ошибку не поднимаем (то же правило, что
+  // для message.received выше).
+  try {
+    const event = serializeWsMessage({
+      type: 'reaction.update',
+      chatId: message.chatId,
       messageId,
       userId,
       emoji,
-      createdAt: now,
-      updatedAt: now,
-    },
-  });
+      action: 'add',
+    });
+    roomManager.broadcastToRoomExceptUser(message.chatId, event, userId);
+  } catch (err) {
+    console.error('[messages] broadcast reaction.update (add) failed:', err);
+  }
 
-  return {
-    id: reaction.id,
-    messageId: reaction.messageId,
-    userId: reaction.userId,
-    emoji: reaction.emoji,
-    createdAt: reaction.createdAt,
-  };
+  return result;
 };
 
 export const removeReaction = async (userId: string, messageId: string, emoji: string) => {
@@ -638,6 +665,27 @@ export const removeReaction = async (userId: string, messageId: string, emoji: s
   await prisma.messageReaction.delete({
     where: { messageId_userId: { messageId, userId } },
   });
+
+  // Тик. 1796027870 B1: та же рассылка, что у addReaction.
+  try {
+    const message = await prisma.message.findUnique({
+      where: { id: messageId },
+      select: { chatId: true },
+    });
+    if (message) {
+      const event = serializeWsMessage({
+        type: 'reaction.update',
+        chatId: message.chatId,
+        messageId,
+        userId,
+        emoji,
+        action: 'remove',
+      });
+      roomManager.broadcastToRoomExceptUser(message.chatId, event, userId);
+    }
+  } catch (err) {
+    console.error('[messages] broadcast reaction.update (remove) failed:', err);
+  }
 
   return { message: 'Реакция удалена' };
 };
