@@ -177,6 +177,7 @@ model User {
     messageReactions    MessageReaction[]
     attachmentResponses AttachmentResponse[]
   messageReadCounts   MessageReadCount[]
+  scheduledMessages   ScheduledMessage[]
   pushSubscriptions   PushSubscription[]
   verificationTokens  VerificationToken[]
   balancePoints       Int              @default(0)
@@ -384,6 +385,7 @@ model Chat {
   pinnedMessages PinnedMessage[]
   drafts       Draft[]
   calls        Call[]
+  scheduledMessages ScheduledMessage[]
 
   @@index([createdAt])
   @@map("chats")
@@ -1758,6 +1760,36 @@ model Draft {
   @@unique([chatId, userId])
   @@index([userId])
   @@map("drafts")
+}
+
+// ============================================================
+// Отложенные сообщения (тик. 1796027870 C7)
+// ============================================================
+// Сообщение ставится в очередь на определённое время; серверный воркер
+// отправляет его по наступлении sendAt. Статус нужен, чтобы переживать
+// перезапуск процесса: pending перепостанавливаются при старте, sent —
+// остаются как запись очереди, canceled — снимаются пользователем.
+model ScheduledMessage {
+  id          String   @id @default(cuid()) @db.VarChar(25)
+  chatId      String   @db.VarChar(25)
+  authorId    String   @db.VarChar(25)
+  content     String   @db.Text
+  type        String   @db.VarChar(20) // text | poll | quiz | list_active | ...
+  attachments Json?    // подготовленные вложения (та же форма, что в Message)
+  replyToId   String?  @db.VarChar(25)
+  sendAt      BigInt   @default(0) // Unix seconds
+  status      String   @default("pending") // pending | sent | canceled | failed
+  sentMessageId String? @db.VarChar(25) // id отправленного сообщения
+  createdAt   BigInt   @default(0)
+  updatedAt   BigInt   @default(0)
+
+  chat   Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, status])
+  @@index([status, sendAt])
+  @@index([authorId])
+  @@map("scheduled_messages")
 }
 
 // Сессия пользователя на устройстве (тик. 1792160005)

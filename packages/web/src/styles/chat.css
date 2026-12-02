@@ -597,22 +597,49 @@
   gap: 8px;
 }
 
+/* Тик. 1796027870 C: сетка 3×3 (см. макет mockups/balloo-su/chats.html) */
+.input-area--grid {
+  display: block;
+  padding: 10px 12px;
+}
+
+.input-area__grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.input-area__field-col {
+  min-width: 0;
+  display: flex;
+}
+
 .input-area__field {
+  width: 100%;
   flex: 1;
-  min-height: 40px;
-  max-height: 120px;
+  min-height: 72px;    /* 3 строки по 14px/1.5 + padding */
+  max-height: 168px;   /* ~7 строк, дальше — скролл */
   padding: 10px 14px;
   background: var(--bg-tertiary);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   font-size: 14px;
-  resize: none;
+  resize: vertical;
   outline: none;
   transition: border-color 0.15s;
+  height: auto;
 }
 
 .input-area__field:focus {
   border-color: var(--accent);
+}
+
+.input-area__pad {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(3, 40px);
+  gap: 6px;
 }
 
 .input-area__btn {
@@ -625,6 +652,7 @@
   cursor: pointer;
   transition: color 0.15s, background 0.15s;
   flex-shrink: 0;
+  position: relative;
 }
 
 .input-area__btn:hover {
@@ -633,11 +661,87 @@
 }
 
 .input-area__btn--send {
+  grid-column: 2 / 4;
+  grid-row: 2 / 4;
+  width: auto;
+  height: auto;
+  font-size: 22px;
   color: var(--accent);
 }
 
 .input-area__btn--send:hover {
   background: rgba(45, 184, 77, 0.12);
+}
+
+.input-area__btn--more {
+  color: var(--text-muted);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.input-area__btn--video {
+  color: var(--danger);
+}
+
+.input-area__btn-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Адаптив C5 (по принятому макету): ≤600px сетка уходит под поле —
+ * 3 колонки в один ряд не влезают; ≤360px ячейки сжимаются до 32px. */
+@media (max-width: 600px) {
+  .input-area__grid {
+    grid-template-columns: 1fr;
+  }
+  .input-area__pad {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, auto);
+    justify-items: stretch;
+  }
+  .input-area__pad .input-area__btn {
+    width: 100%;
+  }
+  /* Отправка остаётся 2×2: ширину ей даёт span, а не 100% одиночной ячейки. */
+  .input-area__pad .input-area__btn--send {
+    grid-column: 2 / 4;
+    grid-row: 2 / 4;
+    width: auto;
+    height: auto;
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 360px) {
+  .input-area--grid {
+    padding: 8px 8px;
+  }
+  .input-area__pad {
+    grid-template-columns: repeat(3, minmax(32px, 1fr));
+    grid-template-rows: repeat(3, minmax(32px, auto));
+    gap: 4px;
+  }
+  .input-area__pad .input-area__btn {
+    height: 32px;
+  }
+  .input-area__pad .input-area__btn--send {
+    height: auto;
+    font-size: 20px;
+  }
+  .input-area__field-col .input-area__field {
+    min-height: 66px;
+  }
 }
 
 /* Slash command hint */

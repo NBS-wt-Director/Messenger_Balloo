@@ -26,6 +26,12 @@ body.app-flex {
 
 body {
   background: var(--bg-primary);
+  /* Правило владельца 30.11.2026 (тик. 1796027870, приёмка A1/C1): на тёмном
+     фоне — светлый текст. До этой правки у body не было color вовсе, поэтому
+     всё, что не переопределяло цвет локально, наследовало браузерный чёрный
+     и на --bg-primary: #000000 было невидимо. Цвет берём из темы, чтобы
+     light/russian работали автоматически. */
+  color: var(--text-primary);
 }
 
 a { color: inherit; text-decoration: none; }
@@ -395,6 +401,21 @@ img { max-width: 100%; display: block; }
 .sidebar--narrow {
   width: 25%;
   min-width: 240px;
+}
+
+/* Мобильная раскладка макета (тик. 1796027870 C5, приёмка 30.11.2026).
+   Без этого `.sidebar { min-width: 280px }` на 360px съедал всю ширину и
+   `.content` сжимаился до 80px — сетку поля ввода нельзя было проверить.
+   Повторяет поведение приложения: packages/web/src/styles/chat.css:95-106
+   (на ≤768px сайдбар не занимает место списка чатов). */
+@media (max-width: 768px) {
+  .main > .sidebar,
+  .main > .sidebar--narrow {
+    display: none;
+  }
+  .content {
+    width: 100%;
+  }
 }
 
 .content {
@@ -821,10 +842,21 @@ img { max-width: 100%; display: block; }
   background: rgba(45, 184, 77, 0.12);
 }
 
-/* Тик. 1796027870 C: сетка поля ввода 3×3.
- * .input-area--grid переключает .input-area с flex на блок-контейнер,
- * внутри .input-area__grid — три колонки: поле (1fr) + 2×2 иконки + 1×2 действия.
- * При ширине ≤360px колонки складываются, ничего не перекрывается. */
+/* Тик. 1796027870 C (приёмка владельца 30.11.2026): сетка кнопок 3×3.
+ *
+ *   ┌───────────────────────┬─────┬─────┬─────┐
+ *   │                       │ 1 📎│ 2 😊│ 3 ⏱ │
+ *   │  textarea (3 строки)  ├─────┼─────┼─────┤
+ *   │                       │ 4 🎤│ 5 ↘ │ 6   │
+ *   │                       ├─────┤  ОТПРАВИТЬ │
+ *   │                       │ 7 ⋯ │ 8   │ 9   │
+ *   └───────────────────────┴─────┴─────┴─────┘
+ *
+ * Ячейки: 1 вложения, 2 смайлики, 3 отложенные, 4 аудио (двойной клик →
+ * видео), 7 «ещё» (неактивна, задел на будущие возможности сообщений),
+ * 5/6/8/9 — одна кнопка отправки 2×2.
+ * Адаптив: ≤600px сетка уходит под поле (3 колонки в один ряд не влезает),
+ * ≤360px — колонки сжимаются до 32px, ничего не перекрывается. */
 .input-area--grid {
   display: block;
   padding: 10px 12px;
@@ -832,11 +864,12 @@ img { max-width: 100%; display: block; }
 
 .input-area__grid {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr auto;
   gap: 8px;
   align-items: stretch;
 }
 
+/* Поле ввода — левая колонка, 3 строки */
 .input-area__field-col {
   min-width: 0;
   display: flex;
@@ -844,67 +877,61 @@ img { max-width: 100%; display: block; }
 
 .input-area__field-col .input-area__field {
   width: 100%;
-  min-height: 72px;   /* ~3 строки */
-  max-height: 140px; /* ~6 строк до скролла */
+  min-height: 72px;    /* 3 строки по 14px/1.5 + padding */
+  max-height: 168px;   /* ~7 строк, дальше — скролл */
   resize: vertical;
   height: auto;
 }
 
-.input-area__icons-col {
+/* Правая колонка — сетка 3×3 */
+.input-area__pad {
   display: grid;
-  grid-template-columns: repeat(2, 36px);
-  grid-template-rows: repeat(2, 36px);
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(3, 40px);
   gap: 6px;
-  align-content: start;
 }
 
-.input-area__actions-col {
-  display: grid;
-  grid-template-columns: 44px;
-  grid-template-rows: 36px 36px;
-  gap: 6px;
-  align-content: start;
+/* Отправка занимает ячейки 5/6/8/9 (колонки 2–3, ряды 2–3) */
+.input-area__pad .input-area__btn--send {
+  grid-column: 2 / 4;
+  grid-row: 2 / 4;
+  width: auto;
+  height: auto;
+  font-size: 22px;
 }
 
-.input-area__actions-col .input-area__btn--send {
-  grid-row: span 2;
-  height: 100%;
-  font-size: 20px;
+/* Ячейка 7 «ещё» — неактивна (задел на будущее) */
+.input-area__btn--more {
+  color: var(--text-muted);
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.input-area--grid .input-area__btn {
-  width: 100%;
-  height: 36px;
-  padding: 0;
-}
-
-.input-area--grid .input-area__btn--emoji {
-  height: 36px;
+/* Режим «видео» у кнопки 4 (двойной клик переключает аудио ↔ видео) */
+.input-area__btn--recording {
+  color: var(--danger);
 }
 
 @media (max-width: 600px) {
+  /* Сетка уходит под поле ввода: поле — на всю ширину, кнопки — 3×3 ниже */
   .input-area__grid {
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      "field field"
-      "icons actions";
+    grid-template-columns: 1fr;
   }
-  .input-area__field-col { grid-area: field; }
-  .input-area__icons-col { grid-area: icons; grid-template-columns: repeat(4, 36px); grid-template-rows: 36px; }
-  .input-area__actions-col { grid-area: actions; grid-template-columns: 44px 44px; grid-template-rows: 36px; }
-  .input-area__actions-col .input-area__btn--send { grid-row: span 1; }
+  .input-area__pad {
+    grid-template-columns: repeat(3, 1fr);
+    justify-items: stretch;
+  }
+  .input-area__pad .input-area__btn {
+    width: 100%;
+  }
 }
 
 @media (max-width: 360px) {
-  .input-area__grid {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "field"
-      "icons"
-      "actions";
+  .input-area__pad {
+    grid-template-columns: repeat(3, minmax(32px, 1fr));
+    grid-template-rows: repeat(3, minmax(32px, 1fr));
+    gap: 4px;
   }
-  .input-area__icons-col { grid-template-columns: repeat(4, minmax(32px, 1fr)); }
-  .input-area__actions-col { grid-template-columns: 1fr 1fr; }
 }
 
 /* Slash command hint */

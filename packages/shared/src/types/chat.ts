@@ -86,6 +86,26 @@ export interface AttachmentBreakdownItem {
   extra: number;
 }
 
+/**
+ * Отложенное сообщение (тик. 1796027870 C7).
+ * Ответ POST/GET /api/chats/:id/scheduled.
+ */
+export interface ScheduledMessageDto {
+  id: string;
+  chatId: string;
+  authorId: string;
+  content: string;
+  type: string;
+  attachments: unknown;
+  replyToId: string | null;
+  /** Unix seconds. */
+  sendAt: number;
+  status: 'pending' | 'sent' | 'canceled' | 'failed';
+  sentMessageId: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface AttachmentDetailsResponse {
   attachmentId: string;
   messageId: string;

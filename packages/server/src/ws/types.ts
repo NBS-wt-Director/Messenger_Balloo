@@ -289,6 +289,35 @@ export interface WsAttachmentResponded {
 }
 
 /**
+ * Отложенное сообщение создано (тик. 1796027870 C7): автору приходит
+ * подтверждение с временем отправки, чтобы UI обновил список/бейдж.
+ */
+export interface WsScheduledCreated {
+  type: 'scheduled.created';
+  scheduledMessageId: string;
+  chatId: string;
+  sendAt: number;
+}
+
+/** Отложенное сообщение отменено (тик. 1796027870 C7). */
+export interface WsScheduledCanceled {
+  type: 'scheduled.canceled';
+  scheduledMessageId: string;
+  chatId: string;
+}
+
+/**
+ * Отложенное сообщение отправлено по времени (тик. 1796027870 C7): автору —
+ * чтобы убрать его из списка отложенных и обновить счётчик бейджа.
+ */
+export interface WsScheduledSent {
+  type: 'scheduled.sent';
+  scheduledMessageId: string;
+  chatId: string;
+  messageId: string;
+}
+
+/**
  * Уведомление для морзе-тикера подвала и колокольчика (тик. 1795677854):
  * `source` — что случилось (чат/группа/контакт/приглашение/вызов/обновление),
  * `body` — тело для правого тикера.
@@ -369,6 +398,9 @@ export type WsOutgoingMessage =
   | WsReactionUpdate
   | WsChatNotification
   | WsAttachmentResponded
+  | WsScheduledCreated
+  | WsScheduledCanceled
+  | WsScheduledSent
   | WsNotificationNew
   | WsCallIncoming
   | WsCallAnswered

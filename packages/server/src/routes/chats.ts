@@ -18,6 +18,11 @@ import {
   updateAdminRole,
   exportChat,
 } from '../controllers/chatController';
+import {
+  createScheduled,
+  getScheduled,
+  cancelScheduled,
+} from '../controllers/scheduledController';
 import { authRequired } from '../middleware/auth';
 
 // ============================================================
@@ -94,5 +99,15 @@ router.put('/:id/admins/:adminId/role', authRequired, updateAdminRole);
 // GET /api/chats/:id/export — экспорт чата
 // ============================================================
 router.get('/:id/export', authRequired, exportChat);
+
+// ============================================================
+// Отложенные сообщения (тик. 1796027870 C7)
+// POST   /api/chats/:id/scheduled — поставить в очередь
+// GET    /api/chats/:id/scheduled — список отложенных автора
+// DELETE /api/chats/:id/scheduled/:scheduledId — отменить
+// ============================================================
+router.post('/:id/scheduled', authRequired, createScheduled);
+router.get('/:id/scheduled', authRequired, getScheduled);
+router.delete('/:id/scheduled/:scheduledId', authRequired, cancelScheduled);
 
 export { router };

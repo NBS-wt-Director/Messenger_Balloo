@@ -1,5 +1,5 @@
 import { app } from './app';
-import { startCron } from './services/cron';
+import { startCron, startScheduledWorker } from './services/cron';
 import { setupWebSocket } from './ws';
 import { registerProcessErrorHandlers } from './process-handlers';
 import http from 'http';
@@ -13,6 +13,10 @@ registerProcessErrorHandlers();
 
 // Запуск cron job для очистки истекших историй и опросов
 startCron();
+
+// Тик. 1796027870 C7: воркер отложенных сообщений. Стартует сразу —
+// очередь переживает перезапуск процесса (pending выбираются из БД).
+startScheduledWorker();
 
 // Создаём HTTP сервер из Express app
 const httpServer = http.createServer(app);

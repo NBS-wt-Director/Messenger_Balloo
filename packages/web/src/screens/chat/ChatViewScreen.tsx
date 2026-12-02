@@ -10,6 +10,7 @@ import { seedPresenceFromRest } from '@/store/presenceStore';
 import { MessageList } from '@/components/chat/MessageList';
 import { MessageInput } from '@/components/chat/MessageInput';
 import { AttachmentDetailsModal } from '@/components/chat/AttachmentDetailsModal';
+import { ScheduledMessagesModal } from '@/components/chat/ScheduledMessagesModal';
 import { AttachmentPanel } from '@/components/chat/AttachmentPanel';
 import { AttachmentFormModal } from '@/components/chat/AttachmentFormModal';
 import {
@@ -112,6 +113,26 @@ export const ChatViewScreen: React.FC = () => {
   useEffect(() => {
     detailsAttachmentIdRef.current = detailsAttachmentId;
   }, [detailsAttachmentId]);
+  /** Тик. 1796027870 C7: открытая модалка отложенных сообщений. */
+  const [scheduledOpen, setScheduledOpen] = useState(false);
+  /** Текст поля ввода на момент клика по ⏱ — превью в модалке. */
+  const [scheduledDraft, setScheduledDraft] = useState('');
+  /** Сколько pending-сообщений на этот чат у автора — бейдж на кнопке ⏱. */
+  const [scheduledCount, setScheduledCount] = useState(0);
+
+  const refreshScheduledCount = useCallback(async () => {
+    if (!chatId) return;
+    try {
+      const list = await api.getScheduledMessages(chatId);
+      setScheduledCount(list.filter((s) => s.status === 'pending').length);
+    } catch {
+      // 403/сеть — бейдж просто остаётся прежним, чат работает дальше
+    }
+  }, [chatId]);
+
+  useEffect(() => {
+    refreshScheduledCount();
+  }, [refreshScheduledCount]);
   // Готовое не-файловое вложение ждёт добавления в массив панели
   const [incomingNonFile, setIncomingNonFile] = useState<PendingNonFile | null>(null);
   // Полноэкранный просмотрщик вложений (макет file-viewer.html, тик. 1795456886)
@@ -330,6 +351,15 @@ export const ChatViewScreen: React.FC = () => {
                 if (detailsAttachmentIdRef.current === data.attachmentId) {
                   setDetailsRefreshSignal((n) => n + 1);
                 }
+              }
+              break;
+            // Тик. 1796027870 C7: сервер подтвердил создание/отмену/отправку
+            // отложенного сообщения автору — обновляем бейдж ⏱.
+            case 'scheduled.created':
+            case 'scheduled.canceled':
+            case 'scheduled.sent':
+              if (data.chatId === chatId) {
+                refreshScheduledCount();
               }
               break;
             // Тик. 1796027870 B4: реакция от другого участника приходит по WS.
@@ -638,6 +668,14 @@ export const ChatViewScreen: React.FC = () => {
                 onTyping={handleTyping}
                 onAttachClick={() => setAttachmentPanelOpen(true)}
                 onVoiceClick={() => setVoiceModalOpen(true)}
+                // Шаг C6 [~]: отдельной модалки видеозаписи в проекте нет,
+                // кнопка 🎥 открывает панель вложений (файл выбирается там).
+                onVideoClick={() => setAttachmentPanelOpen(true)}
+                onScheduleClick={(draft) => {
+                  setScheduledDraft(draft);
+                  setScheduledOpen(true);
+                }}
+                scheduledCount={scheduledCount}
                 onSlashCommand={handleSlashCommand}
               />
             </div>
@@ -670,6 +708,16 @@ export const ChatViewScreen: React.FC = () => {
                 attachmentId={detailsAttachmentId}
                 refreshSignal={detailsRefreshSignal}
                 onClose={() => setDetailsAttachmentId(null)}
+              />
+            )}
+
+            {/* Тик. 1796027870 C7: отложенные сообщения */}
+            {chatId && scheduledOpen && (
+              <ScheduledMessagesModal
+                chatId={chatId}
+                draftContent={scheduledDraft}
+                onClose={() => setScheduledOpen(false)}
+                onChanged={refreshScheduledCount}
               />
             )}
 

@@ -465,25 +465,34 @@
         </div>
       </div>
 
-      <!-- Сетка 3×3: слева поле ввода, справа кнопки -->
+      <!-- Сетка 3×3 (приёмка владельца 30.11.2026): слева поле ввода,
+           справа 9 ячеек; отправка занимает 5/6/8/9 (2×2).
+           1 вложения · 2 смайлики · 3 отложенные · 4 аудио (dblclick → видео)
+           7 «ещё» (неактивна, задел) · 5/6/8/9 отправка -->
       <div class="input-area__grid">
-        <!-- Левая колонка: textarea 3 строки -->
+        <!-- Левая колонка: textarea в 3 строки -->
         <div class="input-area__field-col">
           <textarea class="input-area__field" placeholder="Напишите сообщение... (или / для команд)" rows="3"></textarea>
         </div>
 
-        <!-- Средняя колонка: 1×1 кнопки -->
-        <div class="input-area__icons-col">
-          <button class="input-area__btn" title="Прикрепить файл" onclick="openAttachmentsPanel()">📎</button>
-          <button class="input-area__btn" title="Голосовое" onclick="startVoiceRecord()">🎤</button>
-          <button class="input-area__btn" title="Видеосообщение" onclick="startVideoRecord()">🎥</button>
-          <button class="input-area__btn" title="Отложенное" onclick="openScheduledPicker()">⏱</button>
-        </div>
-
-        <!-- Правая колонка: 2×2 -->
-        <div class="input-area__actions-col">
-          <button class="input-area__btn input-area__btn--emoji" title="Эмодзи" onclick="toggleEmojiPanel()">😊</button>
-          <button class="input-area__btn input-area__btn--send" onclick="sendMessage()" title="Отправить" style="grid-column: span 1; grid-row: span 2;">➤</button>
+        <!-- Правая колонка: сетка 3×3 -->
+        <div class="input-area__pad">
+          <!-- 1 -->
+          <button class="input-area__btn" title="Вложения" onclick="openAttachmentsPanel()">📎</button>
+          <!-- 2 -->
+          <button class="input-area__btn" title="Смайлики" onclick="toggleEmojiPanel()">😊</button>
+          <!-- 3 -->
+          <button class="input-area__btn" title="Отложенные сообщения" onclick="openScheduledPanel()">⏱</button>
+          <!-- 4: двойной клик переключает аудио ↔ видео -->
+          <button class="input-area__btn" id="rec-btn" data-mode="audio"
+                  title="Аудиосообщение (двойной клик — видео)"
+                  onclick="startRecording('audio')"
+                  ondblclick="toggleRecordingMode()">🎤</button>
+          <!-- 7: неактивная, задел на будущие «большие возможности сообщений» -->
+          <button class="input-area__btn input-area__btn--more" title="Ещё (будет доступно позже)"
+                  onclick="showToast('Большие возможности сообщений — в разработке', 'warning')" disabled>⋯</button>
+          <!-- 5/6/8/9 -->
+          <button class="input-area__btn input-area__btn--send" onclick="sendMessage()" title="Отправить">➤</button>
         </div>
       </div>
     </div>
@@ -1010,6 +1019,42 @@ function openAttachmentsPanel() {
 function closeAttachmentsPanel() {
   document.getElementById('attachments-panel').classList.remove('attachments-panel--visible');
 }
+
+/* Кнопка 4: аудиосообщение; двойной клик переключает режим на видеосообщение. */
+var recordingMode = 'audio';
+
+function startRecording(mode) {
+  if (recordingMode === 'video' && mode === 'audio') mode = 'video';
+  if (mode === 'video') {
+    showToast('Запись видеосообщения (макет)', 'warning');
+  } else {
+    showToast('Запись аудиосообщения (макет)', 'warning');
+  }
+}
+
+function toggleRecordingMode() {
+  var btn = document.getElementById('rec-btn');
+  if (!btn) return;
+  if (recordingMode === 'audio') {
+    recordingMode = 'video';
+    btn.textContent = '🎥';
+    btn.title = 'Видеосообщение (двойной клик — аудио)';
+    btn.dataset.mode = 'video';
+    btn.classList.add('input-area__btn--recording');
+    showToast('Режим: видеосообщение. Ещё двойной клик — аудио.', 'warning');
+  } else {
+    recordingMode = 'audio';
+    btn.textContent = '🎤';
+    btn.title = 'Аудиосообщение (двойной клик — видео)';
+    btn.dataset.mode = 'audio';
+    btn.classList.remove('input-area__btn--recording');
+    showToast('Режим: аудиосообщение.', 'warning');
+  }
+}
+
+/* Совместимость со старыми вызовами */
+function startVoiceRecord() { startRecording('audio'); }
+function startVideoRecord() { startRecording('video'); }
 
 /* C1.2 Настройки сообщения */
 function openMessageSettings() {

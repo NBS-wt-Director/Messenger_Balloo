@@ -3,6 +3,7 @@
 // Browser automatically sends httpOnly cookies with requests
 
 import { getDeviceId } from '../utils/deviceId';
+import type { AttachmentDetailsResponse, ScheduledMessageDto } from '@balloo/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3100';
 
@@ -435,6 +436,24 @@ export const api = {
   // проголосовал, сколько просмотрели, сколько использовали.
   getAttachmentDetails: (attachmentId: string) =>
     request<AttachmentDetailsResponse>(`/api/attachments/${attachmentId}/details`),
+
+  // Тик. 1796027870 C7: отложенные сообщения.
+  getScheduledMessages: (chatId: string) =>
+    request<ScheduledMessageDto[]>(`/api/chats/${chatId}/scheduled`),
+
+  createScheduledMessage: (
+    chatId: string,
+    data: { content: string; type?: string; sendAt: number; replyToId?: string }
+  ) =>
+    request<ScheduledMessageDto>(`/api/chats/${chatId}/scheduled`, {
+      method: 'POST',
+      data,
+    }),
+
+  cancelScheduledMessage: (chatId: string, scheduledId: string) =>
+    request<{ success: boolean }>(`/api/chats/${chatId}/scheduled/${scheduledId}`, {
+      method: 'DELETE',
+    }),
 
   // Upload
   uploadAvatar: (file: File) => {

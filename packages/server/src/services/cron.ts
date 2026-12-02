@@ -1,7 +1,38 @@
 import { expireOldStories } from './storyService';
 import { expireOldPolls } from './pollService';
+import { sendPendingScheduledMessages } from './scheduledMessageService';
 
 let cronInterval: NodeJS.Timeout | null = null;
+let scheduledInterval: NodeJS.Timeout | null = null;
+
+// Тик отложенных сообщений (тик. 1796027870 C7): каждые 15 секунд.
+// Отдельно от 15-минутного story/poll cron — пользователю важно, чтобы
+// сообщение ушло в выбранную минуту, а не «когда-нибудь в пределах часа».
+// Запуск сразу при старте обрабатывает очередь, накопленную до рестарта.
+export const startScheduledWorker = (intervalMs = 15 * 1000) => {
+  if (scheduledInterval) return;
+  const tick = async () => {
+    try {
+      const sent = await sendPendingScheduledMessages();
+      if (sent > 0) {
+        console.log(`[Cron] Sent ${sent} scheduled message(s)`);
+      }
+    } catch (error) {
+      console.error('[Cron] Scheduled message worker error:', error);
+    }
+  };
+  tick();
+  scheduledInterval = setInterval(tick, intervalMs);
+  console.log(`[Cron] Scheduled message worker started (every ${intervalMs / 1000}s)`);
+};
+
+export const stopScheduledWorker = () => {
+  if (scheduledInterval) {
+    clearInterval(scheduledInterval);
+    scheduledInterval = null;
+    console.log('[Cron] Scheduled message worker stopped');
+  }
+};
 
 // Запуск cron job — очистка истекших историй и опросов
 export const startCron = () => {

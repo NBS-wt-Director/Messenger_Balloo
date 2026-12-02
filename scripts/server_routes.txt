@@ -9,6 +9,7 @@ DELETE /api/bots/:id
 DELETE /api/chats/:id
 DELETE /api/chats/:id/admins/:adminId
 DELETE /api/chats/:id/members/:userId
+DELETE /api/chats/:id/scheduled/:scheduledId
 DELETE /api/devices/:id
 DELETE /api/devices/browser-push
 DELETE /api/features/:id
@@ -52,6 +53,7 @@ GET /api/admin/team-applications
 GET /api/admin/users
 GET /api/admin/versions
 GET /api/archive
+GET /api/attachments/:id/details
 GET /api/auth/devices
 GET /api/auth/oauth/:provider
 GET /api/auth/oauth/mailru/callback
@@ -78,6 +80,7 @@ GET /api/chats/:chatId/messages/search
 GET /api/chats/:id
 GET /api/chats/:id/attachments
 GET /api/chats/:id/export
+GET /api/chats/:id/scheduled
 GET /api/devices
 GET /api/devices/pair/:token/status
 GET /api/docs/endpoints
@@ -219,6 +222,7 @@ POST /api/chats/:chatId/messages
 POST /api/chats/:id/invite
 POST /api/chats/:id/leave
 POST /api/chats/:id/members
+POST /api/chats/:id/scheduled
 POST /api/chats/invite/:code
 POST /api/client-errors
 POST /api/devices/browser-push
