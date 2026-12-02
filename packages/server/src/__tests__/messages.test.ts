@@ -667,4 +667,140 @@ describe('Messages API', () => {
       expect(res.body.message).toMatch(/не поддерживает/);
     });
   });
+
+  // ============================================================
+  // Тик. 1796027870 A: подробности интерактивного вложения
+  // ============================================================
+  describe('GET /api/attachments/:id/details', () => {
+    /** Опрос с двумя ответами от автора сообщения. */
+    const createPollWithResponses = async (accessToken: string, chatId: string) => {
+      const msgRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({
+          type: 'poll',
+          content: '',
+          attachments: [
+            {
+              type: 'poll',
+              url: '',
+              data: { question: 'Какой цвет?', options: ['Зелёный', 'Мятный', 'Бирюзовый'] },
+            },
+          ],
+        });
+      const attachmentId = msgRes.body.attachments[0].id;
+      await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ itemIndex: 0 });
+      await request(app)
+        .post(`/api/attachments/${attachmentId}/respond`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ itemIndex: 2 });
+      return { attachmentId, messageId: msgRes.body.id };
+    };
+
+    it('отдаёт участников поимённо, сводку и разбивку по пунктам', async () => {
+      const user = await registerTestUser();
+      const chatId = await createChatAndGetId(user.accessToken);
+      const { attachmentId, messageId } = await createPollWithResponses(user.accessToken, chatId);
+
+      // Просмотрели: автор отмечает своё сообщение прочитанным
+      await request(app)
+        .post(`/api/messages/${messageId}/read`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({});
+
+      const res = await request(app)
+        .get(`/api/attachments/${attachmentId}/details`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        attachmentId,
+        messageId,
+        chatId,
+        type: 'poll',
+        title: 'Какой цвет?',
+        options: ['Зелёный', 'Мятный', 'Бирюзовый'],
+        correctIndex: null,
+      });
+      // Один участник, одна запись ответа (poll без multiple заменяет выбор:
+      // клик 0, затем клик 2 → остаётся только [2]).
+      expect(res.body.stats).toMatchObject({ responded: 1, viewed: 1, totalMembers: 1, used: 1 });
+      expect(res.body.participants).toHaveLength(1);
+      expect(res.body.participants[0]).toMatchObject({
+        userId: user.id,
+        username: user.username,
+        selected: [2],
+      });
+      expect(res.body.participants[0].respondedAt).toBeGreaterThan(0);
+      expect(res.body.breakdown).toHaveLength(3);
+      expect(res.body.breakdown.map((b: any) => b.count)).toEqual([0, 0, 1]);
+      expect(res.body.breakdown[2].percent).toBe(100);
+      expect(res.body.breakdown[2].names).toEqual([user.username]);
+    });
+
+    it('пустое вложение: участники пустые, сводка нулевая, проценты 0', async () => {
+      const user = await registerTestUser();
+      const chatId = await createChatAndGetId(user.accessToken);
+      const msgRes = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'quiz',
+          content: '',
+          attachments: [
+            { type: 'quiz', url: '', data: { question: 'Q?', options: ['A', 'B'], correctIndex: 1 } },
+          ],
+        });
+      const attachmentId = msgRes.body.attachments[0].id;
+
+      const res = await request(app)
+        .get(`/api/attachments/${attachmentId}/details`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.participants).toEqual([]);
+      expect(res.body.stats).toMatchObject({ responded: 0, viewed: 0, totalMembers: 1, used: 0 });
+      expect(res.body.correctIndex).toBe(1);
+      expect(res.body.breakdown.map((b: any) => b.percent)).toEqual([0, 0]);
+    });
+
+    it('не-участнику чата — 403', async () => {
+      const owner = await registerTestUser();
+      const stranger = await registerTestUser();
+      const chatId = await createChatAndGetId(owner.accessToken);
+      const { attachmentId } = await createPollWithResponses(owner.accessToken, chatId);
+
+      const res = await request(app)
+        .get(`/api/attachments/${attachmentId}/details`)
+        .set('Authorization', `Bearer ${stranger.accessToken}`);
+      expect(res.status).toBe(403);
+    });
+
+    it('нет-файловое неинтерактивное вложение — 400, неизвестное — 404', async () => {
+      const user = await registerTestUser();
+      const chatId = await createChatAndGetId(user.accessToken);
+
+      const passive = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'list_passive',
+          content: '',
+          attachments: [{ type: 'list_passive', url: '', data: { title: 'Список', items: ['A'] } }],
+        });
+      const passiveRes = await request(app)
+        .get(`/api/attachments/${passive.body.attachments[0].id}/details`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+      expect(passiveRes.status).toBe(400);
+      expect(passiveRes.body.message).toMatch(/не поддерживает/);
+
+      const missing = await request(app)
+        .get('/api/attachments/att_does_not_exist/details')
+        .set('Authorization', `Bearer ${user.accessToken}`);
+      expect(missing.status).toBe(404);
+    });
+  });
 });

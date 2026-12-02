@@ -15,7 +15,10 @@ import {
 } from '../services/messageService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { internalError } from '../middleware/errorHandler';
-import { respondToAttachment as respondToAttachmentService } from '../services/attachmentResponseService';
+import {
+  respondToAttachment as respondToAttachmentService,
+  getAttachmentDetails as getAttachmentDetailsService,
+} from '../services/attachmentResponseService';
 
 // ============================================================
 // POST /api/chats/:chatId/messages — отправка сообщения
@@ -430,6 +433,33 @@ export const respondToAttachment = async (
       res.status(400).json({ error: 'Bad Request', message: error.message });
     } else {
       internalError(res, error, 'messageController.respondToAttachment');
+    }
+  }
+};
+
+// ============================================================
+// GET /api/attachments/:id/details — подробности интерактивного вложения
+// (тик. 1796027870 A)
+// ============================================================
+
+export const getAttachmentDetails = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const data = await getAttachmentDetailsService(id, req.user!.id);
+    res.json(data);
+  } catch (error: any) {
+    if (error.message.includes('не найдено')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('участником')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не поддерживает')) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else {
+      internalError(res, error, 'messageController.getAttachmentDetails');
     }
   }
 };

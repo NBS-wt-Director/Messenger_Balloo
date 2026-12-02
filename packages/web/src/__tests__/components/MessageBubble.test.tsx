@@ -491,4 +491,88 @@ describe('MessageBubble', () => {
       expect(screen.getByText(expected)).toBeInTheDocument();
     });
   });
+
+  // Тик. 1796027870 A4: кнопка «Подробности» — только у интерактивных вложений.
+  describe('кнопка «Подробности» вложения', () => {
+    const withAttachment = (att: Record<string, unknown>) =>
+      ({ ...baseMessage, type: 'poll' as const, content: '', attachments: [att] }) as any;
+
+    it('poll: кнопка есть и вызывает onShowAttachmentDetails с id вложения', () => {
+      const onShowAttachmentDetails = vi.fn();
+      render(
+        <MessageBubble
+          message={withAttachment({
+            id: 'a1',
+            type: 'poll',
+            url: '',
+            data: { question: 'Q?', options: ['A', 'B'] },
+          })}
+          isOwn={false}
+          onShowAttachmentDetails={onShowAttachmentDetails}
+        />
+      );
+
+      const btn = screen.getByTestId('attachment-details-btn-poll');
+      fireEvent.click(btn);
+      expect(onShowAttachmentDetails).toHaveBeenCalledWith('a1');
+    });
+
+    it('list_active/personali/quiz тоже получают кнопку', () => {
+      for (const type of ['list_active', 'personali', 'quiz']) {
+        render(
+          <MessageBubble
+            message={withAttachment({
+              id: 'a1',
+              type,
+              url: '',
+              data: { title: 'T', items: ['A'], options: ['A', 'B'] },
+            })}
+            isOwn={false}
+            onShowAttachmentDetails={vi.fn()}
+          />
+        );
+        expect(screen.getByTestId(`attachment-details-btn-${type}`)).toBeInTheDocument();
+      }
+    });
+
+    it('list_passive и файл кнопки «Подробности» не получают', () => {
+      const { rerender } = render(
+        <MessageBubble
+          message={withAttachment({
+            id: 'a1',
+            type: 'list_passive',
+            url: '',
+            data: { title: 'Список', items: ['A'] },
+          })}
+          isOwn={false}
+          onShowAttachmentDetails={vi.fn()}
+        />
+      );
+      expect(screen.queryByTestId('attachment-details-btn-list_passive')).toBeNull();
+
+      rerender(
+        <MessageBubble
+          message={withAttachment({ id: 'a2', type: 'image', url: 'https://cdn/1.png', name: '1.png' })}
+          isOwn={false}
+          onShowAttachmentDetails={vi.fn()}
+        />
+      );
+      expect(screen.queryByTestId('attachment-details-btn-image')).toBeNull();
+    });
+
+    it('без обработчика кнопка не рендерится (модалку открыть некому)', () => {
+      render(
+        <MessageBubble
+          message={withAttachment({
+            id: 'a1',
+            type: 'poll',
+            url: '',
+            data: { question: 'Q?', options: ['A', 'B'] },
+          })}
+          isOwn={false}
+        />
+      );
+      expect(screen.queryByTestId('attachment-details-btn-poll')).toBeNull();
+    });
+  });
 });

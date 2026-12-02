@@ -760,6 +760,15 @@ export const markAsRead = async (userId: string, messageId: string) => {
     },
   });
 
+  // Тик. 1796027870 A: таблица MessageReadCount раньше никогда не заполнялась
+  // (только читалась), поэтому «сколько участников видели» было всегда 0.
+  // Пишем пару (сообщение, читатель) — unique-ограничение даёт идемпотентность.
+  await prisma.messageReadCount.upsert({
+    where: { messageId_userId: { messageId, userId } },
+    create: { messageId, userId, readAt: now },
+    update: { readAt: now },
+  });
+
   return { message: 'Сообщение отмечено как прочитанное' };
 };
 

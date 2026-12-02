@@ -274,6 +274,16 @@ const handleMessageRead = async (
     },
   });
 
+  // Тик. 1796027870 A: фиксируем факт прочтения в MessageReadCount — иначе
+  // «просмотрели N из M» в подробностях вложения всегда показало 0.
+  if (messageId) {
+    await prisma.messageReadCount.upsert({
+      where: { messageId_userId: { messageId, userId: ws.userId } },
+      create: { messageId, userId: ws.userId, readAt: BigInt(Math.floor(Date.now() / 1000)) },
+      update: {},
+    });
+  }
+
   // Broadcast всем в комнате
   const broadcast: WsOutgoingMessage & { type: 'message.read.update' } = {
     type: 'message.read.update',

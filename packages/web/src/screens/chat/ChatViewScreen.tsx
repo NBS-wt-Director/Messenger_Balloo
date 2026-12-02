@@ -9,6 +9,7 @@ import { useAuthStore } from '@/store/authStore';
 import { seedPresenceFromRest } from '@/store/presenceStore';
 import { MessageList } from '@/components/chat/MessageList';
 import { MessageInput } from '@/components/chat/MessageInput';
+import { AttachmentDetailsModal } from '@/components/chat/AttachmentDetailsModal';
 import { AttachmentPanel } from '@/components/chat/AttachmentPanel';
 import { AttachmentFormModal } from '@/components/chat/AttachmentFormModal';
 import {
@@ -102,6 +103,15 @@ export const ChatViewScreen: React.FC = () => {
   const [textNoteOpen, setTextNoteOpen] = useState(false);
   // Тикет 1795677071: форма не-файлового вложения (slash-команда или панель)
   const [formType, setFormType] = useState<NonFileAttachmentType | null>(null);
+  /** Тик. 1796027870 A4: открытая модалка подробностей вложения. */
+  const [detailsAttachmentId, setDetailsAttachmentId] = useState<string | null>(null);
+  /** Тик. 1796027870 A5: счётчик WS-событий attachment.responded → рефетч модалки. */
+  const [detailsRefreshSignal, setDetailsRefreshSignal] = useState(0);
+  // WS-эффект закрыт на chatId, поэтому актуальное открытое вложение держим в ref.
+  const detailsAttachmentIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    detailsAttachmentIdRef.current = detailsAttachmentId;
+  }, [detailsAttachmentId]);
   // Готовое не-файловое вложение ждёт добавления в массив панели
   const [incomingNonFile, setIncomingNonFile] = useState<PendingNonFile | null>(null);
   // Полноэкранный просмотрщик вложений (макет file-viewer.html, тик. 1795456886)
@@ -315,6 +325,11 @@ export const ChatViewScreen: React.FC = () => {
                     counts: data.counts,
                     total: data.total,
                   });
+                // Тик. 1796027870 A5: если открыта модалка этого вложения —
+                // перезапрашиваем её детали, не закрывая.
+                if (detailsAttachmentIdRef.current === data.attachmentId) {
+                  setDetailsRefreshSignal((n) => n + 1);
+                }
               }
               break;
             // Тик. 1796027870 B4: реакция от другого участника приходит по WS.
@@ -614,6 +629,7 @@ export const ChatViewScreen: React.FC = () => {
                 onForward={handleForward}
                 onFileView={handleFileView}
                 onRespondAttachment={handleRespondAttachment}
+                onShowAttachmentDetails={setDetailsAttachmentId}
               />
 
               {/* Message input */}
@@ -647,6 +663,15 @@ export const ChatViewScreen: React.FC = () => {
               onClose={() => setFormType(null)}
               onAdd={handleAddNonFile}
             />
+
+            {/* Тик. 1796027870 A: подробности интерактивного вложения */}
+            {detailsAttachmentId && (
+              <AttachmentDetailsModal
+                attachmentId={detailsAttachmentId}
+                refreshSignal={detailsRefreshSignal}
+                onClose={() => setDetailsAttachmentId(null)}
+              />
+            )}
 
             {/* Модалка записи голосового (тик. 1792160023) */}
             {chatId && (

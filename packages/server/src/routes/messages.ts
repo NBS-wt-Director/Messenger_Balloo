@@ -15,6 +15,7 @@ import {
   searchMessages,
   getMessageHistory,
   respondToAttachment,
+  getAttachmentDetails,
 } from '../controllers/messageController';
 import { authRequired } from '../middleware/auth';
 
@@ -83,5 +84,7 @@ router.get('/messages/:id/history', authRequired, getMessageHistory);
 // (активный список / опрос / квиз / персонали, тик. 1795894524)
 // ============================================================
 router.post('/attachments/:id/respond', authRequired, respondToAttachment);
+// GET /api/attachments/:id/details — подробности (тик. 1796027870 A)
+router.get('/attachments/:id/details', authRequired, getAttachmentDetails);
 
 export { router };

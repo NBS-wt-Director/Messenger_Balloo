@@ -59,3 +59,55 @@ export interface Attachment {
   /** Не-файловые вложения (тик. 1795677071): данные формы, url пустой. */
   data?: Record<string, unknown>;
 }
+
+/**
+ * Подробности интерактивного вложения (тик. 1796027870 A).
+ * Ответ GET /api/attachments/:id/details.
+ */
+export interface AttachmentParticipantDetail {
+  userId: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  /** Индексы отмеченных пунктов (пустой массив — участник открыл, но не отметил). */
+  selected: number[];
+  /** Unix seconds — время последнего ответа. */
+  respondedAt: number;
+}
+
+export interface AttachmentBreakdownItem {
+  index: number;
+  count: number;
+  /** Процент от проголосовавших, 0 если ответов нет. */
+  percent: number;
+  /** Отображаемые имена для tooltip (обрезаны сверху). */
+  names: string[];
+  /** Сколько голосов не попало в names (для «+N» в tooltip). */
+  extra: number;
+}
+
+export interface AttachmentDetailsResponse {
+  attachmentId: string;
+  messageId: string;
+  chatId: string;
+  type: string;
+  /** Вопрос опроса/квиза или название списка. */
+  title: string;
+  /** Пункты: options у poll/quiz, items у списков. */
+  options: string[];
+  /** Только для quiz: индекс правильного пункта, null если не задан. */
+  correctIndex: number | null;
+  multiple: boolean;
+  stats: {
+    /** Уникальные авторы ответов. */
+    responded: number;
+    /** Уникальные прочитавшие сообщение с вложением. */
+    viewed: number;
+    /** Участники чата (знаменатель для viewed). */
+    totalMembers: number;
+    /** Уникальные участники действия (производно от responded). */
+    used: number;
+  };
+  participants: AttachmentParticipantDetail[];
+  breakdown: AttachmentBreakdownItem[];
+}

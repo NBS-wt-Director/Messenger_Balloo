@@ -431,6 +431,11 @@ export const api = {
       data: { itemIndex },
     }),
 
+  // Тик. 1796027870 A: подробности интерактивного вложения — кто и за что
+  // проголосовал, сколько просмотрели, сколько использовали.
+  getAttachmentDetails: (attachmentId: string) =>
+    request<AttachmentDetailsResponse>(`/api/attachments/${attachmentId}/details`),
+
   // Upload
   uploadAvatar: (file: File) => {
     const formData = new FormData();

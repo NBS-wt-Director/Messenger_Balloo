@@ -9,6 +9,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useAuthStore } from '@/store/authStore';
+import { useI18n } from '@/components/providers/I18nProvider';
 import type { MessageWithSender, MessageAttachment, AttachmentResponses } from '@/store/chatStore';
 import { emptyResponses } from '@/store/chatStore';
 import {
@@ -29,6 +30,8 @@ interface MessageBubbleProps {
   onForward?: (message: MessageWithSender) => void;
   onFileView?: (attachment: MessageAttachment, index: number, all: MessageAttachment[]) => void;
   onRespondAttachment?: (attachmentId: string, itemIndex: number) => void;
+  /** Тик. 1796027870 A4: открыть подробности интерактивного вложения. */
+  onShowAttachmentDetails?: (attachmentId: string) => void;
 }
 
 /** Вложения сообщения: сервер отдаёт массив, legacy — одиночный объект. */
@@ -77,7 +80,9 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
   onForward,
   onFileView,
   onRespondAttachment,
+  onShowAttachmentDetails,
 }) => {
+  const { t } = useI18n();
   const [showActions, setShowActions] = useState(false);
   const [showEditHistory, setShowEditHistory] = useState(false);
   // Раскрыт ли collapsible-блок вложений (макет chats.html:245-255)
@@ -386,6 +391,27 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
           <div className="text-xs text-muted" style={{ marginTop: 6 }}>
             Ответов: {totalResponses}
           </div>
+        )}
+        {/* Тик. 1796027870 A4: подробности — только для интерактивных типов.
+            У list_passive и файлов кнопки нет (неинтерактивно). */}
+        {responses.interactive && att.id && onShowAttachmentDetails && (
+          <button
+            className="message__details-btn"
+            data-testid={`attachment-details-btn-${att.type}`}
+            style={{
+              marginTop: 8,
+              fontSize: 12,
+              color: 'var(--text-secondary)',
+              background: 'transparent',
+              border: '1px solid var(--border-color)',
+              borderRadius: 4,
+              padding: '3px 8px',
+              cursor: 'pointer',
+            }}
+            onClick={() => onShowAttachmentDetails(att.id!)}
+          >
+            {attachmentTypeIcon(att.type)} {t('attachment.details')}
+          </button>
         )}
       </div>
     );

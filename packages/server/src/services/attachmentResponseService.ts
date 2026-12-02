@@ -12,6 +12,11 @@
 // каждый индекс (проценты считает клиент), mine — выбор текущего пользователя.
 
 import { PrismaClient } from '@prisma/client';
+import type {
+  AttachmentBreakdownItem,
+  AttachmentDetailsResponse,
+  AttachmentParticipantDetail,
+} from '@balloo/shared';
 import { roomManager } from '../ws/room-manager';
 import { serializeWsMessage } from '../ws/types';
 
@@ -19,6 +24,9 @@ const prisma = new PrismaClient();
 
 /** Типы, у которых есть интерактив. list_passive сюда намеренно не входит. */
 export const INTERACTIVE_ATTACHMENT_TYPES = ['poll', 'quiz', 'list_active', 'personali'];
+
+/** Максимум имён в tooltip breakdown (тик. 1796027870 A, макет: «max 5 имён»). */
+const BREAKDOWN_TOOLTIP_LIMIT = 5;
 
 export interface AttachmentResponses {
   counts: number[];
@@ -196,5 +204,114 @@ export const respondToAttachment = async (
     chatId: attachment.message.chatId,
     ...agg,
     interactive: true,
+  };
+};
+
+/** Пункты вложения: options у опроса/квиза, items у списков. */
+const readOptions = (data: Record<string, unknown> | null): string[] => {
+  if (!data) return [];
+  const raw = Array.isArray(data.options) ? data.options : Array.isArray(data.items) ? data.items : [];
+  return raw.map((item) => String(item ?? ''));
+};
+
+/**
+ * Подробности интерактивного вложения (тик. 1796027870 A).
+ * Проверки: вложение существует, тип интерактивный, зритель — участник чата.
+ * «Просмотрели» — уникальные прочитавшие сообщение с этим вложением
+ * (MessageReadCount), знаменатель — участники чата (UserChat).
+ */
+export const getAttachmentDetails = async (
+  attachmentId: string,
+  viewerId: string
+): Promise<AttachmentDetailsResponse> => {
+  const attachment = await prisma.messageAttachment.findUnique({
+    where: { id: attachmentId },
+    include: { message: { select: { id: true, chatId: true } } },
+  });
+
+  if (!attachment) {
+    throw new Error('Вложение не найдено');
+  }
+  if (!INTERACTIVE_ATTACHMENT_TYPES.includes(attachment.type)) {
+    throw new Error('Это вложение не поддерживает ответы');
+  }
+
+  const chatId = attachment.message.chatId;
+  const membership = await prisma.userChat.findUnique({
+    where: { userId_chatId: { userId: viewerId, chatId } },
+    select: { id: true },
+  });
+  if (!membership) {
+    throw new Error('Вы не являетесь участником чата');
+  }
+
+  const data = (attachment.data ?? {}) as Record<string, unknown>;
+  const options = readOptions(attachment.data as Record<string, unknown> | null);
+  const title =
+    typeof data.question === 'string'
+      ? data.question
+      : typeof data.title === 'string'
+        ? data.title
+        : '';
+  const correctIndex =
+    typeof data.correctIndex === 'number' && data.correctIndex >= 0 ? data.correctIndex : null;
+
+  const [responses, totalMembers, readers] = await Promise.all([
+    prisma.attachmentResponse.findMany({
+      where: { attachmentId },
+      include: {
+        user: { select: { username: true, displayName: true, avatarUrl: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+    }),
+    prisma.userChat.count({ where: { chatId } }),
+    prisma.messageReadCount.findMany({
+      where: { messageId: attachment.message.id },
+      select: { userId: true },
+      distinct: ['userId'],
+    }),
+  ]);
+
+  const participants: AttachmentParticipantDetail[] = responses.map((row) => ({
+    userId: row.userId,
+    username: row.user.username,
+    displayName: row.user.displayName,
+    avatarUrl: row.user.avatarUrl,
+    selected: row.selected,
+    respondedAt: Number(row.updatedAt || row.createdAt),
+  }));
+
+  const responded = participants.length;
+  const breakdown: AttachmentBreakdownItem[] = options.map((_, index) => {
+    const matched = participants.filter((p) => p.selected.includes(index));
+    const names = matched
+      .slice(0, BREAKDOWN_TOOLTIP_LIMIT)
+      .map((p) => p.displayName || p.username || p.userId);
+    return {
+      index,
+      count: matched.length,
+      percent: responded > 0 ? Math.round((matched.length / responded) * 100) : 0,
+      names,
+      extra: matched.length - names.length,
+    };
+  });
+
+  return {
+    attachmentId,
+    messageId: attachment.message.id,
+    chatId,
+    type: attachment.type,
+    title,
+    options,
+    correctIndex,
+    multiple: data.multiple === true,
+    stats: {
+      responded,
+      viewed: readers.length,
+      totalMembers,
+      used: responded,
+    },
+    participants,
+    breakdown,
   };
 };
