@@ -25,6 +25,7 @@
       "@/components/*": ["../web/src/components/*"],
       "@/screens/*": ["../web/src/screens/*"],
       "@/layouts/*": ["../web/src/layouts/*"],
+      "@/hooks/*": ["../web/src/hooks/*"],
       "@/services/*": ["../web/src/services/*"],
       "@/utils/*": ["../web/src/utils/*"],
       "@/service-worker-registration": ["../web/src/service-worker-registration"]
