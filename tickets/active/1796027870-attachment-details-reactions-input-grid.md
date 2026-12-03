@@ -262,8 +262,66 @@
 
 ## Проблемы и решения
 
-_(по ходу)_
+1. **`MessageReadCount` никем не заполнялся.** Счётчик «просмотрели» читался в
+   `messageService.ts:796` и `userService.ts:567`, но записей в таблицу не
+   делалось ни откуда — окно подробностей показывало бы 0 всегда. Запись
+   добавлена в оба пути отметки прочтения (REST `markAsRead` — им пользуется
+   mobile, WS `handleMessageRead` — им пользуется web), upsert по
+   `@@unique([messageId, userId])`, идемпотентно.
+2. **WS-событие уходило в пустоту (тот же класс, что 1793791062).** Сервер
+   слал `reaction.update`, клиентский `switch` кейса не имел; отдельно —
+   клиент слушал `message.read`, сервер шлёт `message.read.update`. Плюс
+   REST-путь `addReaction`/`removeReaction` вообще не рассылал WS (только
+   WS-хендлер), а web ходит через REST → другие участники ничего не видели.
+   Исправлено, в `WsReactionUpdate` добавлен `chatId`.
+3. **Одна реакция на пользователя.** `MessageReaction @@unique([messageId,
+   userId])` — поэтому стор реализован как единый идемпотентный
+   `applyReactionUpdate` (add заменяет эмодзи этого автора), а не пара
+   add/remove. Для вложений такого ограничения нет (`selected Int[]`),
+   «кто за что» отдаётся сразу.
+4. **Кнопка отправки теряла вторую строку на ≤600px.** Первое media-правило
+   задавало `height: 40px` всем кнопкам сетки → 2×2 превращалось в 2×1.
+   Исправлено (`height: auto` для `--send`), найдено puppeteer-прогоном, а не
+   глазами.
+5. **`upload` и `express.json`.** (См. KODA.md) — клиент не ставит
+   `Content-Type: application/json` для FormData; при правке панели ввода это
+   проверено регресс-тестом 📎.
+6. **Журнал миграций на dev-БД (находка 02.12.2026).** `pnpm db:migrate` падал
+   с `relation "scheduled_messages" already exists`: в прошлой сессии SQL
+   применили вручную, записи в `_prisma_migrations` остались с
+   `finished_at IS NULL`. Лечится `prisma migrate resolve --applied
+   20261201000000_scheduled_messages` (выполнено, dev-БД зелёная). На проде
+   таблицы нет → обычный `migrate deploy`. Чистота миграции доказана прогоном
+   на пустой БД: 24 миграции, `All migrations have been successfully applied`,
+   exit 0.
 
 ## Результат
 
-_(по ходу)_
+Три группы, три коммита (деплой — отдельной командой владельца, НЕ выполнялся):
+
+| Группа | Коммит | Что |
+|---|---|---|
+| B — реакции | `bbc2699` + `50b95c5` | toggle (POST/DELETE), оптимистичный стор + откат, WS `reaction.update` и `message.read.update`, чип своей реакции по `userId`, серверная рассылка из REST |
+| A — подробности | `97093a6` | `getAttachmentDetails`, `GET /api/attachments/:id/details` (только участник), `AttachmentDetailsModal`, обновление по `attachment.responded`, запись `MessageReadCount` |
+| C — панель ввода | `0110681` | поле 3 строки, сетка 3×3 (отправка 2×2), адаптив 360/600/768/1280, 🎥 двойным кликом `[~]`, отложенные сообщения полностью (модель+миграция+API+воркер+WS+UI+бейдж), 📊 удалена |
+
+**Проверки (все с выводом, 01–02.12.2026):**
+
+- `tsc --noEmit` — web, server, ui: exit 0.
+- `pnpm test:web` — 62 файла / **495 passed** (после C), в т.ч.
+  `MessageInput.test.tsx` 25, `scheduled-messages.test.tsx` 8,
+  `attachment-details.test.tsx` 6, `chat-reactions.test.tsx` 4.
+- `pnpm --filter @balloo/server exec jest messages scheduled --runInBand` —
+  2 suites / **37 passed**.
+- `pnpm test:server` (полный, последовательно) — 58 suites / **862 passed**.
+- `pnpm --filter @balloo/web build` — exit 0.
+- `scripts/input-grid-code-check.cjs` (puppeteer на CSS приложения):
+  360 → pad 344×104 / поле 344×86, 600 → 576×132 / 576×92,
+  768 и 1280 → pad 132×132 / поле 604 и 1116 ×132; отправка 2×2 на всех
+  брейкпоинтах, наложений и обрезаний нет.
+- `scripts/mockup-acceptance-check.cjs` — макеты (`chats.html`,
+  `attachment-details.html`) на 360/600/768/1280: OK.
+- Миграция на пустой БД — 24 миграции, exit 0 (см. п.6).
+
+**Что ждёт владельца:** приёмка A и C в браузере (макеты были приняты до кода,
+живой экран — после деплоя) + команда «Деплой».
