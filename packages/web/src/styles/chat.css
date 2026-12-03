@@ -103,6 +103,40 @@
     width: 100% !important;
     min-width: 0;
   }
+
+  /* ---------- Тик. 1796029272 B: мобильная левая панель не исчезает ----------
+     Свёрнутая — рейл 48px с иконками (не 64px, как на десктопе), раскрытая —
+     весь экран. Ширина задаётся и inline (Sidebar.tsx), и здесь: правило
+     `.sidebar { width: 100% !important }` выше перебивает inline-стиль,
+     поэтому рейлу нужен свой !important. Специфичность с двумя классами
+     (.sidebar.sidebar--rail) гарантирует приоритет над `.sidebar`. */
+  .sidebar.sidebar--rail {
+    width: 48px !important;
+    min-width: 48px !important;
+    max-width: none;
+    border-right: none;
+    background: var(--bg-secondary);
+  }
+
+  .sidebar.sidebar--open {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none;
+  }
+
+  /* Иконки в рейле 48px. У NavItem/UserCard паддинги заданы inline,
+     поэтому переопределение — только с !important. Без этого item
+     занимал 3+8+16+24 = 51px и иконка обрезалась (overflow: hidden
+     у панели). Подписи в рейле не рендерит сам Sidebar. */
+  .sidebar--rail .sidebar-nav-item {
+    padding: 10px 8px !important;
+    margin: 2px 4px !important;
+    justify-content: center;
+  }
+  .sidebar--rail .sidebar-user-card {
+    padding: 12px 6px !important;
+    justify-content: center;
+  }
 }
 
 /* Список чатов (ChatList): фиксированная ширина вместо inline (P35-mobile),
@@ -116,6 +150,9 @@
 @media (max-width: 768px) {
   .sidebar--chat {
     width: 100%;
+    /* Тик. 1796029272 B: рядом всегда стоит рейл 48px, поэтому список
+       чатов должен уметь ужаться ниже прежнего min-width: 280px. */
+    min-width: 0;
     max-width: none;
     border-right: none;
   }

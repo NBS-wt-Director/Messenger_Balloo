@@ -49,12 +49,17 @@ function MainLayout() {
   const isMobile = viewport === 'mobile';
 
   // Мобильный чат по макету mockups/mobile/chat.html:
-  //   /chat (без id)   → список чатов на весь экран
-  //   /chat/:chatId    → чат на весь экран (в шапке чата кнопка «←»)
+  //   /chat (без id)   → список чатов
+  //   /chat/:chatId    → чат (в шапке чата кнопка «←»)
   // Прочие маршруты (/profile, /settings, ...) — как обычно, контент в Outlet.
+  //
+  // Тик. 1796029272 B: сайдбар на мобиле НЕ исчезает — свёрнутый, он рейл
+  // 48px с иконками. Пока он свёрнут, показываем список чатов (на /chat)
+  // или контент. При раскрытии панель идёт на весь экран, поэтому обе
+  // соседние колонки скрываются.
   const isChatIndex = /^\/chat\/?$/.test(location.pathname);
-  const showChatList = !isMobile || isChatIndex;
-  const showOutlet = !(isMobile && isChatIndex);
+  const showChatList = !isMobile || (!isSidebarOpen && isChatIndex);
+  const showOutlet = !isMobile || (!isSidebarOpen && !isChatIndex);
 
   // Аватар пользователя в шапке (клик → профиль) теперь строит AppTopbar
   // по состоянию авторизации (тик. 1795292000) — здесь дублировать не нужно.
@@ -122,8 +127,9 @@ function MainLayout() {
             Тик. 1795721513: на десктопе/планшете панель рендерится ВСЕГДА —
             свёрнутая в рейл 64px. Раньше при `isSidebarOpen=false` она
             исчезала вместе с кнопкой возврата, и открыть её было нечем.
-            На мобиле панель занимает весь экран, поэтому там — по состоянию. */}
-        {(!isMobile || isSidebarOpen) && <Sidebar />}
+            Тик. 1796029272 B: то же на мобиле — панель не исчезает никогда,
+            свёрнутая она рейл 48px (раскрытие — клик по иконке в Sidebar). */}
+        <Sidebar />
 
         {/* Column 2: Chat list */}
         {showChatList && (

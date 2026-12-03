@@ -147,32 +147,54 @@ CSS в `packages/ui/src/styles/chrome.css:434-606`, медиа `@media (max-widt
 
 ### План
 
-- [ ] B1. `MainLayout.tsx:126`: убрать условие `!isMobile || isSidebarOpen`.
+- [x] B1. `MainLayout.tsx:126`: убрать условие `!isMobile || isSidebarOpen`.
       Sidebar рендерится **всегда** (мобильный рейл).
-- [ ] B2. `MainLayout.tsx:56-57`: при мобильном рейле логика `showChatList`
+- [x] B2. `MainLayout.tsx:56-57`: при мобильном рейле логика `showChatList`
       зависит от `isSidebarOpen`:
       - `isSidebarOpen` → sidebar раскрыт (full screen), ChatList скрыт.
       - `!isSidebarOpen` → sidebar рейл 48px, ChatList показан (если `/chat`),
         Outlet показан (если не `/chat`).
-- [ ] B3. `Sidebar.tsx`:
+      **Готово 02.12.2026.** `showChatList = !isMobile || (!isSidebarOpen && isChatIndex)`.
+      `showOutlet = !isMobile || (!isSidebarOpen && !isChatIndex)`.
+      Скриншоты: `tickets/active/artifacts/1796029272/rail-*.png`.
+- [x] B3. `Sidebar.tsx`:
       - На мобильных (≤768px) — ширина рейла **48px** (решение владельца 30.11: 48px,
         не 64px, как на десктопе).
       - Иконки в рейле кликабельны (уже так).
       - При раскрытии (`isSidebarOpen=true`) — `width: 100%` (как сейчас,
         `chat.css:96`).
-- [ ] B4. `styles/chat.css`:
-      - Mobile sidebar: `width: 48px` (рейл), `min-width: 48px` (не 100%).
-      - Mobile sidebar раскрыт: `width: 100%`, `min-width: 100%`.
+      - Клик по иконке в свёрнутом рейле РАСКРЫВАЕТ панель (требование владельца);
+        клик по пункту в раскрытой панели навигирует и СВОРАЧИВАЕТ обратно.
+      **Готово 02.12.2026.** `useIsMobile()` хук, inline width `48/100%`,
+      классы `sidebar--rail`/`sidebar--open`, `handleNavClick` с toggle-логикой.
+      На десктопе поведение не изменено.
+- [x] B4. `styles/chat.css`:
+      - Mobile sidebar: `width: 48px !important; min-width: 48px !important`
+        (правило `.sidebar { width: 100% !important }` перебивало inline,
+        поэтому `.sidebar--rail` с той же специфичностью, но позже в файле,
+        побеждает).
+      - Mobile sidebar раскрыт: `.sidebar--open { width: 100% !important }`.
       - При мобильном рейле: `border-right: none`, фон `--bg-secondary`.
-      - ChatList: при `!isSidebarOpen` на мобиле — `width: calc(100% - 48px)`,
-        `margin-left: 48px` (если показан).
-- [ ] B5. i18n: если появляются новые тексты/тултипы — через `t()`, 20 локалей.
-- [ ] B6. Тесты:
-      - `MainLayout` — на мобиле sidebar рендерится всегда (даже при `isSidebarOpen=false`).
-      - Клик по иконке → sidebar раскрывается на всю ширину, ChatList скрыт.
-      - Клик «←» → ChatList показан, sidebar → рейл.
-- [ ] B7. Проверки: `tsc --noEmit web`, `pnpm test:web`,
+      - ChatList: при рейле занимает остаток (flex-shrink:1, min-width:0 в
+        @media 768px).
+      - Компактные паддинги для NavItem и UserCard в рейле (inline стили
+        перебивают CSS, поэтому `!important`).
+      **Готово 02.12.2026.** Проверяет скрипт
+      `scripts/sidebar-rail-code-check.cjs` (puppeteer на стилях приложения,
+      360/600/768/1280).
+- [x] B5. i18n: если появляются новые тексты/тултипы — через `t()`, 20 локалей.
+      **Новых строк нет** (подписи пунктов навигации захардкожены в Sidebar.tsx
+      — это существующий долг, тикет 1795679146).
+- [x] B6. Тесты:
+      - `MainLayout.mobile.test.tsx` — 8 тестов: рейл всегда в DOM, клик по
+        иконке раскрывает и скрывает ChatList, «◀» сворачивает, навигация в
+        раскрытой панели сворачивает обратно, десктоп 64/280px не затронут.
+      **Готово 02.12.2026.** 8 passed.
+- [x] B7. Проверки: `tsc --noEmit web`, `pnpm test:web`,
       `pnpm --filter @balloo/web build`.
+      **Готово 02.12.2026:** tsc web exit 0; test:web — **63 файла / 507 passed**
+      (+12 новых); build exit 0; puppeteer rail check — 360/600/768 рейл 48px,
+      иконки не обрезаны, чаты занимают остаток, 1280 десктоп 64/280px.
 
 ---
 
@@ -187,8 +209,51 @@ CSS в `packages/ui/src/styles/chrome.css:434-606`, медиа `@media (max-widt
 
 ## Проблемы и решения
 
-_(по ходу)_
+1. **Одна строка на десктопе при двух рядах в DOM.** Решение: `display: contents`
+   на `.balloo-footer__row` в `@media (min-width: 601px)` + `order` для
+   восстановления прежнего порядка. `order` вне media-запроса протекал на
+   мобильные ряды (специфичность `.balloo-footer__row--top > .balloo-footer__link`
+   выше, чем у сброса `order: initial`) — все правила закрыты media-запросом.
+2. **Переполнение вьюпорта нижней строкой (372px на 360px).** `width: 100%` +
+   `margin` = 100% + 12px. Убрано `width`; в `.balloo-footer` стоит
+   `align-items: center`, поэтому ряды растянуты через `align-self: stretch`.
+3. **Рейл 48px против `!important`.** Действующее правило
+   `.sidebar { width: 100% !important }` (≤768px) перебивало inline-ширину.
+   Новые правила `.sidebar.sidebar--rail` / `.sidebar.sidebar--open` — с двумя
+   классами (специфичность 0,2,0) и позже в файле, поэтому побеждают.
+4. **Иконки обрезались в рейле 48px.** У `NavItem` паддинги inline
+   (`padding: 10px 16px`), item занимал 51px. В `.sidebar--rail` паддинги
+   уменьшены с `!important` (иначе inline не перебить): item 40px, иконка
+   целиком в 0..48 (замер puppeteer: иконка 8..32).
+5. **Клик по иконке: навигация или раскрытие?** Требование владельца —
+   «по клику по иконкам панель раскрывается». Реализовано двучастно: в рейле
+   клик раскрывает (без перехода), в раскрытой панели клик ведёт по маршруту и
+   сворачивает панель обратно в рейл. Иначе на мобильном был бы «мёртвый»
+   экран: панель раскрыта, а контент под ней.
+6. **`pnpm test:ui` не существует как тест-раннер** (`test` = `echo`).
+   Тесты Footer физически живут в web (`packages/web/src/__tests__/components/`),
+   поэтому прогонялись через `pnpm test:web`.
 
 ## Результат
 
-_(по ходу)_
+**Группа A — мобильный подвал (коммит `58862d7`).**
+`Footer.tsx` → два ряда `.balloo-footer__row`; ≤600px: верхний светлый
+(Поддержка + правовые), нижний темнее (морзе-тикеры слева, кнопка © у правого
+края, меню открывается от правого края). Десктоп >600px — прежняя одна строка
+в прежнем порядке (замер: ©@16 → ltr@154 → Поддержка@564 → rtl@633 →
+Правила@1043). Проверки: `tsc` ui/web exit 0; `pnpm test:web` 62 файла /
+499 passed; `vite build` exit 0; `scripts/footer-mobile-code-check.cjs` зелёный,
+скриншоты `tickets/active/artifacts/1796029272/footer-{360,600,1280}.png`.
+
+**Группа B — мобильная левая панель.**
+Панель больше не исчезает: свёрнутая — рейл **48px** с иконками, клик по иконке
+раскрывает её на весь экран, соседние колонки (список чатов / контент) скрываются;
+клик по пункту раскрытой панели переходит и сворачивает обратно в рейл.
+Десктоп/планшет не затронуты (64px / 280px).
+Замеры: мобил 360/600/768 — рейл 48px, чаты с x=48 до края вьюпорта, иконки не
+обрезаны, горизонтального переполнения нет; 1280 — 64px (свёрнута) / 280px
+(раскрыта). Проверки: `tsc` web exit 0; `pnpm test:web` — 63 файла /
+**507 passed** (+8 `MainLayout.mobile.test.tsx`); `vite build` exit 0;
+`scripts/sidebar-rail-code-check.cjs` зелёный, скриншоты `rail-*.png`.
+
+Деплой — отдельной командой владельца (не выполнялся).

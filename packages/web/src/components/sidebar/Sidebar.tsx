@@ -1,20 +1,34 @@
 // Sidebar — навигация: чаты, контакты, настройки + юридические ссылки (правила, конфиденциальность, cookies)
 // Command-пункты (Знания/Вакансии — узел у_03) убраны по решению владельца 24.11.2026 (тик. 1795497139-removable-command-sidebar).
+//
+// Тик. 1796029272 B (мобильная раскладка ≤768px): панель не исчезает —
+// свёрнутая она рейл 48px с одними иконками (на десктопе/планшете — 64px).
+// Клик по иконке в свёрнутом мобильном состоянии РАСКРЫВАЕТ панель на весь
+// экран; клик по пункту в раскрытой панели ведёт по маршруту и сворачивает
+// её обратно в рейл. Ширины заданы и здесь (inline), и в styles/chat.css
+// (@media 768px, !important) — CSS держит рейл при любом inline-стиле.
 
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
 import { useStoriesStore } from '@/store/storiesStore';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { UserCard } from './UserCard';
 import { NavItem } from './NavItem';
 import { SearchBar } from './SearchBar';
+
+/** Ширина мобильного рейла (решение владельца 30.11.2026: 48px, не 64px). */
+export const MOBILE_RAIL_WIDTH = 48;
 
 export function Sidebar() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isSidebarOpen = useUIStore((s) => s.isSidebarOpen);
+  const setSidebarOpen = useUIStore((s) => s.setSidebarOpen);
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
+  // Тик. 1796029272 B: поведение панели на мобиле отличается от десктопа
+  const isMobile = useIsMobile();
   // U10: бейдж новых историй
   const hasUnviewedStories = useStoriesStore((s) => s.hasUnviewed);
   const refreshStories = useStoriesStore((s) => s.refresh);
@@ -23,8 +37,18 @@ export function Sidebar() {
 
   if (!user) return null;
 
+  /**
+   * Мобильный рейл (тикет 1796029272 B): клик по иконке свёрнутой панели
+   * раскрывает её; клик по пункту раскрытой панели переходит и сворачивает.
+   * На десктопе/планшете — прежнее поведение (переход, состояние не трогаем).
+   */
   const handleNavClick = (path: string) => {
+    if (isMobile && !isSidebarOpen) {
+      setSidebarOpen(true);
+      return;
+    }
     navigate(path);
+    if (isMobile) setSidebarOpen(false);
   };
 
   const navItems = [
@@ -50,17 +74,24 @@ export function Sidebar() {
     { icon: '🍪', label: 'Cookies', path: '/cookies' },
   ];
 
+  // Ширины: десктоп/планшет — 280px / 64px (как раньше), мобиле —
+  // весь экран в раскрытом виде и рейл 48px в свёрнутом (тик. 1796029272 B).
+  const railWidth = isMobile ? MOBILE_RAIL_WIDTH : 64;
+  const width = isSidebarOpen ? (isMobile ? '100%' : '280px') : `${railWidth}px`;
+
   return (
     <div
       id="app-sidebar"
-      className="sidebar"
+      className={`sidebar${isSidebarOpen ? ' sidebar--open' : ' sidebar--rail'}`}
+      data-testid="app-sidebar"
+      data-mobile={isMobile ? 'true' : 'false'}
       style={{
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        width: isSidebarOpen ? '280px' : '64px',
-        minWidth: isSidebarOpen ? '280px' : '64px',
-        background: 'var(--bg-primary)',
+        width,
+        minWidth: width,
+        background: isSidebarOpen || !isMobile ? 'var(--bg-primary)' : 'var(--bg-secondary)',
         borderRight: isSidebarOpen ? '1px solid var(--border-color)' : 'none',
         transition: 'width 0.2s ease, min-width 0.2s ease',
         overflow: 'hidden',
@@ -72,7 +103,7 @@ export function Sidebar() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: isSidebarOpen ? 'space-between' : 'center',
           padding: isSidebarOpen ? '12px 8px 8px' : '8px',
           flexShrink: 0,
         }}
@@ -91,14 +122,14 @@ export function Sidebar() {
             flex: 1,
             overflow: 'hidden',
           }}
-          onClick={() => navigate('/chat')}
+          onClick={() => handleNavClick('/chat')}
         >
           <span style={{ fontSize: '20px', flexShrink: 0 }}>🎈</span>
           {!isSidebarOpen || <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Balloo</span>}
         </div>
 
-        {/* Toggle sidebar — на десктопе кнопка теперь также в шапке (тик. 1795721513),
-            поэтому в панели при collapsed скрываем, чтобы не переполнять рейл 64px. */}
+        {/* Toggle sidebar: показываем когда раскрыта (на десктопе — также в шапке чата).
+            На мобиле — кнопка «закрыть» раскрытой панели. */}
         {isSidebarOpen && (
         <button
           onClick={toggleSidebar}
