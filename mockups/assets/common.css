@@ -823,9 +823,13 @@ img { max-width: 100%; display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Рамка кнопкам (тик. 1796322339) — --border-strong, т.к. --border-color на
+     dark-теме (alpha 0.08) не читается */
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: color 0.15s, background 0.15s;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
   flex-shrink: 0;
 }
 
@@ -912,25 +916,52 @@ img { max-width: 100%; display: block; }
   color: var(--danger);
 }
 
+/* Тик. 1796322339 (03.12.2026, решение владельца): ≤600px кнопки — ОДНА СТРОКА
+ * НАД полем ввода. Порядок = DOM (вложение 📎 первой, отправка ➤ последней);
+ * отправка на мобиле обычная ячейка, не 2×2. Десктоп остаётся сеткой 3×3. */
 @media (max-width: 600px) {
-  /* Сетка уходит под поле ввода: поле — на всю ширину, кнопки — 3×3 ниже */
   .input-area__grid {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "pad"
+      "field";
+  }
+  .input-area__field-col {
+    grid-area: field;
   }
   .input-area__pad {
-    grid-template-columns: repeat(3, 1fr);
-    justify-items: stretch;
+    grid-area: pad;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 6px;
   }
   .input-area__pad .input-area__btn {
-    width: 100%;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    height: 40px;
+  }
+  .input-area__pad .input-area__btn--send {
+    grid-column: auto;
+    grid-row: auto;
+    width: auto;
+    height: 40px;
+    font-size: 20px;
   }
 }
 
 @media (max-width: 360px) {
   .input-area__pad {
-    grid-template-columns: repeat(3, minmax(32px, 1fr));
-    grid-template-rows: repeat(3, minmax(32px, 1fr));
     gap: 4px;
+  }
+  .input-area__pad .input-area__btn {
+    height: 32px;
+    font-size: 15px;
+  }
+  .input-area__pad .input-area__btn--send {
+    height: 32px;
+    font-size: 18px;
   }
 }
 
@@ -2218,13 +2249,18 @@ img { max-width: 100%; display: block; }
 }
 
 .balloo-footer__copyright {
+  /* Рамка кнопке (тик. 1796322339) */
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  padding: 3px 8px;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color 0.15s, border-color 0.15s;
   white-space: nowrap;
 }
 
 .balloo-footer__copyright:hover {
   color: var(--text-primary);
+  border-color: var(--accent);
 }
 
 .balloo-footer__links {
@@ -2249,6 +2285,50 @@ img { max-width: 100%; display: block; }
     flex-direction: column;
     gap: 4px;
     padding: 6px 12px;
+  }
+}
+
+/* Мобильный подвал приложения (тик. 1796322339, решение владельца 03.12.2026):
+   ОДНА строка из двух сегментов — [один морзе-тикер, прогоняющий тексты по
+   очереди: сначала ltr, затем rtl на том же месте] [© копирайт → меню].
+   Все ссылки подвала («Поддержка» + правовые) на мобиле уезжают в меню
+   копирайта, отдельной строки ссылок нет. Классы рендерит Footer.tsx
+   (@balloo/ui); синхронно с packages/ui/src/styles/chrome.css. */
+@media (max-width: 600px) {
+  .balloo-footer--mobile {
+    height: 36px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+  }
+
+  /* Строка разворачивается в содержимое: тикер и копирайт — прямые
+     flex-дети подвала, ровно два сегмента в одну строку */
+  .balloo-footer--mobile .balloo-footer__row--bottom {
+    display: contents;
+  }
+
+  /* Копирайт прижат к правому краю */
+  .balloo-footer--mobile .balloo-footer__left {
+    margin-left: auto;
+  }
+
+  /* Меню копирайта открывается от правого края */
+  .balloo-footer--mobile .balloo-footer__menu {
+    left: auto;
+    right: 0;
+  }
+
+  /* Тикер занимает всё оставшееся пространство слева */
+  .balloo-footer--mobile .balloo-footer__ticker-wrap {
+    flex: 1 1 0;
+    min-width: 24px;
+    height: 12px;
+  }
+
+  .balloo-footer--mobile .balloo-footer__morse {
+    height: 3px;
   }
 }
 

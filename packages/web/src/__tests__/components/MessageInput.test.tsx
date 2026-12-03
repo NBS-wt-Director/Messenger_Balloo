@@ -253,3 +253,34 @@ describe('ReplyPreview (панель ответа)', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });
+
+// Тик. 1796322339: на мобили (≤600px) кнопки ставятся ОДНОЙ СТРОКОЙ НАД полем
+// ввода, порядок = DOM-порядок панели (CSS не переопределяет его). Поэтому
+// вложение обязано быть первым, отправка — последней: иначе на мобиле они
+// встанут не на свои места.
+describe('Порядок кнопок панели ввода (тик. 1796322339)', () => {
+  it('вложение — первая кнопка, отправка — последняя', () => {
+    renderInput();
+    const pad = screen.getByTestId('input-pad');
+    const btns = [...pad.querySelectorAll('[data-testid]')];
+
+    expect(btns[0].getAttribute('data-testid')).toBe('attach-btn');
+    expect(btns[btns.length - 1].getAttribute('data-testid')).toBe('send-btn');
+  });
+
+  it('панель и поле — прямые дети одной grid-обёртки (её CSS ставит панель над полем)', () => {
+    const { container } = renderInput();
+    const pad = screen.getByTestId('input-pad');
+    const fieldCol = container.querySelector('.input-area__field-col');
+    const grid = container.querySelector('.input-area__grid');
+
+    expect(grid).not.toBeNull();
+    expect(fieldCol).not.toBeNull();
+    // Визуальный порядок (панель НАД поля при ≤600px) задаёт
+    // grid-template-areas в chat.css — DOM-порядок для этого не меняется,
+    // иначе поплыла бы десктопная сетка 3×3. Проверка порядка в браузере —
+    // scripts/input-grid-code-check.cjs.
+    expect(pad.parentElement).toBe(grid);
+    expect(fieldCol!.parentElement).toBe(grid);
+  });
+});

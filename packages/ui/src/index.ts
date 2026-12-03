@@ -15,7 +15,7 @@ export { Topbar } from './components/Topbar';
 export { TopbarMenu, DEFAULT_TOPBAR_ITEMS } from './components/TopbarMenu';
 export type { TopbarMenuItem } from './components/TopbarMenu';
 export { Footer, DEFAULT_FOOTER_LINKS } from './components/Footer';
-export { FooterMorseTicker } from './components/FooterMorseTicker';
+export { FooterMorseTicker, FooterMorseSequence, morseRunDuration } from './components/FooterMorseTicker';
 // Единые шапка+подвал для отдельных SPA-узлов без своего MainLayout (U1)
 export { StandaloneChrome } from './components/StandaloneChrome';
 export type { StandaloneChromeProps } from './components/StandaloneChrome';

@@ -26,7 +26,7 @@ const HTML = `<!doctype html>
 <link rel="stylesheet" href="DESIGN">
 <link rel="stylesheet" href="CHAT">
 <style>html,body{margin:0} .stage{position:fixed;left:0;right:0;bottom:0}</style>
-</head><body>
+</head><body data-theme="dark">
 <div class="stage">
 <div class="input-area input-area--grid" style="position:relative;">
   <div class="input-area__grid">
@@ -130,11 +130,61 @@ function fileUri(rel) {
       }
     }
 
+    // Рамки кнопкам (тик. 1796322339, требование владельца)
+    const borders = await page.evaluate(() =>
+      [...document.querySelectorAll('.input-area__btn')].map((b) => {
+        const cs = getComputedStyle(b);
+        return {
+          label: b.textContent.trim(),
+          w: parseFloat(cs.borderTopWidth) || 0,
+          style: cs.borderTopStyle,
+        };
+      })
+    );
+    for (const br of borders) {
+      if (br.w < 1 || br.style === 'none') {
+        problems.push(`${label}: у кнопки «${br.label}» нет рамки (width=${br.w}, style=${br.style})`);
+      }
+    }
+
     const send = seen.find((b) => b.cls.includes('btn--send'));
-    if (send && singles.length) {
-      const ref = singles[0];
-      if (!(send.w > ref.w * 1.5 && send.h > ref.h * 1.5)) {
-        problems.push(`${label}: отправка не 2×2 (${send.w}×${send.h} vs ${ref.w}×${ref.h})`);
+
+    if (width <= 600) {
+      // Тик. 1796322339: на мобиле — ОДНА СТРОКА НАД полем ввода.
+      // Порядок: вложение первое, отправка последняя.
+      // Порядок строки: вложение (📎) первой, отправка (➤) последней
+      if (seen[0] && seen[0].label !== '📎') {
+        problems.push(`${label}: первая кнопка строки «${seen[0].label}», ожидалось 📎 (вложение)`);
+      }
+      if (send && seen[seen.length - 1] !== send) {
+        problems.push(`${label}: отправка не последняя в строке (${seen[seen.length - 1]?.label})`);
+      }
+      // Все кнопки — один ряд (одинаковый центр по вертикали)
+      const cy = seen.map((b) => b.y + b.h / 2);
+      if (Math.max(...cy) - Math.min(...cy) > 4) {
+        problems.push(`${label}: кнопки не в одну строку (cy разброс ${Math.max(...cy) - Math.min(...cy)}px)`);
+      }
+      // Строка кнопок — НАД полем
+      if (!(boxes.pad.y + boxes.pad.h <= boxes.field.y + 1)) {
+        problems.push(`${label}: панель кнопок не над полем (pad y=${boxes.pad.y}+${boxes.pad.h}, field y=${boxes.field.y})`);
+      }
+      // Отправка на мобиле — обычная ячейка, не 2×2
+      if (send) {
+        const ref = singles[0];
+        if (ref && (send.w > ref.w * 1.5 || send.h > ref.h * 1.5)) {
+          problems.push(`${label}: на мобиле отправка не должна быть 2×2 (${send.w}×${send.h} vs ${ref.w}×${ref.h})`);
+        }
+      }
+    } else {
+      // Десктоп: сетка 3×3, отправка 2×2, панель справа от поля
+      if (send && singles.length) {
+        const ref = singles[0];
+        if (!(send.w > ref.w * 1.5 && send.h > ref.h * 1.5)) {
+          problems.push(`${label}: отправка не 2×2 (${send.w}×${send.h} vs ${ref.w}×${ref.h})`);
+        }
+      }
+      if (!(boxes.pad.x > boxes.field.x)) {
+        problems.push(`${label}: на десктопе панель должна быть справа от поля`);
       }
     }
 
@@ -167,5 +217,8 @@ function fileUri(rel) {
     for (const p of problems) console.log(' - ' + p);
     process.exit(1);
   }
-  console.log('\n=== OK: панель ввода в коде — сетка 3×3 без наложений и обрезаний (360/600/768/1280) ===');
+  console.log(
+    '\n=== OK: панель ввода в коде — ≤600px одна строка НАД полем (📎 первой, ➤ последней), ' +
+      '>600px сетка 3×3 с отправкой 2×2; рамки на кнопках; без наложений и обрезаний ==='
+  );
 })();

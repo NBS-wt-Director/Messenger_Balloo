@@ -8,7 +8,7 @@
 // `rtl` — правый тикер (движение влево, к центру).
 // `prefers-reduced-motion` — статичный паттерн без анимации (CSS).
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { toMorse } from '../lib/morse';
 
 export interface FooterMorseTickerProps {
@@ -42,6 +42,15 @@ function durationFor(cells: Cell[]): number {
   );
   // ~0.09 с на «тик» — читаемый темп без слишком длинного цикла
   return Math.min(24, Math.max(6, units * 0.09));
+}
+
+/**
+ * Длительность одного прогона для текста (секунды). Экспортировано для
+ * FooterMorseSequence (тик. 1796322339), который должен переключить
+ * направление ровно тогда, когда текущий паттерн прогнан целиком.
+ */
+export function morseRunDuration(text: string): number {
+  return durationFor(buildCells(toMorse(text)));
 }
 
 export function FooterMorseTicker({ text, direction, variant = 'default' }: FooterMorseTickerProps) {
@@ -82,4 +91,50 @@ export function FooterMorseTicker({ text, direction, variant = 'default' }: Foot
       </span>
     </span>
   );
+}
+
+export interface FooterMorseSequenceProps {
+  /** Текст, прогоняемый первым (слева направо) */
+  leftText: string;
+  /** Текст, прогоняемый вторым (справа налево) */
+  rightText: string;
+  /** 'emergency' — красный (ЧС, MVP2) */
+  variant?: 'default' | 'emergency';
+}
+
+/**
+ * FooterMorseSequence — ОДИН тикер на оба текста (тик. 1796322339, требование
+ * владельца 03.12.2026: «морзе тикер в мобильном подвале — один, сначала
+ * прогоняем тот, что слева направо, затем, когда его прогнали, тот что справа
+ * налево — на том же месте»).
+ *
+ * Фаза меняется ровно через один прогон текущего паттерна (morseRunDuration),
+ * поэтому зритель видит досрочный конец цикла, а не обрыв на середине.
+ * `key={phase}` перемонтирует трек — анимация каждого прогона стартует с нуля.
+ * На десктопе не используется: там два тикера по краям (тик. 1795677854).
+ */
+export function FooterMorseSequence({
+  leftText,
+  rightText,
+  variant = 'default',
+}: FooterMorseSequenceProps) {
+  const [phase, setPhase] = useState<0 | 1>(0);
+  const text = phase === 0 ? leftText : rightText;
+  const direction = phase === 0 ? 'ltr' : 'rtl';
+
+  useEffect(() => {
+    // Пустой текст этого направления показывать нечего — сразу следующее.
+    // Если пусты оба — не переключаемся вовсе (иначе бесконечный цикл setState).
+    const current = phase === 0 ? leftText : rightText;
+    const other = phase === 0 ? rightText : leftText;
+    if (!current) {
+      if (other) setPhase((p) => (p === 0 ? 1 : 0));
+      return;
+    }
+    const ms = morseRunDuration(current) * 1000;
+    const id = setTimeout(() => setPhase((p) => (p === 0 ? 1 : 0)), ms);
+    return () => clearTimeout(id);
+  }, [phase, leftText, rightText]);
+
+  return <FooterMorseTicker key={phase} text={text} direction={direction} variant={variant} />;
 }

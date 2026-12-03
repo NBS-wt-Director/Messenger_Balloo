@@ -171,9 +171,11 @@ async function checkGrid(page, label) {
     }
   }
 
-  // Send должен быть 2×2: примерно вдвое шире/выше одиночной ячейки
+  // Send должен быть 2×2 на десктопе (>600px). На ≤600px (тик. 1796322339,
+  // решение владельца 03.12.2026) кнопки — одна строка НАД полем, отправка —
+  // обычная ячейка строки, span 2×2 снимается CSS.
   const send = seen.find((b) => b.cls.includes('btn--send'));
-  if (send && singles.length) {
+  if (send && singles.length && boxes.vw > 600) {
     const ref = singles[0];
     if (!(send.w > ref.w * 1.5 && send.h > ref.h * 1.5)) {
       problems.push(`${label}: кнопка отправки не 2×2 (${send.w}×${send.h} против ${ref.w}×${ref.h})`);

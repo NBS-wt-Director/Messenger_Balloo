@@ -464,18 +464,22 @@ body {
 }
 
 .balloo-footer__copyright {
+  /* Рамка кнопке (тик. 1796322339, требование владельца «у кнопок
+     всё-таки добавь рамки») */
   background: none;
-  border: none;
-  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  padding: 3px 8px;
   font: inherit;
   color: inherit;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color 0.15s, border-color 0.15s;
   white-space: nowrap;
 }
 
 .balloo-footer__copyright:hover {
   color: var(--text-primary);
+  border-color: var(--accent);
 }
 
 /* Меню подвала (клик по copyright) — раскрывается вверх (тик. 1795507295) */
@@ -682,54 +686,26 @@ body {
   }
 }
 
-/* Мобильный подвал: две строки, вертикальная стопка (тик. 1796029272 A) */
+/* Мобильный подвал (тик. 1796322339): ОДНА строка из двух сегментов —
+   [один морзе-тикер, прогоняющий тексты по очереди] [© копирайт → меню].
+   Все ссылки подвала живут в меню копирайта, отдельной строки нет. */
 @media (max-width: 600px) {
   .balloo-footer {
-    height: auto;
-    flex-direction: column;
-    gap: 0;
-    padding: 0;
-  }
-
-  /* Строки — горизонтальные flex-ряды. Width не задаём (width:100% +
-     margin нижней строки переполнял вьюпорт на 12px); в .balloo-footer
-     стоит align-items:center, поэтому растягиваем себя сами — stretch
-     учитывает маргины. */
-  .balloo-footer__row {
-    display: flex;
+    height: 36px;
+    flex-direction: row;
     align-items: center;
-    align-self: stretch;
-    padding: 2px 0;
     gap: 8px;
-    /* Сброс desktop order — порядок = DOM */
-    order: initial;
-  }
-  .balloo-footer__row > * {
-    order: initial;
+    padding: 0 8px;
   }
 
-  /* Строка 1 (верхняя, светлее): Поддержка + правовые ссылки.
-     На 360px три правовых пункта не влезают в один ряд — разрешаем перенос. */
-  .balloo-footer__row--top {
-    background: transparent;
-    flex-wrap: wrap;
-    padding: 4px 12px;
-  }
-  .balloo-footer__row--top .balloo-footer__links {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
-  /* Строка 2 (нижняя, темнее): тикеры + копирайт */
+  /* Разворачиваем строку в содержимое: тикер и копирайт становятся прямыми
+     flex-детьми подвала — ровно два сегмента в одну строку. */
   .balloo-footer__row--bottom {
-    background: rgba(0, 0, 0, 0.12);
-    border-radius: 3px;
-    padding: 4px 6px;
-    margin: 0 6px 4px;
+    display: contents;
   }
 
   /* Копирайт прижат к правому краю */
-  .balloo-footer__row--bottom .balloo-footer__left {
+  .balloo-footer__left {
     margin-left: auto;
   }
 
@@ -740,7 +716,7 @@ body {
     right: 0;
   }
 
-  /* Тикеры растягиваются на всё оставшееся пространство слева */
+  /* Тикер растягивается на всё оставшееся пространство слева */
   .balloo-footer__row--bottom .balloo-footer__ticker-wrap {
     flex: 1 1 0;
     min-width: 24px;

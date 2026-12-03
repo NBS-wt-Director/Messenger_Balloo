@@ -4,10 +4,12 @@
 // Десктоп (>600px) — одна строка (порядок через CSS order, display: contents):
 //   [© copy → меню] ···точки··· [Поддержка] ···точки··· [Правила|Конфиденциальность|Cookies]
 //
-// Мобильный (≤600px, тик. 1796029272 A) — две строки:
-//   Строка 1 (верхняя, светлее): [Поддержка] ···точки··· [Правила|Конфиденциальность|Cookies]
-//   Строка 2 (нижняя, темнее):   [ltr] [rtl] ···точки··· [© Balloo → меню]
-//   Морзе-тикеры — целиком слева; кнопка «копирайт» — справа (margin-left: auto).
+// Мобильный (≤600px, тик. 1796322339 — переделка раскладки 1796029272 A по
+// требованию владельца) — ОДНА строка из двух сегментов:
+//   [морзе-тикер: один, по очереди ltr-текст затем rtl-текст на том же месте]
+//   [© Balloo → меню]
+// Все ссылки подвала («Поддержка» + правовые) на мобиле уезжают в меню
+// копирайта — отдельной строки ссылок больше нет.
 //
 // Меню (клик по copyright): «О компании» и «Поддержать нас» — рабочие экраны;
 // «Контакты» и «Другие проекты компании» — заглушка «Экран в разработке»
@@ -21,9 +23,34 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../providers/I18nProvider';
 import type { TranslationKey } from '@balloo/shared';
 import { footerLinksForHost, mainSiteUrl } from './ecosystem';
-import { FooterMorseTicker } from './FooterMorseTicker';
+import { FooterMorseTicker, FooterMorseSequence } from './FooterMorseTicker';
 import { useFooterTickerStore } from '../store/footerTickerStore';
 import { formatTimeZoneCity } from '../lib/locale';
+
+/**
+ * Мобильный брейкпоинт подвала — синхронизирован с `@media (max-width: 600px)`
+ * в chrome.css. Read по innerWidth + resize, а не matchMedia: в jsdom
+ * matchMedia не отдаёт мобильное состояние, и раскладка не проверялась бы
+ * тестами (тот же приём, что в web/src/hooks/useIsMobile.ts).
+ */
+export const FOOTER_MOBILE_BREAKPOINT = 600;
+
+function useFooterMobile(): boolean {
+  const read = () =>
+    typeof window !== 'undefined' && window.innerWidth <= FOOTER_MOBILE_BREAKPOINT;
+
+  const [isMobile, setIsMobile] = useState(read);
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(read());
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  return isMobile;
+}
+
 
 export interface FooterLink {
   key: TranslationKey | string;
@@ -68,6 +95,31 @@ export function Footer({ links = DEFAULT_FOOTER_LINKS, onCopyrightClick }: Foote
   const rightText = isIdle ? tzCity : tickerRight;
   const tickerVariant = tickerMode === 'emergency' ? 'emergency' : 'default';
 
+  const isMobile = useFooterMobile();
+
+  // Пункты меню копирайта. На десктопе — прежние пять (ссылки правового блока
+  // живут в строке). На мобиле строки ссылок нет, поэтому в меню попадают и
+  // «Поддержка», и правовые ссылки (тик. 1796322339).
+  const menuItems = useMemo(() => {
+    const base = FOOTER_MENU_ITEMS.map((item) => ({
+      key: item.key,
+      label: item.label,
+      href: mainSiteUrl(item.href),
+    }));
+    if (!isMobile) return base;
+    return [
+      ...base,
+      { key: 'support', label: t('footer.support' as TranslationKey), href: mainSiteUrl('/support') },
+      // links уже host-aware (footerLinksForHost применил mainSiteUrl) — повторно
+      // оборачивать нельзя, иначе получим balloo.su/#/https://…
+      ...links.map((link) => ({
+        key: String(link.key),
+        label: t(link.key as TranslationKey),
+        href: link.href,
+      })),
+    ];
+  }, [isMobile, links, t]);
+
   // Закрытие меню по клику вне и по Escape
   useEffect(() => {
     if (!menuOpen) return;
@@ -94,30 +146,41 @@ export function Footer({ links = DEFAULT_FOOTER_LINKS, onCopyrightClick }: Foote
   };
 
   return (
-    <footer className="balloo-footer">
+    <footer className={`balloo-footer${isMobile ? ' balloo-footer--mobile' : ''}`}>
       {/* Строка 1 (верхняя, светлее): Поддержка + правовые ссылки.
+          Только десктоп. На мобиле эти ссылки переезжают в меню копирайта
+          (тик. 1796322339), отдельной строки нет.
           На десктопе display:contents на .balloo-footer__row — дети
           становятся прямыми flex-детьми .balloo-footer; CSS order
           (chrome.css) восстанавливает прежний однострочный порядок. */}
-      <div className="balloo-footer__row balloo-footer__row--top">
-        <a className="balloo-footer__link" href="/support">
-          {t('footer.support' as TranslationKey)}
-        </a>
-        <div className="balloo-footer__links">
-          {links.map((link) => (
-            <a key={String(link.key)} className="balloo-footer__link" href={link.href}>
-              {t(link.key as TranslationKey)}
-            </a>
-          ))}
+      {!isMobile && (
+        <div className="balloo-footer__row balloo-footer__row--top">
+          <a className="balloo-footer__link" href={mainSiteUrl('/support')}>
+            {t('footer.support' as TranslationKey)}
+          </a>
+          <div className="balloo-footer__links">
+            {links.map((link) => (
+              <a key={String(link.key)} className="balloo-footer__link" href={link.href}>
+                {t(link.key as TranslationKey)}
+              </a>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Строка 2 (нижняя, темнее): морзе-тикеры + кнопка «копирайт».
-          На мобиле — тикеры целиком слева, копирайт прижат к правому краю
-          (margin-left: auto в chrome.css @media ≤600px). */}
+      {/* Строка 2 (нижняя, темнее): морзе + кнопка «копирайт».
+          Десктоп: два тикера (ltr и rtl) бегут от краёв к центру.
+          Мобиль: ОДИН тикер, прогоняющий тексты по очереди (тик. 1796322339).
+          Копирайт прижат к правому краю (margin-left: auto в chrome.css). */}
       <div className="balloo-footer__row balloo-footer__row--bottom">
-        <FooterMorseTicker text={leftText} direction="ltr" variant={tickerVariant} />
-        <FooterMorseTicker text={rightText} direction="rtl" variant={tickerVariant} />
+        {isMobile ? (
+          <FooterMorseSequence leftText={leftText} rightText={rightText} variant={tickerVariant} />
+        ) : (
+          <>
+            <FooterMorseTicker text={leftText} direction="ltr" variant={tickerVariant} />
+            <FooterMorseTicker text={rightText} direction="rtl" variant={tickerVariant} />
+          </>
+        )}
         <div className="balloo-footer__left" ref={leftRef}>
           <button
             type="button"
@@ -130,13 +193,8 @@ export function Footer({ links = DEFAULT_FOOTER_LINKS, onCopyrightClick }: Foote
           </button>
           {menuOpen && (
             <div className="balloo-footer__menu" role="menu">
-              {FOOTER_MENU_ITEMS.map((item) => (
-                <a
-                  key={item.key}
-                  className="balloo-footer__menu-item"
-                  role="menuitem"
-                  href={mainSiteUrl(item.href)}
-                >
+              {menuItems.map((item) => (
+                <a key={item.key} className="balloo-footer__menu-item" role="menuitem" href={item.href}>
                   {item.label}
                 </a>
               ))}

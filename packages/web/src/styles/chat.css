@@ -685,9 +685,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Рамка кнопкам (тик. 1796322339, требование владельца). --border-strong,
+     а не --border-color: последний на dark-теме 0.08 alpha и рамка не читается. */
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: color 0.15s, background 0.15s;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
   flex-shrink: 0;
   position: relative;
 }
@@ -695,6 +699,7 @@
 .input-area__btn:hover {
   color: var(--text-primary);
   background: var(--bg-hover);
+  border-color: var(--accent);
 }
 
 .input-area__btn--send {
@@ -736,27 +741,40 @@
   pointer-events: none;
 }
 
-/* Адаптив C5 (по принятому макету): ≤600px сетка уходит под поле —
- * 3 колонки в один ряд не влезают; ≤360px ячейки сжимаются до 32px. */
+/* Адаптив (тик. 1796322339, требование владельца 03.12.2026): ≤600px панель
+ * кнопок уходит в ОДНУ СТРОКУ НАД полем ввода; порядок — как в DOM
+ * MessageInput.tsx (📎 первой, ➤ последней). Сетка 3×3 остаётся только на
+ * десктопе (макет mockups/balloo-su/chats.html). */
 @media (max-width: 600px) {
   .input-area__grid {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "pad"
+      "field";
+  }
+  .input-area__field-col {
+    grid-area: field;
   }
   .input-area__pad {
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(3, auto);
-    justify-items: stretch;
+    grid-area: pad;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 6px;
   }
   .input-area__pad .input-area__btn {
-    width: 100%;
-  }
-  /* Отправка остаётся 2×2: ширину ей даёт span, а не 100% одиночной ячейки. */
-  .input-area__pad .input-area__btn--send {
-    grid-column: 2 / 4;
-    grid-row: 2 / 4;
+    flex: 1 1 0;
+    min-width: 0;
     width: auto;
-    height: auto;
-    font-size: 22px;
+    height: 40px;
+  }
+  /* Отправка больше не 2×2 — обычная ячейка строки, но акцент и крупнее глиф */
+  .input-area__pad .input-area__btn--send {
+    grid-column: auto;
+    grid-row: auto;
+    width: auto;
+    height: 40px;
+    font-size: 20px;
   }
 }
 
@@ -765,16 +783,15 @@
     padding: 8px 8px;
   }
   .input-area__pad {
-    grid-template-columns: repeat(3, minmax(32px, 1fr));
-    grid-template-rows: repeat(3, minmax(32px, auto));
     gap: 4px;
   }
   .input-area__pad .input-area__btn {
     height: 32px;
+    font-size: 15px;
   }
   .input-area__pad .input-area__btn--send {
-    height: auto;
-    font-size: 20px;
+    height: 32px;
+    font-size: 18px;
   }
   .input-area__field-col .input-area__field {
     min-height: 66px;

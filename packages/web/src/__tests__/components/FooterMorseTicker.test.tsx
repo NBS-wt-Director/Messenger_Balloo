@@ -6,6 +6,8 @@ import {
   I18nProvider,
   Footer,
   FooterMorseTicker,
+  FooterMorseSequence,
+  morseRunDuration,
   useFooterTickerStore,
   useUIStore,
 } from '@balloo/ui';
@@ -160,6 +162,12 @@ describe('Footer — подключение тикера', () => {
 // они проверены скриптом scripts/footer-mobile-code-check.cjs
 // (puppeteer, 360/600/1280, скриншоты в tickets/active/artifacts/1796029272/).
 // Здесь — DOM-структура, от которой зависит CSS.
+//
+// 03.12.2026 (тик. 1796322339): мобильные «две строки» исправлены по
+// требованию владельца («мобильный подвал понят неверно и скомкан»): теперь
+// мобильный подвал — ОДНА строка [один чередующийся тикер][копирайт с меню],
+// все ссылки уехали в меню. Десктоп остался прежним — проверки ниже на
+// десктопной ширине (jsdom innerWidth=1024).
 describe('Footer — две строки (тик. 1796029272 A)', () => {
   it('верхняя строка: Поддержка + правовые ссылки', () => {
     const { container } = render(
@@ -221,5 +229,138 @@ describe('Footer — две строки (тик. 1796029272 A)', () => {
     // DOM один и тот же для обеих раскладок — проверяем только наличие элементов.
     expect(container.querySelectorAll('.balloo-footer__row').length).toBe(2);
     expect(container.querySelectorAll('.balloo-footer__link').length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+// ─── Тик. 1796322339 — мобильный подвал: ОДНА строка ────────────────────────
+// Требование владельца 03.12.2026: «мобильный подвал состоит из двух
+// сегментов: морзе тикер (один для двух) и копирайт с меню. в одну строку»,
+// «все ссылки из подвала — в меню копирайта».
+/** Временная установка ширины вьюпорта (хук подвала читает innerWidth). */
+function withWidth(px: number, fn: () => void) {
+  const original = window.innerWidth;
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    writable: true,
+    value: px,
+  });
+  try {
+    fn();
+  } finally {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: original,
+    });
+  }
+}
+
+describe('Footer — мобильный подвал в одну строку (тик. 1796322339)', () => {
+  it('мобиль (360px): одной строкой — без верхней строки ссылок, один тикер + копирайт', () => {
+    withWidth(360, () => {
+      const { container } = render(
+        <I18nProvider>
+          <Footer />
+        </I18nProvider>
+      );
+
+      // Верхней строки со ссылками больше нет
+      expect(container.querySelector('.balloo-footer__row--top')).toBeNull();
+      expect(container.querySelector('.balloo-footer--mobile')).not.toBeNull();
+
+      // Ровно ОДИН тикер
+      expect(container.querySelectorAll('.balloo-footer__ticker')).toHaveLength(1);
+
+      // Строка = два сегмента: тикер и копирайт
+      const bottom = container.querySelector('.balloo-footer__row--bottom');
+      expect(bottom).not.toBeNull();
+      expect(bottom!.querySelectorAll('.balloo-footer__ticker-wrap')).toHaveLength(1);
+      expect(bottom!.querySelector('.balloo-footer__copyright')).not.toBeNull();
+      const children = [...bottom!.children];
+      expect(children[children.length - 1].className).toContain('balloo-footer__left');
+    });
+  });
+
+  it('мобиль: все ссылки подвала уезжают в меню копирайта', () => {
+    withWidth(360, () => {
+      const { container } = render(
+        <I18nProvider>
+          <Footer />
+        </I18nProvider>
+      );
+
+      // В строке подвала ссылок нет
+      expect(container.querySelectorAll('.balloo-footer__link')).toHaveLength(0);
+
+      const copy = container.querySelector<HTMLButtonElement>('.balloo-footer__copyright')!;
+      fireEvent.click(copy);
+
+      const items = [...container.querySelectorAll('.balloo-footer__menu-item')];
+      const labels = items.map((i) => i.textContent || '');
+
+      // Прежние 5 пунктов меню
+      expect(labels).toEqual(
+        expect.arrayContaining(['О компании', 'Контакты', 'О Balloo', 'Другие проекты компании', 'Поддержать нас'])
+      );
+      // Плюс «Поддержка» и правовые ссылки (Правила/Конфиденциальность/Cookies)
+      expect(labels.some((l) => /поддержк/i.test(l))).toBe(true);
+      expect(labels.some((l) => /правил/i.test(l))).toBe(true);
+      expect(labels.some((l) => /конфиденц/i.test(l))).toBe(true);
+      expect(labels.some((l) => /cookie/i.test(l))).toBe(true);
+      expect(items.length).toBe(9);
+    });
+  });
+
+  it('десктоп (1024px) не затронут: два тикера и строка ссылок на месте', () => {
+    const { container } = render(
+      <I18nProvider>
+        <Footer />
+      </I18nProvider>
+    );
+    expect(container.querySelector('.balloo-footer--mobile')).toBeNull();
+    expect(container.querySelector('.balloo-footer__row--top')).not.toBeNull();
+    expect(container.querySelectorAll('.balloo-footer__ticker')).toHaveLength(2);
+  });
+});
+
+describe('FooterMorseSequence — один тикер, тексты по очереди (тик. 1796322339)', () => {
+  it('стартует с ltr-текста и переключается на rtl ровно после одного прогона', () => {
+    vi.useFakeTimers();
+    withWidth(360, () => {
+      const { container } = render(
+        <FooterMorseSequence leftText="SOS" rightText="HELP" />
+      );
+
+      expect(container.querySelector('.balloo-footer__ticker--ltr')).not.toBeNull();
+      expect(container.querySelector('.balloo-footer__morse-tip')?.textContent).toBe('SOS');
+
+      // Длительность = ровно один прогон текущего паттерна
+      const ms = morseRunDuration('SOS') * 1000;
+      expect(ms).toBeGreaterThan(0);
+
+      act(() => {
+        vi.advanceTimersByTime(ms + 10);
+      });
+
+      // Тот же единственный тикер, но уже rtl и со вторым текстом
+      expect(container.querySelectorAll('.balloo-footer__ticker')).toHaveLength(1);
+      expect(container.querySelector('.balloo-footer__ticker--rtl')).not.toBeNull();
+      expect(container.querySelector('.balloo-footer__morse-tip')?.textContent).toBe('HELP');
+    });
+  });
+
+  it('пустой правый текст не зависает: цикл возвращается на ltr', () => {
+    vi.useFakeTimers();
+    const { container } = render(<FooterMorseSequence leftText="SOS" rightText="" />);
+
+    expect(container.querySelector('.balloo-footer__ticker--ltr')).not.toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(morseRunDuration('SOS') * 1000 + 10);
+    });
+
+    // rtl показывать нечего → сразу обратно к ltr
+    expect(container.querySelector('.balloo-footer__ticker--ltr')).not.toBeNull();
+    expect(container.querySelector('.balloo-footer__morse-tip')?.textContent).toBe('SOS');
   });
 });
