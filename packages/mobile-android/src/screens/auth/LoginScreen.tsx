@@ -121,12 +121,18 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
               </Text>
             </TouchableOpacity>
 
+            {/* Rambler has no OAuth app yet (owner decision 03.12.2026, ticket
+                1796286638). The button stays visually disabled and explains why
+                on tap — parity with web OAuthGrid (`configured: false`,
+                `oauth.validationNotice`). No request is sent to the server. */}
             <TouchableOpacity
-              style={[styles.oauthBtn, { backgroundColor: '#ffcc00' }]}
-              onPress={() => handleOAuth('Rambler')}
+              style={[styles.oauthBtn, { backgroundColor: 'rgba(255,255,255,0.08)' }]}
+              onPress={() =>
+                Alert.alert('Rambler', 'Проходим валидацию. Извините за неудобства.')
+              }
             >
-              <Text style={[styles.oauthBtnText, { color: '#000' }]}>
-                <Text style={{ fontWeight: '800', color: '#000' }}>R</Text> Войти через Rambler
+              <Text style={[styles.oauthBtnText, { color: '#8b8b93' }]}>
+                <Text style={{ fontWeight: '800', color: '#8b8b93' }}>R</Text> Войти через Rambler
               </Text>
             </TouchableOpacity>
           </View>

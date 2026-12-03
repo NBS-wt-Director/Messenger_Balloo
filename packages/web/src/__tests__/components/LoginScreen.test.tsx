@@ -40,7 +40,7 @@ describe('LoginScreen (сценарий авторизации)', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders OAuth tiles grid (6 провайдеров, 3 неактивных) — P20/P21 + 16.10.2026', () => {
+  it('renders OAuth tiles grid (6 провайдеров, 4 неактивных) — P20/P21 + 16.10.2026 + 1796286638', () => {
     renderLogin();
     expect(screen.getByRole('button', { name: /яндекс/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /vk/i })).toBeInTheDocument();
@@ -52,8 +52,9 @@ describe('LoginScreen (сценарий авторизации)', () => {
     // Сетка квадратов: 6 тайлов в контейнере .auth-oauth-grid
     expect(document.querySelector('.auth-oauth-grid')).toBeInTheDocument();
     expect(document.querySelectorAll('.auth-oauth-tile')).toHaveLength(6);
+    // Тикет 1796286638 (решение владельца 03.12.2026): VK тоже неактивен → 4
     const disabled = document.querySelectorAll('.auth-oauth-tile--disabled');
-    expect(disabled).toHaveLength(3);
+    expect(disabled).toHaveLength(4);
     expect(disabled[0]).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -65,6 +66,28 @@ describe('LoginScreen (сценарий авторизации)', () => {
       'Проходим валидацию. Извините за неудобства.'
     );
     expect(rambler.getAttribute('aria-label')).toMatch(/валидац/i);
+  });
+
+  // Тикет 1796286638: VK выключен по решению владельца — плитка на месте,
+  // но неактивна (серверный провайдер остаётся, редиректа с плитки нет).
+  it('VK — плитка неактивна (тикет 1796286638)', () => {
+    renderLogin();
+    const vk = screen.getByRole('button', { name: /vk/i });
+    expect(vk.className).toContain('auth-oauth-tile--disabled');
+    expect(vk).toHaveAttribute('aria-disabled', 'true');
+    expect(vk).toHaveAttribute(
+      'data-tooltip',
+      'Проходим валидацию. Извините за неудобства.'
+    );
+  });
+
+  // Mail.ru остаётся активен (владелец: «mail.ru используем») — до перевыпуска
+  // ключей провайдер отдаёт свою ошибку, но плитка должна вести на authorize.
+  it('Mail.ru — активная плитка, редирект на сервер', () => {
+    renderLogin();
+    const mailru = screen.getByRole('button', { name: /mail\.ru/i });
+    expect(mailru.className).not.toContain('auth-oauth-tile--disabled');
+    expect(mailru).not.toHaveAttribute('aria-disabled');
   });
 
   it('renders topbar menu dropdown (левое меню — меню, не кнопка на главную) — P23', () => {
