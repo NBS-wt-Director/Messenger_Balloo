@@ -448,3 +448,58 @@ curl -s -o /dev/null -w "%{http_code}\n" https://api.balloo.su/api/admin/team-ap
 свои (`index-BeNp08Uk.js`, `index-BU7tnQuA.js`). Причина прежняя — хостовый
 `/etc/nginx/sites-enabled/balloo-docker.conf` проксирует эти домены на `:8090`.
 Это H5/D4 мультитикета `1795683301`, правка владельца отдельным шагом.
+
+### R8. Шестой батч (03.12.2026) — НЕ развернул новый код (причина: origin/main не обновлён)
+
+| Батч | Результат |
+|---|---|
+| C | `origin/main` = `13b521d` (ничего нового не было — коммиты ещё не пушены) |
+| D | `git checkout -B main origin/main` → HEAD=`13b521d` (старая версия!) |
+| E | build прошёл за **103 с** (кэш использован для 90% шагов), `$DC tag` → **ошибка** `unknown docker command: "compose tag"` → цепочка `&&` оборвалась → **нет бэкапа БД**, нет откатных тегов |
+| F | `up -d --force-recreate` — все 6 контейнеров поднялись, server Up (healthy) |
+| G | сервер логи: **29 миграций** найдено, «No pending migrations to apply» → подтверждает: образ собран с `13b521d` (29 миграций), а не с HEAD (30 миграций); все домены → **200** |
+
+**Доказательства (чтение с прода, read-only):**
+
+| Проверка | Результат | Вывод |
+|---|---|---|
+| `GET /api/chats/abc/scheduled` | **404** | роут не существует (старый код) |
+| `GET /api/attachments/abc/details` | **404** | роут не существует (старый код) |
+| `index-bcFHzWk9.js` маркеры | `input-area__pad`=0, `scheduled`=0, `balloo-footer__row`=0, `sidebar--rail`=0 | бандл без нового кода |
+| `_prisma_migrations` сервера | 29 миграций, «No pending» | применён образ с 13b521d |
+
+**Вывод:** новый код (реакции, подробности вложения, панель 3×3, отложенные сообщения, мобильный подвал, рейл-панель) **на прод не попал**. Ничего не сломано: prod жив, 200 по всем доменам, БД не тронута.
+
+**Причины:**
+1. **Команда пуша не была введена.** Ватч-лист KODA.md §5: `push` только по явной команде владельца. В прошлой сессии владелец сказал «не пушить — жду команду «Деплой»». Команда «Деплой» была введена, но пуш не выполнен. Батч D сделал `git checkout -B main origin/main` → сервер получил старый коммит `13b521d`.
+2. **Ошибка в батче E:** `docker compose tag` не существует — правильный синтаксис `docker tag`. Цепочка `&&` оборвалась, pg_dump не выполнился.
+3. **Порядок в батче E:** build перед тегом — если бы `docker tag` сработал, откатный тег указал бы на НОВЫЙ образ (нужно сначала тег, потом build).
+
+**Исправленный батч E (порядок: тег → бэкап → build):**
+```bash
+cd /data/balloo/repo/docker/prod && \
+DC="docker compose -f docker-compose.local.yml --env-file .env.production" && \
+TS=$(date +%Y%m%d-%H%M%S) && \
+# 1. Откатные теги — ОБЫЧНЫМ docker tag (у `docker compose` нет subcommand `tag`):
+docker tag balloo/server:local balloo/server:rollback-$TS && \
+docker tag balloo/web:local balloo/web:rollback-$TS && \
+docker tag balloo/web-admin:local balloo/web-admin:rollback-$TS && \
+docker tag balloo/features:local balloo/features:rollback-$TS && \
+docker tag balloo/web-history:local balloo/web-history:rollback-$TS && \
+docker tag balloo/web-download:local balloo/web-download:rollback-$TS && \
+echo "ROLLBACK_TAGS_OK $TS" && \
+# 2. Дамп БД из контейнера postgres (хостовый pg_dump требует клиента/пароля):
+$DC exec -T postgres pg_dump -U balloo balloo \
+  > /data/balloo/backups/pre-$(cd /data/balloo/repo && git rev-parse --short HEAD)-$TS.sql && \
+ls -l /data/balloo/backups/pre-*$TS.sql && \
+# 3. И только теперь сборка новых образов:
+$DC build server web web-admin features web-history web-download
+```
+Три ошибки прежней версии, которые здесь исправлены:
+1. `$DC tag` → не существует (`unknown docker command: "compose tag"`), нужно `docker tag`.
+2. `pg_dump` стоял ПОСЛЕ build и после упавшей команды → из-за `&&` не выполнился вовсе.
+3. build шёл ПЕРЕД тегами → теги указали бы на новые образы, т.е. откат был бы невозможен.
+
+**Что нужно от владельца для повторного деплоя:**
+1. `git push origin main` — с локальной машины (есть SSH-ключ на GitHub `git@github.com:NBS-wt-Director/Messenger_Balloo.git`).
+2. После push — ввести батч F с исправленным E (тег→dump→build) и батч G.
