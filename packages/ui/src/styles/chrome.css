@@ -654,20 +654,100 @@ body {
   color: var(--accent);
 }
 
+/* ---------- Footer rows (тик. 1796029272 A) ---------- */
+/* Десктоп: row — прозрачная обёртка (display: contents), дети становятся
+   прямыми flex-детьми .balloo-footer. Порядок восстанавливается через order:
+   copyright(0), ltr(1), Поддержка(2), rtl(3), правовые(4) — как раньше.
+   Правила — строго в min-width:601px, иначе order протекает на мобильные
+   строки (специфичность селекторов выше, чем у сброса в @media ниже). */
+@media (min-width: 601px) {
+  .balloo-footer__row {
+    display: contents;
+  }
+
+  .balloo-footer__row--bottom > .balloo-footer__left {
+    order: 0;
+  }
+  .balloo-footer__row--bottom > .balloo-footer__ticker-wrap:nth-child(1) {
+    order: 1;
+  }
+  .balloo-footer__row--top > .balloo-footer__link:first-child {
+    order: 2;
+  }
+  .balloo-footer__row--bottom > .balloo-footer__ticker-wrap:nth-child(2) {
+    order: 3;
+  }
+  .balloo-footer__row--top > .balloo-footer__links {
+    order: 4;
+  }
+}
+
+/* Мобильный подвал: две строки, вертикальная стопка (тик. 1796029272 A) */
 @media (max-width: 600px) {
   .balloo-footer {
     height: auto;
     flex-direction: column;
-    gap: 4px;
-    padding: 6px 12px;
+    gap: 0;
+    padding: 0;
   }
 
-  /* На мобиле тикер остаётся, но компактный (тик. 1795677854) */
-  .balloo-footer__ticker-wrap {
-    min-width: 48px;
+  /* Строки — горизонтальные flex-ряды. Width не задаём (width:100% +
+     margin нижней строки переполнял вьюпорт на 12px); в .balloo-footer
+     стоит align-items:center, поэтому растягиваем себя сами — stretch
+     учитывает маргины. */
+  .balloo-footer__row {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    padding: 2px 0;
+    gap: 8px;
+    /* Сброс desktop order — порядок = DOM */
+    order: initial;
+  }
+  .balloo-footer__row > * {
+    order: initial;
+  }
+
+  /* Строка 1 (верхняя, светлее): Поддержка + правовые ссылки.
+     На 360px три правовых пункта не влезают в один ряд — разрешаем перенос. */
+  .balloo-footer__row--top {
+    background: transparent;
+    flex-wrap: wrap;
+    padding: 4px 12px;
+  }
+  .balloo-footer__row--top .balloo-footer__links {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  /* Строка 2 (нижняя, темнее): тикеры + копирайт */
+  .balloo-footer__row--bottom {
+    background: rgba(0, 0, 0, 0.12);
+    border-radius: 3px;
+    padding: 4px 6px;
+    margin: 0 6px 4px;
+  }
+
+  /* Копирайт прижат к правому краю */
+  .balloo-footer__row--bottom .balloo-footer__left {
+    margin-left: auto;
+  }
+
+  /* Меню копирайта открывается от правого края (иначе на 360px
+     min-width: 230px вылезает за вьюпорт — кнопка стоит справа). */
+  .balloo-footer__menu {
+    left: auto;
+    right: 0;
+  }
+
+  /* Тикеры растягиваются на всё оставшееся пространство слева */
+  .balloo-footer__row--bottom .balloo-footer__ticker-wrap {
+    flex: 1 1 0;
+    min-width: 24px;
     height: 12px;
   }
 
+  /* На мобиле тикер компактный (тик. 1795677854) */
   .balloo-footer__morse {
     height: 3px;
   }

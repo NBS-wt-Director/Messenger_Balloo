@@ -1,8 +1,13 @@
 // Footer — ЕДИНЫЙ подвал всех сайтов balloo.su (тик. №1, P35; переработка
 // 24.11.2026, тик. 1795507295 — структура по требованию владельца).
 //
-// Структура (одна строка):
+// Десктоп (>600px) — одна строка (порядок через CSS order, display: contents):
 //   [© copy → меню] ···точки··· [Поддержка] ···точки··· [Правила|Конфиденциальность|Cookies]
+//
+// Мобильный (≤600px, тик. 1796029272 A) — две строки:
+//   Строка 1 (верхняя, светлее): [Поддержка] ···точки··· [Правила|Конфиденциальность|Cookies]
+//   Строка 2 (нижняя, темнее):   [ltr] [rtl] ···точки··· [© Balloo → меню]
+//   Морзе-тикеры — целиком слева; кнопка «копирайт» — справа (margin-left: auto).
 //
 // Меню (клик по copyright): «О компании» и «Поддержать нас» — рабочие экраны;
 // «Контакты» и «Другие проекты компании» — заглушка «Экран в разработке»
@@ -90,47 +95,54 @@ export function Footer({ links = DEFAULT_FOOTER_LINKS, onCopyrightClick }: Foote
 
   return (
     <footer className="balloo-footer">
-      <div className="balloo-footer__left" ref={leftRef}>
-        <button
-          type="button"
-          className="balloo-footer__copyright"
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          onClick={handleCopyClick}
-        >
-          © Balloo Messenger 2026
-        </button>
-
-        {menuOpen && (
-          <div className="balloo-footer__menu" role="menu">
-            {FOOTER_MENU_ITEMS.map((item) => (
-              <a
-                key={item.key}
-                className="balloo-footer__menu-item"
-                role="menuitem"
-                href={mainSiteUrl(item.href)}
-              >
-                {item.label}
-              </a>
-            ))}
-          </div>
-        )}
+      {/* Строка 1 (верхняя, светлее): Поддержка + правовые ссылки.
+          На десктопе display:contents на .balloo-footer__row — дети
+          становятся прямыми flex-детьми .balloo-footer; CSS order
+          (chrome.css) восстанавливает прежний однострочный порядок. */}
+      <div className="balloo-footer__row balloo-footer__row--top">
+        <a className="balloo-footer__link" href="/support">
+          {t('footer.support' as TranslationKey)}
+        </a>
+        <div className="balloo-footer__links">
+          {links.map((link) => (
+            <a key={String(link.key)} className="balloo-footer__link" href={link.href}>
+              {t(link.key as TranslationKey)}
+            </a>
+          ))}
+        </div>
       </div>
 
-      <FooterMorseTicker text={leftText} direction="ltr" variant={tickerVariant} />
-
-      <a className="balloo-footer__link" href="/support">
-        {t('footer.support' as TranslationKey)}
-      </a>
-
-      <FooterMorseTicker text={rightText} direction="rtl" variant={tickerVariant} />
-
-      <div className="balloo-footer__links">
-        {links.map((link) => (
-          <a key={String(link.key)} className="balloo-footer__link" href={link.href}>
-            {t(link.key as TranslationKey)}
-          </a>
-        ))}
+      {/* Строка 2 (нижняя, темнее): морзе-тикеры + кнопка «копирайт».
+          На мобиле — тикеры целиком слева, копирайт прижат к правому краю
+          (margin-left: auto в chrome.css @media ≤600px). */}
+      <div className="balloo-footer__row balloo-footer__row--bottom">
+        <FooterMorseTicker text={leftText} direction="ltr" variant={tickerVariant} />
+        <FooterMorseTicker text={rightText} direction="rtl" variant={tickerVariant} />
+        <div className="balloo-footer__left" ref={leftRef}>
+          <button
+            type="button"
+            className="balloo-footer__copyright"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={handleCopyClick}
+          >
+            © Balloo Messenger 2026
+          </button>
+          {menuOpen && (
+            <div className="balloo-footer__menu" role="menu">
+              {FOOTER_MENU_ITEMS.map((item) => (
+                <a
+                  key={item.key}
+                  className="balloo-footer__menu-item"
+                  role="menuitem"
+                  href={mainSiteUrl(item.href)}
+                >
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </footer>
   );

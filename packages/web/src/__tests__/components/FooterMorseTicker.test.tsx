@@ -1,7 +1,7 @@
 // Морзе-тикер подвала: store-приоритеты и рендер (тикет 1795677854).
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { render, act } from '@testing-library/react';
+import { render, act, fireEvent } from '@testing-library/react';
 import {
   I18nProvider,
   Footer,
@@ -152,5 +152,74 @@ describe('Footer — подключение тикера', () => {
     // Оба тикера на месте, режим — уведомление
     expect(container.querySelectorAll('.balloo-footer__ticker').length).toBe(2);
     expect(useFooterTickerStore.getState().mode).toBe('notification');
+  });
+});
+
+// Тик. 1796029272 A4: структура мобильного подвала — две строки.
+// Позиции (копирайт справа, тикеры слева) задаёт CSS chrome.css —
+// они проверены скриптом scripts/footer-mobile-code-check.cjs
+// (puppeteer, 360/600/1280, скриншоты в tickets/active/artifacts/1796029272/).
+// Здесь — DOM-структура, от которой зависит CSS.
+describe('Footer — две строки (тик. 1796029272 A)', () => {
+  it('верхняя строка: Поддержка + правовые ссылки', () => {
+    const { container } = render(
+      <I18nProvider>
+        <Footer />
+      </I18nProvider>
+    );
+
+    const top = container.querySelector('.balloo-footer__row--top');
+    expect(top).not.toBeNull();
+    expect(top!.querySelector('a[href="/support"]')).not.toBeNull();
+    // Правовые ссылки — внутри верхней строки
+    const legal = top!.querySelector('.balloo-footer__links');
+    expect(legal).not.toBeNull();
+    expect(legal!.querySelectorAll('.balloo-footer__link').length).toBeGreaterThan(0);
+  });
+
+  it('нижняя строка: оба тикера + кнопка копирайта', () => {
+    const { container } = render(
+      <I18nProvider>
+        <Footer />
+      </I18nProvider>
+    );
+
+    const bottom = container.querySelector('.balloo-footer__row--bottom');
+    expect(bottom).not.toBeNull();
+    expect(bottom!.querySelectorAll('.balloo-footer__ticker-wrap').length).toBe(2);
+    expect(bottom!.querySelector('.balloo-footer__copyright')).not.toBeNull();
+    // Копирайт — ПОСЛЕ тикеров в DOM (на мобиле прижат вправо через margin-left:auto)
+    const children = [...bottom!.children];
+    expect(children[children.length - 1].className).toContain('balloo-footer__left');
+  });
+
+  it('клик по копирайту открывает меню (на обеих раскладках)', () => {
+    const { container } = render(
+      <I18nProvider>
+        <Footer />
+      </I18nProvider>
+    );
+
+    const copy = container.querySelector<HTMLButtonElement>('.balloo-footer__copyright');
+    expect(copy).not.toBeNull();
+    expect(container.querySelector('.balloo-footer__menu')).toBeNull();
+
+    fireEvent.click(copy!);
+
+    const menu = container.querySelector('.balloo-footer__menu');
+    expect(menu).not.toBeNull();
+    expect(menu!.querySelectorAll('.balloo-footer__menu-item').length).toBe(5);
+  });
+
+  it('на десктопе строки не вносят порядок в DOM-выход: правовые ссылки и тикеры на месте', () => {
+    const { container } = render(
+      <I18nProvider>
+        <Footer />
+      </I18nProvider>
+    );
+    // Порядок на десктопе восстанавливает CSS order (display:contents на строках),
+    // DOM один и тот же для обеих раскладок — проверяем только наличие элементов.
+    expect(container.querySelectorAll('.balloo-footer__row').length).toBe(2);
+    expect(container.querySelectorAll('.balloo-footer__link').length).toBeGreaterThanOrEqual(4);
   });
 });
