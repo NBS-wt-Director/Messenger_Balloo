@@ -926,14 +926,89 @@ export const searchMessages = async (chatId: string, query: string, userId: stri
 // ============================================================
 
 // Маппинг вкладок клиента на типы вложений MessageAttachment.type
+// Тик. 1796379696 S5 (требование 2 + Q3): вкладка «список вложений» обязана
+// показывать ВСЕ вложения, включая не-файловые. Опросы и списки лежат в той же
+// таблице message_attachments (type + data Json, url пустой) — их типы сюда же.
+// Ссылок в таблице нет (они в тексте сообщения), для них отдельная ветка ниже.
 const ATTACHMENT_TAB_TYPES: Record<string, string[]> = {
   media: ['image', 'video'],
   images: ['image'],
   videos: ['video'],
-  audio: ['voice'],
-  files: ['file'],
-  links: [], // ссылки хранятся в content сообщений, не в таблице вложений
-  polls: [], // опросы — тип сообщения, не вложение
+  audio: ['voice', 'audio'],
+  // text — текстовые вложения (txt/md/csv, тик. 1795456886), тоже документы.
+  files: ['file', 'text'],
+  polls: ['poll', 'quiz', 'list_active', 'list_passive', 'personali'],
+  links: [], // см. getChatLinkAttachments
+};
+
+// URL в тексте сообщения — то же грубое правило, что у клиента при рендере
+// ссылки (протокол обязателен, чтобы не превращать «3.14» в домен).
+const LINK_RE = /https?:\/\/[^\s<>"')\]]+/g;
+
+/**
+ * Ссылки чата (вкладка «Ссылки»): выбираются из content сообщений, потому что
+ * в таблицу вложений ссылки не пишутся. Возвращаемая форма совпадает с
+ * getChatAttachments, чтобы клиент рендерил одним списком; `attachmentId` у
+ * ссылки нет — окно подробностей для неё недоступно.
+ */
+const getChatLinkAttachments = async (chatId: string, query?: string) => {
+  const where: Record<string, unknown> = {
+    chatId,
+    deleted: false,
+    // Prisma/Postgres: regex-синтаксис MongoDB здесь недоступен. Предфильтр
+    // грубый (contains 'http'), точный разбор — регуляркой ниже.
+    content: { contains: 'http' },
+  };
+  if (query && query.trim().length > 0) {
+    where.content = { contains: query.trim(), mode: 'insensitive' };
+  }
+
+  const messages = await prisma.message.findMany({
+    where,
+    select: {
+      id: true,
+      content: true,
+      createdAt: true,
+      sender: {
+        select: {
+          username: true,
+          displayName: true,
+          publicProfile: { select: { displayName: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+  });
+
+  const out: Array<Record<string, unknown>> = [];
+  for (const msg of messages) {
+    const found = msg.content?.match(LINK_RE) || [];
+    for (const url of found) {
+      // хвостовая пунктуация не относится к URL
+      const clean = url.replace(/[.,;:!?]+$/, '');
+      out.push({
+        id: `link:${msg.id}:${out.length}`,
+        messageId: msg.id,
+        type: 'link',
+        url: clean,
+        thumbnail: null,
+        // Подписью карточки служит домен — имени файла у ссылки нет.
+        name: clean.replace(/^https?:\/\//, '').split('/')[0],
+        size: 0,
+        width: null,
+        height: null,
+        duration: null,
+        senderName:
+          msg.sender.publicProfile?.displayName ||
+          msg.sender.displayName ||
+          msg.sender.username ||
+          '',
+        createdAt: Number(msg.createdAt),
+      });
+    }
+  }
+  return out;
 };
 
 export const getChatAttachments = async (
@@ -945,19 +1020,46 @@ export const getChatAttachments = async (
   // IDOR-защита: вложения может смотреть только участник чата
   await assertChatMember(userId, chatId);
 
+  // Тик. 1796379696 S5: «all» = весь типовой ряд вложений одним запросом
+  // (требование 2: «показывает все вложения чата»).
+  if (type === 'all') {
+    return [
+      ...(await getChatAttachmentsByTypes(chatId, undefined, query)),
+      ...(await getChatLinkAttachments(chatId, query)),
+    ].sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+  }
+
+  if (type === 'links') {
+    return getChatLinkAttachments(chatId, query);
+  }
+
   const typeFilter = ATTACHMENT_TAB_TYPES[type];
-  // Неизвестная вкладка или вкладка без вложений (links/polls) — пустой список
+  // Неизвестная вкладка — пустой список
   if (typeFilter === undefined || typeFilter.length === 0) {
     return [];
   }
 
+  return getChatAttachmentsByTypes(chatId, typeFilter, query);
+};
+
+const getChatAttachmentsByTypes = async (
+  chatId: string,
+  typeFilter: string[] | undefined,
+  query?: string,
+): Promise<any[]> => {
   const where: Record<string, unknown> = {
     message: { chatId, deleted: false },
-    type: { in: typeFilter },
   };
+  // typeFilter === undefined — без фильтра по типу (вкладка «все»).
+  if (typeFilter) {
+    where.type = { in: typeFilter };
+  }
 
   if (query && query.trim().length > 0) {
-    where.name = { contains: query.trim(), mode: 'insensitive' };
+    where.OR = [
+      { name: { contains: query.trim(), mode: 'insensitive' } },
+      { url: { contains: query.trim(), mode: 'insensitive' } },
+    ];
   }
 
   const attachments = await prisma.messageAttachment.findMany({
@@ -965,6 +1067,7 @@ export const getChatAttachments = async (
     include: {
       message: {
         select: {
+          id: true,
           sender: {
             include: { publicProfile: { select: { displayName: true } } },
           },
@@ -977,6 +1080,7 @@ export const getChatAttachments = async (
 
   return attachments.map((att) => ({
     id: att.id,
+    messageId: att.message.id,
     type: att.type,
     url: att.url,
     thumbnail: att.thumbnail,
@@ -985,6 +1089,9 @@ export const getChatAttachments = async (
     width: att.width,
     height: att.height,
     duration: att.duration,
+    // Тик. 1796379696 S5: у не-файловых вложений (опросы, списки) имени нет —
+    // клиент берёт заголовок из payload (question / title).
+    data: att.data ?? null,
     senderName:
       att.message.sender.publicProfile?.displayName ||
       att.message.sender.username ||

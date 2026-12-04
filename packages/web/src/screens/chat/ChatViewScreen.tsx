@@ -23,7 +23,12 @@ import { VoiceMessageModal } from '@/components/chat/VoiceMessageModal';
 import { TextNoteModal } from '@/components/chat/TextNoteModal';
 import { FileViewer } from '@/components/chat/FileViewer';
 import { ChatHeader } from '@/components/chat/ChatHeader';
-import { ChatInfoPanel } from '@/components/chat/ChatInfoPanel';
+import {
+  ChatInfoPanel,
+  MEMBERS_PAGE,
+  type ChatInfoMember,
+  type ChatInfoAttachment,
+} from '@/components/chat/ChatInfoPanel';
 import { ReplyPreview } from '@/components/chat/ReplyPreview';
 import { ReactionPicker } from '@/components/chat/ReactionPicker';
 import { EmptyChatState } from '@/components/chat/EmptyChatState';
@@ -119,6 +124,65 @@ export const ChatViewScreen: React.FC = () => {
   const [scheduledDraft, setScheduledDraft] = useState('');
   /** Сколько pending-сообщений на этот чат у автора — бейдж на кнопке ⏱. */
   const [scheduledCount, setScheduledCount] = useState(0);
+
+  // ── Тик. 1796379696 S3: данные правой панели (требования 1 и 4) ──────────
+  // Участники подгружаются при ОТКРЫТИИ панели, а не вместе с чатом: панель
+  // открыта редко, а в больших группах выборка полная (getChatInfo до правки
+  // отдавал всех). Пагинация — MEMBERS_PAGE по 20, кнопка «…».
+  const [infoMembers, setInfoMembers] = useState<ChatInfoMember[]>([]);
+  const [infoMembersTotal, setInfoMembersTotal] = useState(0);
+  const [infoMembersHasMore, setInfoMembersHasMore] = useState(false);
+  const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
+  const [infoAttachments, setInfoAttachments] = useState<ChatInfoAttachment[]>([]);
+
+  const loadMembersPage = useCallback(async (offset: number) => {
+    if (!chatId) return;
+    if (offset > 0) setLoadingMoreMembers(true);
+    try {
+      const res = await api.getChatMembers(chatId, MEMBERS_PAGE, offset);
+      const page: ChatInfoMember[] = (res?.members || []).map((m: any) => ({
+        id: m.id,
+        username: m.username,
+        displayName: m.displayName ?? null,
+        avatarUrl: m.avatarUrl ?? null,
+        role: m.role,
+        online: Boolean(m.online),
+      }));
+      // offset=0 — новая страница вместо списка; догрузка — дописать.
+      setInfoMembers((prev) => (offset === 0 ? page : [...prev, ...page]));
+      setInfoMembersTotal(Number(res?.memberCount ?? page.length));
+      setInfoMembersHasMore(Boolean(res?.membersHasMore));
+    } catch {
+      // 404/сеть — панель остаётся с тем, что уже есть
+    } finally {
+      setLoadingMoreMembers(false);
+    }
+  }, [chatId]);
+
+  useEffect(() => {
+    if (!showInfo || !chatId) return;
+    let cancelled = false;
+    loadMembersPage(0);
+    // Последние вложения чата: вкладка «all» (тик. 1796379696 S5 — сервер
+    // отдаёт файлы + не-файловые + ссылки одним списком, сортировка по дате).
+    api.getChatAttachments(chatId, 'all')
+      .then((list: any[]) => {
+        if (cancelled) return;
+        setInfoAttachments(
+          (list || []).slice(0, 10).map((a) => ({
+            id: a.id,
+            type: a.type,
+            url: a.url,
+            name: a.name ?? null,
+            createdAt: Number(a.createdAt ?? 0),
+            // Подпись опроса/квиза/списка берётся из payload (имени файла нет).
+            data: a.data ?? null,
+          })),
+        );
+      })
+      .catch(() => { if (!cancelled) setInfoAttachments([]); });
+    return () => { cancelled = true; };
+  }, [showInfo, chatId, loadMembersPage]);
 
   const refreshScheduledCount = useCallback(async () => {
     if (!chatId) return;
@@ -628,7 +692,12 @@ export const ChatViewScreen: React.FC = () => {
               chat={activeChat}
               onCall={handleCall}
               onAttachments={() => setAttachmentPanelOpen((v) => !v)}
-              onMenu={() => setShowInfo(!showInfo)}
+              // Тик. 1796379696 S3: клик по ⋮ больше НЕ открывает правую
+              // панель — панель открывается кликом по названию (требование 1),
+              // иначе одно действие делало два разных.
+              onNameClick={() => setShowInfo((v) => !v)}
+              // Требование 2: скрепка в меню чата = вложения этого чата.
+              onViewAttachments={() => navigate(`/chats/${activeChat.id}/attachments`)}
               onPin={() => useChatStore.getState().pinChat(activeChat.id)}
               onMute={() => useChatStore.getState().muteChat(activeChat.id)}
               onArchive={() => api.archiveChat(activeChat.id).catch(() => {})}
@@ -746,6 +815,39 @@ export const ChatViewScreen: React.FC = () => {
               chat={activeChat || { id: '', type: 'direct', name: '', joinedAt: 0, pinned: false, muted: false, unreadCount: 0, createdAt: 0, updatedAt: 0 }}
               isOpen={showInfo}
               onClose={() => setShowInfo(false)}
+              members={infoMembers}
+              membersTotal={infoMembersTotal}
+              membersHasMore={infoMembersHasMore}
+              loadingMoreMembers={loadingMoreMembers}
+              onLoadMoreMembers={(offset) => loadMembersPage(offset)}
+              attachments={infoAttachments}
+              onAttachmentClick={(att) => {
+                // Окно подробностей есть только для реальных вложений
+                // (тик. 1796027870 A); у ссылки id синтетический (`link:…`) и
+                // подробностей нет — открываем сам URL.
+                if (att.type === 'link' || att.id.startsWith('link:')) {
+                  window.open(att.url, '_blank', 'noopener');
+                } else {
+                  setDetailsAttachmentId(att.id);
+                }
+              }}
+              onOpenAllAttachments={() =>
+                navigate(`/chats/${(activeChat?.id ?? chatId ?? '')}/attachments`)
+              }
+              // Требование 1 (Q1): профиль собеседника — переход из информации
+              // о чате. Роут публичного профиля — /profile/:username.
+              onOpenPeerProfile={
+                activeChat?.type === 'direct' && activeChat?.peer?.username
+                  ? () => navigate(`/profile/${activeChat.peer!.username}`)
+                  : undefined
+              }
+              onMemberClick={(userId) => {
+                const m = infoMembers.find((x) => x.id === userId);
+                if (m?.username) navigate(`/profile/${m.username}`);
+              }}
+              onPin={activeChat ? () => useChatStore.getState().pinChat(activeChat.id) : undefined}
+              onMute={activeChat ? () => useChatStore.getState().muteChat(activeChat.id) : undefined}
+              onArchive={activeChat ? () => api.archiveChat(activeChat.id).catch(() => {}) : undefined}
             />
           </div>
 

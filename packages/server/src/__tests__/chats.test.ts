@@ -89,6 +89,21 @@ describe('Chats API', () => {
       expect(Array.isArray(res.body.chats || res.body)).toBe(true);
     });
 
+    it('chat list carries description for the info panel (тик. 1796379696 S2)', async () => {
+      const user = await registerTestUser();
+      await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'group', name: 'Described Chat', description: 'Релиз 0.0.6' });
+
+      const res = await request(app)
+        .get('/api/chats')
+        .set('Authorization', `Bearer ${user.accessToken}`);
+
+      const chat = (res.body.chats || res.body).find((c: any) => c.name === 'Described Chat');
+      expect(chat.description).toBe('Релиз 0.0.6');
+    });
+
     it('rejects without auth', async () => {
       const res = await request(app).get('/api/chats');
 
@@ -120,6 +135,95 @@ describe('Chats API', () => {
         .set('Authorization', `Bearer ${user.accessToken}`);
 
       expect(res.status).toBe(404);
+    });
+
+    // ── Тик. 1796379696 S1 (требование 4): правая панель показывает роль,
+    //    отображаемое имя и пагинирует участников ────────────────────────────
+
+    it('members include displayName and role', async () => {
+      const user = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'group', name: 'Members Shape Chat' });
+
+      const res = await request(app)
+        .get(`/api/chats/${createRes.body.id}`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.members.length).toBeGreaterThan(0);
+      expect(res.body.members[0]).toHaveProperty('displayName');
+      expect(res.body.members[0]).toHaveProperty('role', 'owner');
+      expect(res.body.members[0]).toHaveProperty('accountStatus');
+    });
+
+    it('membersLimit paginates members and reports membersHasMore', async () => {
+      const owner = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ type: 'group', name: 'Paged Members Chat' });
+      const chatId = createRes.body.id;
+
+      // Доводим состав до 3 участников
+      for (let i = 0; i < 2; i++) {
+        const u = await registerTestUser();
+        await request(app)
+          .post(`/api/chats/${chatId}/members`)
+          .set('Authorization', `Bearer ${owner.accessToken}`)
+          .send({ memberId: u.userId ?? u.id });
+      }
+
+      const page = await request(app)
+        .get(`/api/chats/${chatId}`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .query({ membersLimit: 2, membersOffset: 0 });
+
+      expect(page.status).toBe(200);
+      expect(page.body.members).toHaveLength(2);
+      expect(page.body.memberCount).toBe(3);
+      expect(page.body.membersHasMore).toBe(true);
+
+      const tail = await request(app)
+        .get(`/api/chats/${chatId}`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .query({ membersLimit: 2, membersOffset: 2 });
+
+      expect(tail.body.members).toHaveLength(1);
+      expect(tail.body.membersHasMore).toBe(false);
+      // Страницы не пересекаются
+      expect(tail.body.members[0].id).not.toBe(page.body.members[0].id);
+    });
+
+    it('without membersLimit returns all members (backward compatible)', async () => {
+      const owner = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ type: 'group', name: 'Full Members Chat' });
+
+      const res = await request(app)
+        .get(`/api/chats/${createRes.body.id}`)
+        .set('Authorization', `Bearer ${owner.accessToken}`);
+
+      expect(res.body.membersHasMore).toBe(false);
+      expect(res.body.members).toHaveLength(1);
+    });
+
+    it('returns description and groupType for the info panel', async () => {
+      const user = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'group', name: 'Description Chat', description: 'Обсуждение релиза' });
+
+      const res = await request(app)
+        .get(`/api/chats/${createRes.body.id}`)
+        .set('Authorization', `Bearer ${user.accessToken}`);
+
+      expect(res.body.description).toBe('Обсуждение релиза');
+      expect(res.body).toHaveProperty('groupType');
     });
   });
 
@@ -353,6 +457,135 @@ describe('Chats API', () => {
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body)).toBe(true);
       expect(res.body).toHaveLength(0);
+    });
+
+    // ── Тик. 1796379696 S5 (требование 2 + Q3): «список вложений» обязан
+    //    показывать ВСЕ вложения, включая не-файловые и ссылки ────────────────
+
+    it('tab links returns urls parsed out of message content', async () => {
+      const user = await registerTestUser();
+
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'group', name: 'Links Tab Chat' });
+      const chatId = createRes.body.id;
+
+      await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'text', content: 'Смотри https://balloo.su/pricing, дорого' });
+
+      const res = await request(app)
+        .get(`/api/chats/${chatId}/attachments`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .query({ type: 'links' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.length).toBeGreaterThan(0);
+      expect(res.body[0]).toHaveProperty('type', 'link');
+      expect(res.body[0].url).toBe('https://balloo.su/pricing');
+      expect(res.body[0].name).toBe('balloo.su');
+    });
+
+    it('tab links ignores bare numbers and urls without protocol', async () => {
+      const user = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'group', name: 'No False Links Chat' });
+      const chatId = createRes.body.id;
+
+      await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'text', content: 'число 3.14 и домен example.com без протокола' });
+
+      const res = await request(app)
+        .get(`/api/chats/${chatId}/attachments`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .query({ type: 'links' });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveLength(0);
+    });
+
+    it('tab polls returns non-file attachments', async () => {
+      const user = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'group', name: 'Polls Tab Chat' });
+      const chatId = createRes.body.id;
+
+      await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'poll',
+          content: '',
+          attachments: [
+            {
+              type: 'poll',
+              url: '',
+              data: { question: 'Какой цвет?', options: ['красный', 'синий'] },
+            },
+          ],
+        });
+
+      const res = await request(app)
+        .get(`/api/chats/${chatId}/attachments`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .query({ type: 'polls' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.length).toBeGreaterThan(0);
+      expect(res.body[0]).toHaveProperty('type', 'poll');
+      expect(res.body[0].data).toMatchObject({ question: 'Какой цвет?' });
+    });
+
+    it('tab all merges files and non-files, sorted by date desc', async () => {
+      const user = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'group', name: 'All Tab Chat' });
+      const chatId = createRes.body.id;
+
+      await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'file',
+          content: 'файл',
+          attachments: [{ type: 'file', url: 'https://example.com/x.pdf', name: 'x.pdf', size: 10 }],
+        });
+      await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          type: 'poll',
+          content: '',
+          attachments: [{ type: 'poll', url: '', data: { question: 'Опрос', options: ['а', 'б'] } }],
+        });
+      await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ type: 'text', content: 'ссылка https://balloo.su/pricing' });
+
+      const res = await request(app)
+        .get(`/api/chats/${chatId}/attachments`)
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .query({ type: 'all' });
+
+      expect(res.status).toBe(200);
+      const types = res.body.map((a: any) => a.type);
+      expect(types).toContain('file');
+      expect(types).toContain('poll');
+      expect(types).toContain('link');
+      // сортировка по убыванию времени
+      const times = res.body.map((a: any) => a.createdAt);
+      expect([...times].sort((a, b) => b - a)).toEqual(times);
     });
   });
 

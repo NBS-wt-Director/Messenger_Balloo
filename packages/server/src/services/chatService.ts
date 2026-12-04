@@ -132,6 +132,10 @@ export const createChat = async (ownerId: string, input: CreateChatInput) => {
     data: {
       type: input.type === 'group' ? 'group' : 'channel',
       name: input.name,
+      // Тик. 1796379696 S1: контроллер принимает description и передаёт его
+      // сюда, но в create поле не попадало — правая панель группы оставалась
+      // без описания, даже если пользователь его задал.
+      description: input.description || null,
       avatarUrl: input.avatarUrl || null,
       inviteCode,
       createdAt: now,
@@ -266,6 +270,9 @@ export const getChats = async ({ userId, page = 1, limit = 20, sortBy = 'lastMes
       id: chat.id,
       type: chat.type,
       name: chat.name || '',
+      // Тик. 1796379696 S2: правая панель (ChatInfoPanel) читает chat.description
+      // из стора — без этого поля в getChats описание группы не показано никогда.
+      description: chat.description ?? null,
       avatarUrl: chat.avatarUrl,
       role: m.role,
       pinned: m.pinned,
@@ -388,18 +395,35 @@ export const getChats = async ({ userId, page = 1, limit = 20, sortBy = 'lastMes
   };
 };
 
-export const getChatInfo = async (chatId: string, userId: string) => {
+export const getChatInfo = async (
+  chatId: string,
+  userId: string,
+  membersLimit?: number,
+  membersOffset?: number,
+) => {
+  // Тик. 1796379696 S1: правая панель показывает участников постранично
+  // (требование 4: «если больше 20 → догрузка по 20»). Без параметров
+  // выборка остаётся полной — старые клиенты (chatStore.addChat) не ломаются.
+  const take = membersLimit && membersLimit > 0 ? membersLimit : undefined;
+  const skip = membersOffset && membersOffset > 0 ? membersOffset : 0;
+
   const chat = await prisma.chat.findUnique({
     where: { id: chatId },
     include: {
       settings: true,
       members: {
+        orderBy: { joinedAt: 'asc' },
+        ...(take ? { take, skip } : {}),
         include: {
           user: {
             select: {
               id: true,
               username: true,
+              // Тик. 1796379696 S1: панель показывает имя, а не только @логин;
+              // status нужен для «в сети / не в сети» наравне с presence.
+              displayName: true,
               avatarUrl: true,
+              status: true,
             },
           },
         },
@@ -459,6 +483,10 @@ export const getChatInfo = async (chatId: string, userId: string) => {
     type: chat.type,
     name: chat.name || '',
     avatarUrl: chat.avatarUrl,
+    // Тик. 1796379696 S1: правая панель показывает описание чата (требование 4
+    // «информация группы») — раньше description не отдавался никогда.
+    description: chat.description ?? null,
+    groupType: chat.groupType ?? null,
     inviteCode: chat.inviteCode,
     memberCount: chat._count.members,
     unreadCount: Number(membership?.unread ?? 0),
@@ -498,12 +526,19 @@ export const getChatInfo = async (chatId: string, userId: string) => {
       : null,
     isMember: true,
     role: userRole,
+    // Тик. 1796379696 S1: есть ли ещё участники за пределами страницы —
+    // клиент по этому флагу показывает/прячет кнопку «…».
+    membersHasMore: take ? skip + chat.members.length < chat._count.members : false,
     members: chat.members.map((m) => ({
       id: m.user.id,
       username: m.user.username,
+      displayName: m.user.displayName,
       avatarUrl: m.user.avatarUrl,
       role: m.role,
       joinedAt: m.joinedAt,
+      // Тик. 1796379696 S1: активен ли аккаунт (заблокированный/удалённый
+      // участник не должен выглядеть «в сети»).
+      accountStatus: m.user.status,
       // Тикет 1795560001: presence собеседника direct-чата из roomManager.
       online: roomManager.isUserOnline(m.user.id),
     })),
@@ -531,6 +566,9 @@ export const updateChat = async (chatId: string, userId: string, input: UpdateCh
 
   const updateData: Record<string, unknown> = { updatedAt: now };
   if (input.name !== undefined) updateData.name = input.name;
+  // Тик. 1796379696 S2: контроллер принимает description и передаёт его сюда,
+  // но в запись поле не попадало — правая панель оставалась без описания.
+  if (input.description !== undefined) updateData.description = input.description;
   if (input.avatarUrl !== undefined) updateData.avatarUrl = input.avatarUrl;
 
   const chat = await prisma.chat.update({
@@ -542,6 +580,7 @@ export const updateChat = async (chatId: string, userId: string, input: UpdateCh
     id: chat.id,
     type: chat.type,
     name: chat.name || '',
+    description: chat.description ?? null,
     avatarUrl: chat.avatarUrl,
     updatedAt: chat.updatedAt,
   };

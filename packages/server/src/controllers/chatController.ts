@@ -128,7 +128,11 @@ export const getChatInfo = async (req: AuthenticatedRequest, res: Response, next
       res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
       return;
     }
-    const data = await getChatInfoService(chatId, userId);
+    // Тик. 1796379696 S1: пагинация участников для правой панели
+    // (GET /api/chats/:id?membersLimit=20&membersOffset=20).
+    const membersLimit = Number(req.query.membersLimit) || undefined;
+    const membersOffset = Number(req.query.membersOffset) || undefined;
+    const data = await getChatInfoService(chatId, userId, membersLimit, membersOffset);
     res.json(data);
   } catch (error: any) {
     if (error.message === 'Чат не найден') {

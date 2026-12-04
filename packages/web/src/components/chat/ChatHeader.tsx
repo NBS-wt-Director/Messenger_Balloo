@@ -12,6 +12,10 @@ interface ChatHeaderProps {
   /** Назад к списку чатов (мобильные ≤768px) */
   onBack?: () => void;
   onCall?: (type: 'audio' | 'video') => void;
+  /**
+   * 📎 в шапке — панель прикрепления нового вложения (тик. 1795677071).
+   * Не путать с onViewAttachments: скрепка в меню чата — просмотр вложений.
+   */
   onAttachments?: () => void;
   onMenu?: () => void;
   onPin?: () => void;
@@ -19,6 +23,16 @@ interface ChatHeaderProps {
   onArchive?: () => void;
   onExport?: () => void;
   onBlock?: () => void;
+  /**
+   * Требование 1 (тик. 1796296946): клик по названию чата открывает правую
+   * панель (информация о чате).
+   */
+  onNameClick?: () => void;
+  /**
+   * Требование 2 (тик. 1796296946): «📎 Прикреплённые вложения этого чата» —
+   * переход на экран вложений (/chats/:id/attachments).
+   */
+  onViewAttachments?: () => void;
 }
 
 function getInitials(name: string): string {
@@ -51,6 +65,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onArchive,
   onExport,
   onBlock,
+  onNameClick,
+  onViewAttachments,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -90,7 +106,10 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   );
 
   const menuItems: { label: string; action?: () => void; danger?: boolean }[] = [
-    { label: '📎 Вложения чата', action: onAttachments },
+    // Требование 2 (тик. 1796296946): скрепка в меню чата = «прикреплённые
+    // вложения ЭТОГО ЧАТА», а не «прикрепить вложение». Панель прикрепления
+    // остаётся на кнопке 📎 в шапке (onAttachments).
+    { label: '📎 Прикреплённые вложения', action: onViewAttachments },
     { label: chat.pinned ? '📌 Открепить чат' : '📌 Закрепить чат', action: onPin },
     { label: chat.muted ? '🔇 Включить уведомления' : '🔇 Заглушить', action: onMute },
     { label: '📦 В архив', action: onArchive },
@@ -117,9 +136,23 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         </div>
       </div>
 
-      {/* Имя + статус */}
+      {/* Имя + статус. Требование 1 (тик. 1796296946): название — активный
+          элемент, клик открывает правую панель (информация о чате). */}
       <div className="flex-1" style={{ minWidth: 0 }}>
-        <div className="chat-header__name">
+        <div
+          className="chat-header__name"
+          role={onNameClick ? 'button' : undefined}
+          tabIndex={onNameClick ? 0 : undefined}
+          title={onNameClick ? 'Информация о чате' : undefined}
+          style={onNameClick ? { cursor: 'pointer' } : undefined}
+          onClick={onNameClick}
+          onKeyDown={(e) => {
+            if (onNameClick && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              onNameClick();
+            }
+          }}
+        >
           {displayName}
           {chat.type === 'channel' && (
             <span className="chip chip--info" style={{ fontSize: '9px', marginLeft: '6px' }}>КАНАЛ</span>
@@ -140,7 +173,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 
       {/* Кнопки: вложения, звонки, меню */}
       <div ref={menuRef} style={{ position: 'relative', display: 'flex', gap: '4px' }}>
-        <button className="topbar__actions-btn" title="Вложения чата" onClick={onAttachments}>
+        <button className="topbar__actions-btn" title="Прикрепить вложение" onClick={onAttachments}>
           📎
         </button>
         <button className="topbar__actions-btn" title="Аудиозвонок" onClick={() => onCall?.('audio')}>

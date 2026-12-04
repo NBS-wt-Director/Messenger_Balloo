@@ -31,13 +31,84 @@
       <div class="topbar__dropdown-item" onclick="window.location.href='bots.html'">🤖 О ботах</div>
       <div class="topbar__dropdown-item" onclick="window.location.href='about-balloo.html'">ℹ️ О Balloo</div>
     </div>
-  </div>
-  <div class="topbar__title" onclick="toggleLearningMode()">Чаты</div>
-  <div class="topbar__actions">
-    <div class="topbar__actions-btn" onclick="window.location.href='stories.html'" title="Сторис" style="position:relative;">
-      📷
-      <span style="position:absolute;top:-4px;right:-4px;width:16px;height:16px;background:var(--danger);border-radius:50%;font-size:9px;display:flex;align-items:center;justify-content:center;color:#fff;">3</span>
+
+    <!-- Info panel (right sidebar) — тик. 1796379696: клик по имени чата открывает -->
+    <div class="info-panel" id="info-panel" style="display:none;width:320px;border-left:1px solid var(--border-color);background:var(--bg-secondary);overflow-y:auto;flex-shrink:0;">
+      <div style="padding:12px 16px;border-bottom:1px solid var(--border-color);display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-weight:600;font-size:14px;">Информация о чате</span>
+        <button onclick="toggleInfoPanel()" style="font-size:18px;padding:4px 8px;color:var(--text-muted);">✕</button>
+      </div>
+      <div style="padding:24px 16px;text-align:center;">
+        <div style="width:80px;height:80px;margin:0 auto 12px;background:var(--bg-tertiary);clip-path:polygon(30% 0%,70% 0%,100% 30%,100% 70%,70% 100%,30% 100%,0% 70%,0% 30%);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:28px;font-weight:700;border:3px solid var(--border-color);box-sizing:border-box;">МА</div>
+        <div style="font-size:16px;font-weight:600;margin-bottom:4px;">Мария Андреева</div>
+        <div style="font-size:13px;color:var(--text-muted);">Личный чат</div>
+        <button class="btn btn--secondary" style="margin-top:10px;font-size:13px;">👤 Открыть профиль</button>
+      </div>
+      <div class="divider"></div>
+      <!-- Description -->
+      <div style="padding:16px;">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">Описание</div>
+        <div style="font-size:14px;line-height:1.5;">Дела, проекты, мемы</div>
+      </div>
+      <div class="divider"></div>
+      <!-- Invite link (only for groups/channels) -->
+      <!-- <div style="padding:16px;">...</div> -->
+      <div class="divider"></div>
+      <!-- Last attachments -->
+      <div style="padding:16px;">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;display:flex;justify-content:space-between;align-items:center;">
+          <span>Последние вложения</span>
+          <button class="btn btn--secondary" style="font-size:11px;padding:2px 8px;" onclick="window.location.href='chat-attachments.html'">Все вложения</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-tertiary);border-radius:4px;cursor:pointer;font-size:12px;" onmouseenter="this.style.background='var(--bg-hover)'" onmouseleave="this.style.background='var(--bg-tertiary)'">
+            <span style="font-size:16px;">📊</span>
+            <div style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Когда встреча?</div>
+            <span style="font-size:11px;color:var(--text-muted);flex-shrink:0;">2 ч</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-tertiary);border-radius:4px;cursor:pointer;font-size:12px;" onmouseenter="this.style.background='var(--bg-hover)'" onmouseleave="this.style.background='var(--bg-tertiary)'">
+            <span style="font-size:16px;">🖼</span>
+            <div style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">screenshot.png</div>
+            <span style="font-size:11px;color:var(--text-muted);flex-shrink:0;">вчера</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg-tertiary);border-radius:4px;cursor:pointer;font-size:12px;" onmouseenter="this.style.background='var(--bg-hover)'" onmouseleave="this.style.background='var(--bg-tertiary)'">
+            <span style="font-size:16px;">📄</span>
+            <div style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">todo.md</div>
+            <span style="font-size:11px;color:var(--text-muted);flex-shrink:0;">3 дн</span>
+          </div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <!-- Members -->
+      <div style="padding:16px;">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.5px;">Участники (2)</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact"><div class="avatar__inner"><span>МА</span></div></div>
+            <div style="flex:1;">
+              <div style="font-size:13px;">Мария Андреева</div>
+              <div style="font-size:11px;color:var(--text-muted);">👤 Участник · в сети</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="avatar avatar--sm avatar--bordered avatar--status-offline avatar--ctx-contact"><div class="avatar__inner"><span>АК</span></div></div>
+            <div style="flex:1;">
+              <div style="font-size:13px;">Алексей Козлов</div>
+              <div style="font-size:11px;color:var(--text-muted);">👑 Владелец · не в сети</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <!-- Actions -->
+      <div style="padding:16px;display:flex;flex-direction:column;gap:8px;">
+        <button class="btn btn--secondary btn--block" style="font-size:13px;">📌 Закрепить чат</button>
+        <button class="btn btn--secondary btn--block" style="font-size:13px;">🔇 Заглушить</button>
+        <button class="btn btn--secondary btn--block" style="font-size:13px;">📦 В архив</button>
+      </div>
     </div>
+  </div>
+</div>
     <div class="topbar__actions-btn" onclick="openModal('modal-new-chat')" title="Новый чат">✏</div>
     <div class="topbar__actions-btn" onclick="openCall('video')" title="Видеозвонок">📹</div>
     <div class="topbar__actions-btn" onclick="openCall('audio')" title="Аудиозвонок">📞</div>
@@ -200,16 +271,16 @@
       <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact">
         <div class="avatar__inner"><span>МА</span></div>
       </div>
-      <div class="flex-1">
-        <div class="font-semibold" style="color:var(--text-primary);">Мария Андреева</div>
+      <div class="flex-1" style="min-width:0">
+        <div class="font-semibold" style="color:var(--text-primary);cursor:pointer" title="Информация о чате" onclick="toggleInfoPanel()">Мария Андреева</div>
         <div class="text-xs text-muted">в сети</div>
       </div>
-      <button class="topbar__actions-btn" onclick="window.location.href='chat-attachments.html'" title="Вложения чата">📎</button>
+      <button class="topbar__actions-btn" onclick="openAttachmentsPanel()" title="Прикрепить вложение">📎</button>
       <button class="topbar__actions-btn" onclick="openCall('audio')">📞</button>
       <button class="topbar__actions-btn" onclick="openCall('video')">📹</button>
       <button class="topbar__actions-btn" onclick="toggleDropdown('chat-menu')">⋮</button>
       <div class="topbar__dropdown" id="chat-menu" style="top:100%;right:0;left:auto;">
-        <div class="topbar__dropdown-item" onclick="window.location.href='chat-attachments.html'">📎 Вложения чата</div>
+        <div class="topbar__dropdown-item" onclick="window.location.href='chat-attachments.html'">📎 Прикреплённые вложения</div>
         <div class="topbar__dropdown-item">📌 Закрепить чат</div>
         <div class="topbar__dropdown-item">🔇 Заглушить</div>
         <div class="topbar__dropdown-item">📦 В архив</div>
@@ -1009,6 +1080,12 @@ function closeScheduledPanel() {
 /* A1.8 Закрытие редактора опросов */
 function closePollEditor() {
   document.getElementById('poll-editor-overlay').classList.remove('slide-panel--visible');
+}
+
+/* Правая панель (тик. 1796379696): клик по имени чата открывает/закрывает */
+function toggleInfoPanel() {
+  var panel = document.getElementById('info-panel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
 }
 
 /* C1.1 Вложения */

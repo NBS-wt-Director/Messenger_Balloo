@@ -305,6 +305,13 @@ export const api = {
   getChatInfo: (chatId: string) =>
     request<any>(`/api/chats/${chatId}`),
 
+  // Тик. 1796379696 S2: правая панель догружает участников по 20 (требование 4).
+  // Сервер: GET /api/chats/:id?membersLimit=&membersOffset= (chatController:123).
+  getChatMembers: (chatId: string, limit = 20, offset = 0) =>
+    request<any>(
+      `/api/chats/${chatId}?membersLimit=${limit}&membersOffset=${offset}`,
+    ),
+
   updateChat: (chatId: string, data: any) =>
     request<any>(`/api/chats/${chatId}`, {
       method: 'PUT',

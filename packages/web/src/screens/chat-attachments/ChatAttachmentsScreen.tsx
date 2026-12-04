@@ -4,9 +4,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
+import { attachmentTypeIcon, attachmentTypeLabel } from '@/components/chat/attachmentTypes';
 import { PageChrome } from '@/components/chrome/PageChrome';
 
-type TabType = 'media' | 'audio' | 'files' | 'links' | 'polls';
+// Тик. 1796379696 S4: 'all' — единый список всех вложений чата по дате
+// (требование 2 тик. 1796296946: «показывает ВСЕ вложения, включая не-файловые»).
+type TabType = 'all' | 'media' | 'audio' | 'files' | 'links' | 'polls';
 
 interface Attachment {
   id: string;
@@ -17,12 +20,15 @@ interface Attachment {
   duration?: number;
   senderName?: string;
   createdAt: number;
+  /** Payload не-файлового вложения (опрос/список): question, options… */
+  data?: Record<string, unknown> | null;
 }
 
 export default function ChatAttachmentsScreen() {
   const { chatId } = useParams<{ chatId: string }>();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<TabType>('media');
+  // Требование 2: открываем сразу «Все вложения чата», отсортированные по дате.
+  const [activeTab, setActiveTab] = useState<TabType>('all');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,7 +68,19 @@ export default function ChatAttachmentsScreen() {
     return new Date(ts * 1000).toLocaleDateString('ru-RU');
   };
 
+  /**
+   * Подпись карточки: у не-файловых вложений имени нет, берём вопрос/заголовок
+   * из payload (server: MessageAttachment.data, тик. 1795677071).
+   */
+  const attachmentTitle = (att: Attachment): string => {
+    const d = att.data as Record<string, unknown> | null | undefined;
+    const fromData =
+      (d && (d.question as string)) || (d && (d.title as string)) || (d && (d.text as string));
+    return att.name || fromData || attachmentTypeLabel(att.type);
+  };
+
   const tabs: Array<{ id: TabType; label: string }> = [
+    { id: 'all', label: '📋 Все' },
     { id: 'media', label: '📷 Медиа' },
     { id: 'audio', label: '🎵 Аудио' },
     { id: 'files', label: '📄 Файлы' },
@@ -114,6 +132,32 @@ export default function ChatAttachmentsScreen() {
           <p>Загрузка...</p>
         ) : attachments.length === 0 ? (
           <p className="empty-state">Нет вложений</p>
+        ) : activeTab === 'all' ? (
+          <div className="file-list">
+            {attachments.map((att) => (
+              <div key={att.id} className="file-item">
+                <span className="file-item__icon">{attachmentTypeIcon(att.type)}</span>
+                <div className="file-item__info">
+                  <span className="file-item__name">{attachmentTitle(att)}</span>
+                  <span className="file-item__meta">
+                    {attachmentTypeLabel(att.type)} · {att.senderName} · {formatDate(att.createdAt)}
+                  </span>
+                </div>
+                {att.type === 'link' ? (
+                  <a
+                    href={att.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn--tertiary btn--sm"
+                  >
+                    ↗
+                  </a>
+                ) : att.url ? (
+                  <a href={att.url} download className="btn btn--tertiary btn--sm">⬇</a>
+                ) : null}
+              </div>
+            ))}
+          </div>
         ) : activeTab === 'media' ? (
           <div className="media-grid">
             {attachments.map((att) => (
