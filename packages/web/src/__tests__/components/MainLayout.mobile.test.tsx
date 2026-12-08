@@ -146,6 +146,23 @@ describe('MainLayout — мобильная левая панель (тик. 179
     expect(screen.getByTestId('outlet')).toBeInTheDocument();
     expect(screen.queryByPlaceholderText('🔍 Поиск чатов и людей...')).toBeNull();
   });
+
+  // Тик. 1796727426: кнопки «Написать» (контакты/профиль/карточка контакта)
+  // ведут на /chat?userId=<id>. Эффект авто-создания direct-чата живёт в
+  // ChatViewScreen, поэтому на мобиле Outlet обязан монтироваться, иначе чат
+  // не создаётся и остаётся список чатов.
+  it('/chat?userId=… монтирует окно чата, а не список чатов', () => {
+    renderLayout('/chat?userId=u2');
+    expect(screen.getByTestId('outlet').textContent).toBe('CHAT SCREEN');
+    expect(screen.queryByPlaceholderText('🔍 Поиск чатов и людей...')).toBeNull();
+  });
+
+  it('/chat?userId=… сворачивает раскрытую мобильную панель', () => {
+    useUIStore.getState().setSidebarOpen(true);
+    renderLayout('/chat?userId=u2');
+    expect(useUIStore.getState().isSidebarOpen).toBe(false);
+    expect(screen.getByTestId('outlet')).toBeInTheDocument();
+  });
 });
 
 describe('MainLayout — десктоп не затронут (тик. 1796029272 B)', () => {

@@ -57,9 +57,22 @@ function MainLayout() {
   // 48px с иконками. Пока он свёрнут, показываем список чатов (на /chat)
   // или контент. При раскрытии панель идёт на весь экран, поэтому обе
   // соседние колонки скрываются.
-  const isChatIndex = /^\/chat\/?$/.test(location.pathname);
+  //
+  // Тик. 1796727426: `/chat?userId=<id>` — заявка на открытие direct-чата
+  // (кнопки «Написать» в контактах, публичном профиле и карточке контакта).
+  // Такой маршрут обязан смонтировать ChatViewScreen: именно его эффект
+  // создаёт чат и делает replace на `/chat/:id`. Пока он считался индексом
+  // списка, на мобиле Outlet не рендерился, чат не создавался вовсе.
+  const pendingDirectUserId = new URLSearchParams(location.search).get('userId');
+  const isChatIndex = /^\/chat\/?$/.test(location.pathname) && !pendingDirectUserId;
   const showChatList = !isMobile || (!isSidebarOpen && isChatIndex);
   const showOutlet = !isMobile || (!isSidebarOpen && !isChatIndex);
+
+  // Раскрытая мобильная панель занимает весь экран: при заявке на direct-чат
+  // сворачиваем её, иначе Outlet (и создание чата) останутся скрытыми.
+  useEffect(() => {
+    if (isMobile && pendingDirectUserId) setSidebarOpen(false);
+  }, [isMobile, pendingDirectUserId, setSidebarOpen]);
 
   // Аватар пользователя в шапке (клик → профиль) теперь строит AppTopbar
   // по состоянию авторизации (тик. 1795292000) — здесь дублировать не нужно.

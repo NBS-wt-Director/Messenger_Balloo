@@ -36,6 +36,7 @@ import { ReactionPicker } from '@/components/chat/ReactionPicker';
 import { EmptyChatState } from '@/components/chat/EmptyChatState';
 import { api } from '@/services/api';
 import { replyPrivatelyToMessage } from '@/components/chat/replyPrivately';
+import { useUIStore } from '@/store/uiStore';
 
 export const ChatViewScreen: React.FC = () => {
   const { chatId } = useParams<{ chatId?: string }>();
@@ -80,7 +81,11 @@ export const ChatViewScreen: React.FC = () => {
         navigate(`/chat/${chat.id}`, { replace: true });
       } catch (err: any) {
         if (!cancelled) {
-          setChatCreateError(err?.message || 'Не удалось открыть чат');
+          const message = err?.message || 'Не удалось открыть чат';
+          setChatCreateError(message);
+          // Тик. 1796727426: на мобиле после очистки query Outlet с баннером
+          // размонтируется — дублируем ошибку в бегущую строку шапки.
+          useUIStore.getState().showNotice(message);
           // чистим query чтобы не зацикливать
           setSearchParams({}, { replace: true });
         }
