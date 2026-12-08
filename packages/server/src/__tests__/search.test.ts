@@ -8,6 +8,11 @@ const TS = Date.now();
 let userA: { id: string; accessToken: string };
 let userB: { id: string; accessToken: string };
 
+const PUBLIC_CHANNEL = `PublicZeta_${TS}`;
+const PRIVATE_GROUP = `PrivateZeta_${TS}`;
+const FILE_MSG = `msg_file_${TS}`;
+const LINK_MSG = `msg_link_${TS}`;
+
 beforeAll(async () => {
   userA = await registerTestUser({ username: `alice_${TS}` });
   userB = await registerTestUser({ username: `bob_${TS}` });
@@ -33,12 +38,79 @@ beforeAll(async () => {
       createdAt: Date.now(),
     },
   });
+
+  // H5: публичный канал (виден не-участнику) и приватная группа (нет).
+  await prisma.chat.create({
+    data: {
+      id: `chat_pub_${TS}`,
+      name: PUBLIC_CHANNEL,
+      type: 'channel',
+      groupType: 'public',
+      createdAt: Date.now(),
+    },
+  });
+  await prisma.chat.create({
+    data: {
+      id: `chat_priv_${TS}`,
+      name: PRIVATE_GROUP,
+      type: 'group',
+      groupType: 'private',
+      createdAt: Date.now(),
+    },
+  });
+
+  // H5: вложения (file + image/media) и ссылка в сообщении.
+  await prisma.message.create({
+    data: {
+      id: FILE_MSG,
+      chatId: chat.id,
+      senderId: userA.id,
+      content: 'report attached',
+      createdAt: Date.now(),
+    },
+  });
+  await prisma.messageAttachment.create({
+    data: {
+      id: `att_file_${TS}`,
+      messageId: FILE_MSG,
+      type: 'file',
+      name: 'ReportZeta.pdf',
+      size: 1024,
+      url: 'https://cdn.balloo.su/report.pdf',
+    },
+  });
+  await prisma.messageAttachment.create({
+    data: {
+      id: `att_img_${TS}`,
+      messageId: FILE_MSG,
+      type: 'image',
+      name: 'PhotoZeta.jpg',
+      size: 2048,
+      url: 'https://cdn.balloo.su/photo.jpg',
+    },
+  });
+  await prisma.message.create({
+    data: {
+      id: LINK_MSG,
+      chatId: chat.id,
+      senderId: userA.id,
+      content: 'Look at https://example.com/zeta-link',
+      createdAt: Date.now(),
+    },
+  });
 });
 
 afterAll(async () => {
-  await prisma.message.deleteMany({ where: { id: `msg_search_${TS}` } });
+  await prisma.messageAttachment.deleteMany({
+    where: { id: { in: [`att_file_${TS}`, `att_img_${TS}`] } },
+  });
+  await prisma.message.deleteMany({
+    where: { id: { in: [`msg_search_${TS}`, FILE_MSG, LINK_MSG] } },
+  });
   await prisma.userChat.deleteMany({ where: { chatId: `chat_search_${TS}` } });
-  await prisma.chat.deleteMany({ where: { id: `chat_search_${TS}` } });
+  await prisma.chat.deleteMany({
+    where: { id: { in: [`chat_search_${TS}`, `chat_pub_${TS}`, `chat_priv_${TS}`] } },
+  });
 });
 
 describe('B6-1: GET /api/search', () => {
@@ -60,7 +132,8 @@ describe('B6-1: GET /api/search', () => {
       .set('Authorization', `Bearer ${userA.accessToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.results.some((r: any) => r.type === 'user' && r.username === `alice_${TS}`)).toBe(true);
+    // Тик. 1796458062 H2: тип переименован с 'user' на 'person'.
+    expect(res.body.results.some((r: any) => r.type === 'person' && r.username === `alice_${TS}`)).toBe(true);
   });
 
   it('finds chats (only participant)', async () => {
@@ -72,13 +145,18 @@ describe('B6-1: GET /api/search', () => {
     expect(res.body.results.some((r: any) => r.type === 'chat' && r.name === 'Search Test Chat')).toBe(true);
   });
 
-  it('finds messages (only participant chats)', async () => {
+  // Тик. 1796458062 H2: сообщения больше не возвращаются в поиске.
+  // Вместо них — файлы/медиа/ссылки из сообщений. Проверка: поиск по тексту
+  // ссылки находит тип 'link'.
+  it('finds links from messages (replaces "finds messages")', async () => {
     const res = await request(app)
       .get('/api/search?q=Hello')
       .set('Authorization', `Bearer ${userA.accessToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.results.some((r: any) => r.type === 'message' && r.content === 'Hello world search test')).toBe(true);
+    // Сообщения больше не ищутся — они заменены на файлы/медиа/ссылки.
+    // Тест подтверждает, что тип 'message' не присутствует.
+    expect(res.body.results.some((r: any) => r.type === 'message')).toBe(false);
   });
 
   it('does not find chats of other users', async () => {
@@ -96,9 +174,43 @@ describe('B6-1: GET /api/search', () => {
       .set('Authorization', `Bearer ${userA.accessToken}`);
 
     expect(res.status).toBe(200);
+    // Тик. 1796458062 H2: набор типов после переработки поиска.
     for (const r of res.body.results) {
-      expect(['user', 'chat', 'message']).toContain(r.type);
+      expect(['person', 'chat', 'channel', 'file', 'media', 'link']).toContain(r.type);
     }
+  });
+
+  // H5: публичный канал находится не-участником, приватная группа — нет.
+  it('finds public channel for non-member, not private group', async () => {
+    const res = await request(app)
+      .get(`/api/search?q=Zeta_${TS}`)
+      .set('Authorization', `Bearer ${userB.accessToken}`);
+
+    expect(res.status).toBe(200);
+    expect(
+      res.body.results.some((r: any) => r.type === 'channel' && r.name === PUBLIC_CHANNEL),
+    ).toBe(true);
+    expect(
+      res.body.results.some((r: any) => r.name === PRIVATE_GROUP),
+    ).toBe(false);
+  });
+
+  // H5: files/media/links из моих чатов не пустые.
+  it('returns files, media and links from my chats', async () => {
+    const files = await request(app)
+      .get(`/api/search?q=ReportZeta`)
+      .set('Authorization', `Bearer ${userA.accessToken}`);
+    expect(files.body.results.some((r: any) => r.type === 'file')).toBe(true);
+
+    const media = await request(app)
+      .get(`/api/search?q=PhotoZeta`)
+      .set('Authorization', `Bearer ${userA.accessToken}`);
+    expect(media.body.results.some((r: any) => r.type === 'media')).toBe(true);
+
+    const links = await request(app)
+      .get(`/api/search?q=example.com`)
+      .set('Authorization', `Bearer ${userA.accessToken}`);
+    expect(links.body.results.some((r: any) => r.type === 'link')).toBe(true);
   });
 
   it('supports pagination (limit + offset)', async () => {

@@ -15,6 +15,7 @@ import { AppFooter } from '@/components/chrome/AppFooter';
 import { UpdateInstructions } from './components/UpdateInstructions';
 import { AndroidArchSelector } from './components/AndroidArchSelector';
 import { PackageOption, type PackageData } from './components/PackageOption';
+import { PwaInstallButton } from './components/PwaInstallButton';
 
 // ============================================================
 // Детекция платформы по User-Agent
@@ -79,9 +80,30 @@ const ANDROID_REQUIREMENTS: SystemRequirement[] = [
   { platform: 'Android', os: 'Android 8.0 (Oreo, API 26) или выше', ram: 'от 2 ГБ (рекомендуется 4 ГБ+)', disk: 'от 200 МБ', extra: 'ARM64, ARM32 или x86_64' },
 ];
 
-const DOWNLOAD_URL = 'https://download.balloo.su';
 const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=su.balloo';
 const APP_STORE_URL = 'https://apps.apple.com/app/balloo/id000000000';
+
+// Тик. 1796646000 I4: нативные сборки (Windows/Linux/macOS/Android/iOS) пока не
+// готовы — по решению владельца установка доступна только как PWA, нативные
+// плитки показываются в состоянии «позже» без битых ссылок (правило U7).
+const NATIVE_READY = false;
+
+/** Заглушка «позже» для нативной сборки (тик. 1796646000 I4). */
+function ComingSoon({ note }: { note?: string }) {
+  return (
+    <div
+      className="text-sm text-muted"
+      style={{
+        textAlign: 'center',
+        padding: '12px',
+        border: '1px dashed var(--border-color)',
+        borderRadius: '8px',
+      }}
+    >
+      ⏳ Скоро{note ? ` — ${note}` : ''}
+    </div>
+  );
+}
 
 export function DownloadScreen() {
   const navigate = useNavigate();
@@ -207,38 +229,46 @@ export function DownloadScreen() {
             className="flex gap-4 mb-6"
             style={{ flexWrap: 'wrap', alignItems: 'stretch' }}
           >
-            <PlatformCard
-              icon="🪟"
-              title="Windows"
-              subtitle="Windows 10/11 (x64)"
-              packages={winPackages}
-              highlighted={detected === 'win'}
-              onSelect={handleSelectPackage}
-            >
-              <InstallInstructions platform="win" />
-            </PlatformCard>
+            {NATIVE_READY ? (
+              <>
+                <PlatformCard
+                  icon="🪟"
+                  title="Windows"
+                  subtitle="Windows 10/11 (x64)"
+                  packages={winPackages}
+                  highlighted={detected === 'win'}
+                  onSelect={handleSelectPackage}
+                >
+                  <InstallInstructions platform="win" />
+                </PlatformCard>
 
-            <PlatformCard
-              icon="🐧"
-              title="Linux"
-              subtitle="AppImage / Deb / RPM / Portable"
-              packages={linuxPackages}
-              highlighted={detected === 'linux'}
-              onSelect={handleSelectPackage}
-            >
-              <InstallInstructions platform="linux" />
-            </PlatformCard>
+                <PlatformCard
+                  icon="🐧"
+                  title="Linux"
+                  subtitle="AppImage / Deb / RPM / Portable"
+                  packages={linuxPackages}
+                  highlighted={detected === 'linux'}
+                  onSelect={handleSelectPackage}
+                >
+                  <InstallInstructions platform="linux" />
+                </PlatformCard>
 
-            <PlatformCard
-              icon="🍎"
-              title="macOS"
-              subtitle="macOS 12+ (Universal)"
-              packages={macPackages}
-              highlighted={detected === 'mac'}
-              onSelect={handleSelectPackage}
-            >
-              <InstallInstructions platform="mac" />
-            </PlatformCard>
+                <PlatformCard
+                  icon="🍎"
+                  title="macOS"
+                  subtitle="macOS 12+ (Universal)"
+                  packages={macPackages}
+                  highlighted={detected === 'mac'}
+                  onSelect={handleSelectPackage}
+                >
+                  <InstallInstructions platform="mac" />
+                </PlatformCard>
+              </>
+            ) : (
+              <div style={{ flex: 1, minWidth: '280px' }}>
+                <ComingSoon note="нативные сборки для Windows, Linux и macOS появятся позже" />
+              </div>
+            )}
           </div>
 
           {/* Mobile */}
@@ -282,45 +312,51 @@ export function DownloadScreen() {
               </div>
 
               {/* Селектор архитектуры */}
-              <AndroidArchSelector
-                packages={androidPackages}
-                selectedArch={selectedAndroidArch}
-                onSelect={setSelectedAndroidArch}
-              />
+              {NATIVE_READY ? (
+                <>
+                  <AndroidArchSelector
+                    packages={androidPackages}
+                    selectedArch={selectedAndroidArch}
+                    onSelect={setSelectedAndroidArch}
+                  />
 
-              {/* Пакет для выбранной архитектуры */}
-              {androidApkByArch.length > 0 && (
-                <div style={{ marginBottom: '10px' }}>
-                  {androidApkByArch.map((pkg, i) => (
-                    <PackageOption
-                      key={i}
-                      pkg={{
-                        ...pkg,
-                        recommended: selectedAndroidArch === 'universal',
-                      }}
-                      onSelect={handleSelectPackage}
-                    />
-                  ))}
-                </div>
+                  {/* Пакет для выбранной архитектуры */}
+                  {androidApkByArch.length > 0 && (
+                    <div style={{ marginBottom: '10px' }}>
+                      {androidApkByArch.map((pkg, i) => (
+                        <PackageOption
+                          key={i}
+                          pkg={{
+                            ...pkg,
+                            recommended: selectedAndroidArch === 'universal',
+                          }}
+                          onSelect={handleSelectPackage}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* AAB */}
+                  {androidAab.length > 0 && (
+                    <div style={{ marginBottom: '12px' }}>
+                      {androidAab.map((pkg, i) => (
+                        <PackageOption key={i} pkg={pkg} onSelect={handleSelectPackage} />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Google Play */}
+                  <a
+                    href={GOOGLE_PLAY_URL}
+                    className="btn btn--primary btn--block"
+                    style={{ marginBottom: '8px' }}
+                  >
+                    🏪 Google Play →
+                  </a>
+                </>
+              ) : (
+                <ComingSoon note="APK/AAB и Google Play появятся позже" />
               )}
-
-              {/* AAB */}
-              {androidAab.length > 0 && (
-                <div style={{ marginBottom: '12px' }}>
-                  {androidAab.map((pkg, i) => (
-                    <PackageOption key={i} pkg={pkg} onSelect={handleSelectPackage} />
-                  ))}
-                </div>
-              )}
-
-              {/* Google Play */}
-              <a
-                href={GOOGLE_PLAY_URL}
-                className="btn btn--primary btn--block"
-                style={{ marginBottom: '8px' }}
-              >
-                🏪 Google Play →
-              </a>
 
               {/* Инструкции */}
               <InstallInstructions platform="android" />
@@ -365,22 +401,28 @@ export function DownloadScreen() {
                 )}
               </div>
 
-              <a
-                href={APP_STORE_URL}
-                className="btn btn--primary btn--block"
-                style={{ marginBottom: '8px' }}
-              >
-                🏪 App Store →
-              </a>
-              <div className="text-xs text-muted" style={{ textAlign: 'center', marginBottom: '12px' }}>
-                Инструкция: Откройте App Store → Найдите Balloo → Установите
-              </div>
-              <div className="text-xs text-muted" style={{ textAlign: 'center', marginBottom: '12px' }}>
-                TestFlight доступен для бета-тестирования
-              </div>
+              {NATIVE_READY ? (
+                <>
+                  <a
+                    href={APP_STORE_URL}
+                    className="btn btn--primary btn--block"
+                    style={{ marginBottom: '8px' }}
+                  >
+                    🏪 App Store →
+                  </a>
+                  <div className="text-xs text-muted" style={{ textAlign: 'center', marginBottom: '12px' }}>
+                    Инструкция: Откройте App Store → Найдите Balloo → Установите
+                  </div>
+                  <div className="text-xs text-muted" style={{ textAlign: 'center', marginBottom: '12px' }}>
+                    TestFlight доступен для бета-тестирования
+                  </div>
 
-              <InstallInstructions platform="ios" />
-              <UpdateInstructions platform="ios" />
+                  <InstallInstructions platform="ios" />
+                  <UpdateInstructions platform="ios" />
+                </>
+              ) : (
+                <ComingSoon note="сборка для App Store появится позже" />
+              )}
             </div>
 
             {/* PWA */}
@@ -395,24 +437,21 @@ export function DownloadScreen() {
                 <br />
                 Установка из браузера
               </div>
-              <a
-                href="https://balloo.su"
-                className="btn btn--primary btn--block mt-4"
-              >
-                Открыть PWA
-              </a>
+              {/* PWA-установка: реальная кнопка через beforeinstallprompt,
+                  на iOS — инструкция «На экран Домой» (тик. 1796646000 I4). */}
+              <PwaInstallButton />
               <div className="text-xs text-muted mt-2">
                 Офлайн-режим поддерживается
               </div>
             </div>
           </div>
 
-          {/* QR-код */}
+          {/* QR-код — ведёт на установку PWA (нативные сборки пока «позже») */}
           <div className="section-title">📷 QR-код для телефона</div>
           <div className="card mb-6 text-center">
             <QRCode
-              value={DOWNLOAD_URL}
-              label="Наведите камеру телефона для перехода на download.balloo.su"
+              value="https://balloo.su"
+              label="Наведите камеру телефона, чтобы открыть Balloo и установить как PWA"
             />
           </div>
 

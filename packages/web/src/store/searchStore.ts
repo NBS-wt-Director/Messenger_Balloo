@@ -4,7 +4,7 @@
 import { create } from 'zustand';
 
 export type SearchTab = 'all' | 'chats' | 'people' | 'files' | 'media' | 'links';
-export type SearchResultType = 'chat' | 'person' | 'file' | 'media' | 'link';
+export type SearchResultType = 'chat' | 'person' | 'channel' | 'file' | 'media' | 'link';
 
 export interface SearchResult {
   id: string;

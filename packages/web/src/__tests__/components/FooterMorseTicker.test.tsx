@@ -9,6 +9,7 @@ import {
   FooterMorseSequence,
   morseRunDuration,
   useFooterTickerStore,
+  NOTIFICATION_TTL_MS,
   useUIStore,
 } from '@balloo/ui';
 
@@ -362,5 +363,101 @@ describe('FooterMorseSequence — один тикер, тексты по оче�
     // rtl показывать нечего → сразу обратно к ltr
     expect(container.querySelector('.balloo-footer__ticker--ltr')).not.toBeNull();
     expect(container.querySelector('.balloo-footer__morse-tip')?.textContent).toBe('SOS');
+  });
+});
+
+// ============================================================
+// Тик. 1796646000 S15: приходящее уведомление показывается БУКВАМИ
+// 15 секунд, затем тикер возвращается к обычному (морзе) состоянию.
+// Требование владельца (донор 1796583994 S15): морзе-узор нельзя прочесть
+// с ходу, поэтому именно уведомление — читаемым текстом.
+// ============================================================
+
+describe('Уведомление буквами 15 с, затем возврат к морзе (тик. 1796646000 S15)', () => {
+  it('NOTIFICATION_TTL_MS = 15000 и уведомление гаснет ровно по нему', () => {
+    vi.useFakeTimers();
+    expect(NOTIFICATION_TTL_MS).toBe(15_000);
+
+    act(() => {
+      useFooterTickerStore.getState().setNotification({ source: 'Чат', body: 'Привет' });
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(NOTIFICATION_TTL_MS - 1);
+    });
+    expect(useFooterTickerStore.getState().mode).toBe('notification');
+
+    act(() => {
+      vi.advanceTimersByTime(2);
+    });
+    expect(useFooterTickerStore.getState().mode).toBe('idle');
+    expect(useFooterTickerStore.getState().left).toBe('');
+  });
+
+  it('режим letters рисует читаемые буквы и НЕ рисует морзе-ячейки', () => {
+    const { container } = render(
+      <FooterMorseTicker text="Привет" direction="ltr" mode="letters" />
+    );
+
+    expect(container.querySelector('.balloo-footer__ticker--letters')).not.toBeNull();
+    const letters = container.querySelectorAll('.balloo-footer__letter');
+    expect(letters.length).toBeGreaterThan(0);
+    // Текст читается прямо в треке (первый прогон из двух одинаковых)
+    expect(container.querySelector('.balloo-footer__ticker-run')?.textContent).toBe('Привет');
+    // Морзе-ячеек в буквенном режиме нет
+    expect(container.querySelectorAll('.balloo-footer__morse').length).toBe(0);
+  });
+
+  it('Footer: уведомление → буквы, через 15 с → снова морзе со слоганом', () => {
+    vi.useFakeTimers();
+    const { container } = render(
+      <I18nProvider>
+        <Footer />
+      </I18nProvider>
+    );
+
+    // idle — морзе, букв нет
+    expect(container.querySelectorAll('.balloo-footer__morse').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.balloo-footer__letter').length).toBe(0);
+
+    act(() => {
+      useFooterTickerStore.getState().setNotification({ source: 'Анна', body: 'Привет!' });
+    });
+
+    // Уведомление читается буквами (источник + тело), морзе-ячеек не осталось
+    expect(container.querySelector('.balloo-footer__ticker--letters')).not.toBeNull();
+    const runs = Array.from(container.querySelectorAll('.balloo-footer__ticker-run')).map(
+      (n) => n.textContent
+    );
+    expect(runs).toContain('Привет!');
+    expect(container.querySelectorAll('.balloo-footer__morse').length).toBe(0);
+
+    // 15 с прошли — возврат к обычному состоянию (морзе + idle-тексты)
+    act(() => {
+      vi.advanceTimersByTime(NOTIFICATION_TTL_MS + 50);
+    });
+    expect(useFooterTickerStore.getState().mode).toBe('idle');
+    expect(container.querySelectorAll('.balloo-footer__letter').length).toBe(0);
+    expect(container.querySelectorAll('.balloo-footer__morse').length).toBeGreaterThan(0);
+  });
+
+  it('«Обновление» и ЧС остаются морзе (буквы — только уведомление)', () => {
+    const { container } = render(
+      <I18nProvider>
+        <Footer />
+      </I18nProvider>
+    );
+
+    act(() => {
+      useFooterTickerStore.getState().setUpdate({ right: 'Релиз 0.5' });
+    });
+    expect(container.querySelector('.balloo-footer__ticker--letters')).toBeNull();
+    expect(container.querySelectorAll('.balloo-footer__morse').length).toBeGreaterThan(0);
+
+    act(() => {
+      useFooterTickerStore.getState().setEmergency({ left: 'ЧС', right: 'Пожар' });
+    });
+    expect(container.querySelector('.balloo-footer__ticker--letters')).toBeNull();
+    expect(container.querySelector('.balloo-footer__ticker--emergency')).not.toBeNull();
   });
 });

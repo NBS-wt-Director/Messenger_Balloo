@@ -96,6 +96,8 @@ enum MessageType {
   list_active
   list_passive
   personali
+  // Тик. 1796458062 E: шаринг контакта в чат (карточка в data вложения).
+  contact
 }
 
 enum DonationStatus {
@@ -137,6 +139,10 @@ model User {
   onboardingCompleted Boolean @default(false)
   createdAt    BigInt       @default(0)
   updatedAt    BigInt       @default(0)
+  // Профиль (тик. 1796458062 D): «Статус» и «Дата рождения» с экрана профиля —
+  // оба необязательные (решение Q9). birthDate — 'YYYY-MM-DD'.
+  statusText   String?      @db.VarChar(70)
+  birthDate    String?      @db.VarChar(10)
 
   // Relations
   twoFASecrets       TwoFASecret[]
@@ -193,6 +199,7 @@ model User {
    blogChannelSubscriptions BlogChannelSubscriber[]
     contactsAsPerson    Contact[]           @relation("ContactPerson")
     notifications       Notification[]
+    notificationPrefs   NotificationPrefs?
     drafts              Draft[]
     sessions            Session[]
     pairTokens          PairToken[]
@@ -448,8 +455,13 @@ model Message {
   deleted         Boolean      @default(false)
   pinned          Boolean      @default(false)
   status          MessageStatus @default(sent)
-  createdAt       BigInt       @default(0)
-  updatedAt       BigInt       @default(0)
+  createdAt       BigInt      @default(0)
+  updatedAt       BigInt      @default(0)
+  // Пересылка (тик. 1796458062 B): кто и откуда переслал. Внешних ключей нет —
+  // копия переживает удаление исходного сообщения и аккаунта-источника.
+  forwardedFromUserId String?   @db.VarChar(25)
+  forwardedFromChatId String?   @db.VarChar(25)
+  forwardedAt         BigInt?
 
   // Relations
   chat       Chat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
@@ -1715,6 +1727,22 @@ model Notification {
   @@index([userId, isRead])
   @@index([userId, createdAt])
   @@map("notifications")
+}
+
+// Настройки уведомлений пользователя (тик. 1796458062 C).
+// Экран «Уведомления» показывал 34 поля, а PUT /api/users/me/notifications
+// принимал только {enabled} — 33 поля терялись. Здесь одна строка на
+// пользователя, форма — JSON (набор полей расширяется без миграций).
+model NotificationPrefs {
+  id        String  @id @default(cuid()) @db.VarChar(25)
+  userId    String  @unique @db.VarChar(25)
+  prefs     Json    @default("{}")
+  createdAt BigInt  @default(0)
+  updatedAt BigInt  @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_prefs")
 }
 
 // История редактирования сообщения (тик. 1792160004, экран 1_01_32)

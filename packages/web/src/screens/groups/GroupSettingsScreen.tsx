@@ -1,10 +1,15 @@
 // Group Settings Screen — настройки группы
 // Макет: mockups/balloo-su/group-settings.html
 // Функция: 0_01_05 — Управление группами
+// Тик. 1796458062 G1/G2: участники, ссылка-приглашение и настройки — с сервера
+// (GET /api/chats/:id, POST /:id/invite, GET/PATCH /:id/settings), «Пригласить»
+// добавляет контакт через POST /:id/members. Отложенное (MVP3) — окно-заглушка.
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import { ContactPickerModal } from '@/components/chat/ContactPickerModal';
 
 type SettingsTab =
   | 'general'
@@ -16,6 +21,9 @@ type SettingsTab =
   | 'export'
   | 'danger';
 
+// writer — подроль из решения Q14 (тик. 1796458062 G3)
+type MemberRole = 'owner' | 'admin' | 'moderator' | 'writer' | 'member';
+
 interface GroupMember {
   id: string;
   user: {
@@ -24,8 +32,13 @@ interface GroupMember {
     displayName?: string;
     avatarUrl?: string;
   };
-  role: 'owner' | 'admin' | 'moderator' | 'member';
+  role: MemberRole;
   joinedAt: number;
+}
+
+interface GroupChatSettings {
+  whoCanWrite: string;
+  allowForward: boolean;
 }
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
@@ -42,34 +55,67 @@ const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
 function GroupSettingsScreen() {
   const { chatId } = useParams<{ chatId: string }>();
   const navigate = useNavigate();
+  const me = useAuthStore((s) => s.user);
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
-  const [groupName, setGroupName] = useState('Моя группа');
-  const [groupDescription, setGroupDescription] = useState('Описание группы');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [groupName, setGroupName] = useState('');
+  const [groupDescription, setGroupDescription] = useState('');
   const [groupAvatar, setGroupAvatar] = useState<string | null>(null);
-  const [inviteLink, setInviteLink] = useState('https://balloo.su/#/join/abc123');
-  const [members, setMembers] = useState<GroupMember[]>([
-    {
-      id: '1',
-      user: { id: '1', username: 'ivan', displayName: 'Иван Иванов', avatarUrl: undefined },
-      role: 'owner',
-      joinedAt: Date.now() - 86400000 * 30,
-    },
-    {
-      id: '2',
-      user: { id: '2', username: 'anna', displayName: 'Анна Петрова', avatarUrl: undefined },
-      role: 'admin',
-      joinedAt: Date.now() - 86400000 * 20,
-    },
-    {
-      id: '3',
-      user: { id: '3', username: 'sergey', displayName: 'Сергей Сидоров', avatarUrl: undefined },
-      role: 'member',
-      joinedAt: Date.now() - 86400000 * 10,
-    },
-  ]);
+  const [memberCount, setMemberCount] = useState(0);
+  // Ссылка не генерируется при монтировании — POST /:id/invite создаёт новую
+  // запись InviteLink на каждый вызов, поэтому кнопка «Создать ссылку».
+  const [inviteLink, setInviteLink] = useState('');
+  const [inviteLoading, setInviteLoading] = useState(false);
+  // Тик. 1796646000 J2: флаг «в контакты» для ссылки из настроек группы.
+  const [inviteAddToContacts, setInviteAddToContacts] = useState(true);
+  const [members, setMembers] = useState<GroupMember[]>([]);
+  const [myRole, setMyRole] = useState<string>('');
   const [memberSearch, setMemberSearch] = useState('');
   const [showAddMember, setShowAddMember] = useState(false);
+  const [showMvp3, setShowMvp3] = useState(false);
+  // ChatSettings (G2): группа использует whoCanWrite и allowForward.
+  const [settings, setSettings] = useState<GroupChatSettings>({
+    whoCanWrite: 'all',
+    allowForward: true,
+  });
+  const [settingsSaving, setSettingsSaving] = useState(false);
+
+  const canManage = myRole === 'owner' || myRole === 'admin';
+
+  const load = useCallback(async () => {
+    if (!chatId) return;
+    try {
+      const info = await api.getChatInfo(chatId);
+      setGroupName(info.name ?? '');
+      setGroupDescription(info.description ?? '');
+      setGroupAvatar(info.avatarUrl ?? null);
+      const list: GroupMember[] = (info.members ?? []).map((m: any) => ({
+        id: m.user.id,
+        user: m.user,
+        role: m.role,
+        joinedAt: Number(m.joinedAt ?? 0),
+      }));
+      setMembers(list);
+      setMemberCount(info.memberCount ?? list.length);
+      setMyRole(info.role ?? '');
+      const s = await api.getChatSettings(chatId);
+      setSettings({
+        whoCanWrite: s.settings?.whoCanWrite ?? 'all',
+        allowForward: s.settings?.allowForward ?? true,
+      });
+      if (s.role) setMyRole(s.role);
+    } catch (err: any) {
+      setLoadError(err.message || 'Не удалось загрузить группу');
+    } finally {
+      setLoading(false);
+    }
+  }, [chatId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const filteredMembers = members.filter(
     (m) =>
@@ -89,17 +135,43 @@ function GroupSettingsScreen() {
     }
   };
 
+  const handleSaveSettings = async () => {
+    setSettingsSaving(true);
+    try {
+      const res = await api.updateChatSettings(chatId!, settings as unknown as Record<string, unknown>);
+      setSettings((prev) => ({
+        whoCanWrite: res.settings?.whoCanWrite ?? prev.whoCanWrite,
+        allowForward: res.settings?.allowForward ?? prev.allowForward,
+      }));
+      alert('Настройки группы сохранены');
+    } catch (err: any) {
+      alert(err.message || 'Ошибка сохранения настроек');
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
+  const handleInviteContact = async (contact: { userId: string }) => {
+    try {
+      await api.addMember(chatId!, contact.userId);
+      await load();
+    } catch (err: any) {
+      alert(err.message || 'Не удалось добавить участника');
+    }
+  };
+
   const handleRemoveMember = async (memberId: string) => {
     if (!confirm('Удалить участника из группы?')) return;
     try {
       await api.removeMember(chatId!, memberId);
       setMembers(members.filter((m) => m.id !== memberId));
+      setMemberCount((c) => Math.max(0, c - 1));
     } catch (err: any) {
       alert(err.message || 'Ошибка удаления');
     }
   };
 
-  const handleRoleChange = async (memberId: string, newRole: GroupMember['role']) => {
+  const handleRoleChange = async (memberId: string, newRole: MemberRole) => {
     try {
       await api.updateMemberRole(chatId!, memberId, newRole);
       setMembers(
@@ -110,23 +182,21 @@ function GroupSettingsScreen() {
     }
   };
 
+  const handleCreateInviteLink = async () => {
+    setInviteLoading(true);
+    try {
+      const res = await api.createInviteLink(chatId!, undefined, undefined, inviteAddToContacts);
+      setInviteLink(res.url);
+    } catch (err: any) {
+      alert(err.message || 'Не удалось создать ссылку');
+    } finally {
+      setInviteLoading(false);
+    }
+  };
+
   const handleCopyInviteLink = () => {
     navigator.clipboard.writeText(inviteLink);
     alert('Ссылка скопирована');
-  };
-
-  const handleExport = async (format: 'json' | 'csv' | 'pdf') => {
-    try {
-      const blob = await api.exportGroupSettings(chatId!);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `group-${chatId}.${format}`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err: any) {
-      alert(err.message || 'Ошибка экспорта');
-    }
   };
 
   const handleDeleteGroup = async () => {
@@ -139,9 +209,24 @@ function GroupSettingsScreen() {
     }
   };
 
-  const tabsCount = members.filter((m) => m.role === 'member').length;
+  if (loading) {
+    return (
+      <div className="page-container" style={{ textAlign: 'center', padding: '3rem' }}>
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="page-container" style={{ textAlign: 'center', padding: '3rem' }}>
+        <p style={{ color: 'var(--danger)' }}>{loadError}</p>
+      </div>
+    );
+  }
 
   return (
+    <>
     <div className="page-layout">
       {/* Sidebar */}
       <aside className="settings-sidebar">
@@ -169,7 +254,7 @@ function GroupSettingsScreen() {
             )}
             <div>
               <h2 className="font-semibold">{groupName}</h2>
-              <span className="text-xs text-muted">{tabsCount} участников</span>
+                <span className="text-xs text-muted">{memberCount} участников</span>
             </div>
           </div>
         </div>
@@ -228,12 +313,35 @@ function GroupSettingsScreen() {
                     className="form-input flex-1"
                     value={inviteLink}
                     readOnly
+                    placeholder="Ссылка ещё не создана"
                     style={{ background: 'var(--surface)' }}
                   />
-                  <button className="btn btn--secondary" onClick={handleCopyInviteLink}>
-                    📋 Копировать
-                  </button>
+                  {!inviteLink ? (
+                    <button
+                      className="btn btn--secondary"
+                      onClick={handleCreateInviteLink}
+                      disabled={inviteLoading}
+                    >
+                      {inviteLoading ? 'Создание…' : '🔗 Создать ссылку'}
+                    </button>
+                  ) : (
+                    <button className="btn btn--secondary" onClick={handleCopyInviteLink}>
+                      📋 Копировать
+                    </button>
+                  )}
                 </div>
+                {/* Тик. 1796646000 J2: флаг «в контакты» для ссылки из настроек группы.
+                    По умолчанию включён — как в макете invites.html (#modal-create-invite). */}
+                {!inviteLink && (
+                  <label className="form-checkbox" style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={inviteAddToContacts}
+                      onChange={(e) => setInviteAddToContacts(e.target.checked)}
+                    />
+                    <span className="text-sm">Добавлять приглашённых в мои контакты</span>
+                  </label>
+                )}
               </div>
 
               <button className="btn btn--primary" onClick={handleSaveGeneral}>
@@ -241,21 +349,62 @@ function GroupSettingsScreen() {
               </button>
             </div>
 
-            {/* Statistics (read-only) */}
-            <div className="card" style={{ opacity: 0.7, pointerEvents: 'none' }}>
+            {/* ChatSettings (тик. 1796458062 G2): GET/PATCH /api/chats/:id/settings */}
+            <div className="card mb-6">
+              <h3 className="text-lg font-semibold mb-4">Права и возможности</h3>
+
+              <div className="form-group">
+                <label className="form-label">Кто может писать</label>
+                <select
+                  className="form-input"
+                  value={settings.whoCanWrite}
+                  disabled={!canManage}
+                  onChange={(e) => setSettings({ ...settings, whoCanWrite: e.target.value })}
+                >
+                  <option value="all">Все участники</option>
+                  <option value="admin_moderators">Админы и модераторы</option>
+                  <option value="admin">Только администраторы</option>
+                </select>
+                {!canManage && (
+                  <span className="text-xs text-muted">Менять может только владелец или админ</span>
+                )}
+              </div>
+
+              <div className="form-group form-group--flex">
+                <div className="flex-1">
+                  <label className="form-label">Разрешить пересылку сообщений</label>
+                  <p className="text-xs text-muted">
+                    Если выключено, переслать сообщения из группы наружу нельзя
+                  </p>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={settings.allowForward}
+                    disabled={!canManage}
+                    onChange={(e) => setSettings({ ...settings, allowForward: e.target.checked })}
+                  />
+                  <span className="switch__slider" />
+                </label>
+              </div>
+
+              <button
+                className="btn btn--primary"
+                onClick={handleSaveSettings}
+                disabled={!canManage || settingsSaving}
+              >
+                {settingsSaving ? 'Сохранение…' : 'Сохранить настройки'}
+              </button>
+            </div>
+
+            {/* Statistics (read-only). Сообщения/дни — источника на сервере нет,
+                мок-цифры убраны (тик. 1796458062 G1). */}
+            <div className="card" style={{ opacity: 0.7 }}>
               <h3 className="text-lg font-semibold mb-4">Статистика</h3>
               <div className="grid grid--3">
                 <div className="stat-card">
-                  <span className="stat-card__value">{tabsCount}</span>
+                  <span className="stat-card__value">{memberCount}</span>
                   <span className="stat-card__label">Участников</span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-card__value">1 247</span>
-                  <span className="stat-card__label">Сообщений</span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-card__value">30</span>
-                  <span className="stat-card__label">Дней активно</span>
                 </div>
               </div>
             </div>
@@ -288,106 +437,83 @@ function GroupSettingsScreen() {
 
             {/* Members list */}
             <div className="card">
-              {filteredMembers.map((member) => (
-                <div key={member.id} className="member-row">
-                  <div className="flex items-center gap-3">
-                    {member.user.avatarUrl ? (
-                      <img
-                        src={member.user.avatarUrl}
-                        alt=""
-                        className="w-10 h-10"
-                        style={{
-                          clipPath: 'var(--octagon-clip)',
-                          border: '2px solid var(--border)',
-                        }}
-                      />
-                    ) : (
-                      <div
-                        className="w-10 h-10 flex items-center justify-center"
-                        style={{
-                          background: 'var(--surface)',
-                          clipPath: 'var(--octagon-clip)',
-                          border: '2px solid var(--border)',
-                          fontSize: '16px',
-                        }}
-                      >
-                        😊
+              {filteredMembers.length === 0 ? (
+                <p className="text-muted" style={{ padding: 16, textAlign: 'center' }}>
+                  {members.length === 0 ? 'Участников пока нет' : 'Ничего не найдено'}
+                </p>
+              ) : (
+                filteredMembers.map((member) => (
+                  <div key={member.id} className="member-row">
+                    <div className="flex items-center gap-3">
+                      {member.user.avatarUrl ? (
+                        <img
+                          src={member.user.avatarUrl}
+                          alt=""
+                          className="w-10 h-10"
+                          style={{
+                            clipPath: 'var(--octagon-clip)',
+                            border: '2px solid var(--border)',
+                          }}
+                        />
+                      ) : (
+                        <div
+                          className="w-10 h-10 flex items-center justify-center"
+                          style={{
+                            background: 'var(--surface)',
+                            clipPath: 'var(--octagon-clip)',
+                            border: '2px solid var(--border)',
+                            fontSize: '16px',
+                          }}
+                        >
+                          😊
+                        </div>
+                      )}
+                      <div>
+                        <div className="font-semibold">
+                          {member.user.displayName || member.user.username}
+                        </div>
+                        <div className="text-xs text-muted">@{member.user.username}</div>
                       </div>
-                    )}
-                    <div>
-                      <div className="font-semibold">{member.user.displayName || member.user.username}</div>
-                      <div className="text-xs text-muted">@{member.user.username}</div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <select
+                        className="form-input form-input--sm"
+                        value={member.role}
+                        disabled={!canManage || member.id === me?.id}
+                        onChange={(e) =>
+                          handleRoleChange(member.id, e.target.value as MemberRole)
+                        }
+                        style={{ minWidth: '140px' }}
+                      >
+                        <option value="owner">👑 Владелец</option>
+                        <option value="admin">🔧 Администратор</option>
+                        <option value="moderator">🛡️ Модератор</option>
+                        <option value="writer">📝 Писатель</option>
+                        <option value="member">👤 Участник</option>
+                      </select>
+
+                      {member.role !== 'owner' && (
+                        <button
+                          className="btn btn--danger btn--sm"
+                          onClick={() => handleRemoveMember(member.id)}
+                        >
+                          Удалить
+                        </button>
+                      )}
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-3">
-                    <select
-                      className="form-input form-input--sm"
-                      value={member.role}
-                      onChange={(e) => handleRoleChange(member.id, e.target.value as GroupMember['role'])}
-                      style={{ minWidth: '140px' }}
-                    >
-                      <option value="owner">👑 Владелец</option>
-                      <option value="admin">🔧 Администратор</option>
-                      <option value="moderator">🛡️ Модератор</option>
-                      <option value="member">👤 Участник</option>
-                    </select>
-
-                    {member.role !== 'owner' && (
-                      <button
-                        className="btn btn--danger btn--sm"
-                        onClick={() => handleRemoveMember(member.id)}
-                      >
-                        Удалить
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            {/* Add member modal */}
+            {/* Add member via contact picker */}
             {showAddMember && (
-              <div className="modal-overlay" onClick={() => setShowAddMember(false)} />
-            )}
-            {showAddMember && (
-              <div className="modal modal--sm">
-                <div className="modal__header">
-                  <span className="modal__title">Добавить участника</span>
-                  <div className="modal__close" onClick={() => setShowAddMember(false)}>
-                    ✕
-                  </div>
-                </div>
-                <div className="modal__body">
-                  <p className="text-muted mb-4">
-                    Введите username или email участника для добавления в группу.
-                  </p>
-                  <div className="form-group">
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="username или email"
-                    />
-                  </div>
-                </div>
-                <div className="modal__footer">
-                  <button
-                    className="btn btn--secondary"
-                    onClick={() => setShowAddMember(false)}
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    className="btn btn--primary"
-                    onClick={() => {
-                      alert('Приглашение отправлено');
-                      setShowAddMember(false);
-                    }}
-                  >
-                    Добавить
-                  </button>
-                </div>
-              </div>
+              <ContactPickerModal
+                onClose={() => setShowAddMember(false)}
+                onPick={handleInviteContact}
+                title="Пригласить в группу"
+              />
             )}
           </div>
         )}
@@ -505,7 +631,11 @@ function GroupSettingsScreen() {
               <p className="text-sm text-muted mb-4">
                 Показывайте товары и услуги вашей корпорации
               </p>
-              <button className="btn btn--secondary btn--sm mb-4">
+              {/* MVP3 (тик. 1796458062 G4): окно-заглушка вместо мёртвой кнопки */}
+              <button
+                className="btn btn--secondary btn--sm mb-4"
+                onClick={() => setShowMvp3(true)}
+              >
                 🏪 Открыть витрину
               </button>
             </div>
@@ -515,7 +645,10 @@ function GroupSettingsScreen() {
               <p className="text-sm text-muted mb-4">
                 Добавьте адреса и часы работы ваших офисов
               </p>
-              <button className="btn btn--secondary btn--sm mb-4">
+              <button
+                className="btn btn--secondary btn--sm mb-4"
+                onClick={() => setShowMvp3(true)}
+              >
                 📍 Добавить офис
               </button>
             </div>
@@ -528,14 +661,24 @@ function GroupSettingsScreen() {
                     <div className="font-semibold">Чат клиентов</div>
                     <div className="text-xs text-muted">Для поддержки клиентов</div>
                   </div>
-                  <button className="btn btn--secondary btn--sm">⚙️ Настроить</button>
+                  <button
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => setShowMvp3(true)}
+                  >
+                    ⚙️ Настроить
+                  </button>
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="font-semibold">Чат сотрудников</div>
                     <div className="text-xs text-muted">Внутренний чат для сотрудников</div>
                   </div>
-                  <button className="btn btn--secondary btn--sm">⚙️ Настроить</button>
+                  <button
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => setShowMvp3(true)}
+                  >
+                    ⚙️ Настроить
+                  </button>
                 </div>
               </div>
             </div>
@@ -562,22 +705,24 @@ function GroupSettingsScreen() {
               <p className="text-sm text-muted mb-4">
                 Скачайте все настройки и данные группы в выбранном формате.
               </p>
+              {/* MVP3 (тик. 1796458062 G4): экспорт на сервере есть только как
+                  HTML-выгрузка чата, файловые форматы — в MVP3 */}
               <div className="flex gap-3">
                 <button
                   className="btn btn--secondary"
-                  onClick={() => handleExport('json')}
+                  onClick={() => setShowMvp3(true)}
                 >
                   📄 JSON
                 </button>
                 <button
                   className="btn btn--secondary"
-                  onClick={() => handleExport('csv')}
+                  onClick={() => setShowMvp3(true)}
                 >
                   📊 CSV
                 </button>
                 <button
                   className="btn btn--secondary"
-                  onClick={() => handleExport('pdf')}
+                  onClick={() => setShowMvp3(true)}
                 >
                   📋 PDF
                 </button>
@@ -589,12 +734,9 @@ function GroupSettingsScreen() {
               <p className="text-sm text-muted mb-4">
                 Загрузите ранее экспортированный файл для восстановления настроек.
               </p>
-              <input
-                type="file"
-                accept=".json,.csv"
-                className="form-input"
-                style={{ maxWidth: '300px' }}
-              />
+              <button className="btn btn--secondary" onClick={() => setShowMvp3(true)}>
+                📤 Выбрать файл
+              </button>
             </div>
           </div>
         )}
@@ -612,7 +754,7 @@ function GroupSettingsScreen() {
                 Удаление группы необратимо. Все сообщения, файлы и настройки будут удалены.
               </p>
 
-              {tabsCount > 0 ? (
+              {memberCount > 0 ? (
                 <div
                   className="p-4 rounded"
                   style={{ background: 'var(--surface)', opacity: 0.6 }}
@@ -635,6 +777,40 @@ function GroupSettingsScreen() {
         )}
       </main>
     </div>
+
+    {/* MVP3 stub modal (G4): заглушка вместо alert/мёртвых кнопок */}
+    {showMvp3 && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Окно"
+        onClick={() => setShowMvp3(false)}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 16,
+        }}
+      >
+        <div
+          className="card"
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: 380, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
+        >
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Функция скоро появится</h3>
+          <p className="text-muted" style={{ margin: '0 0 16px', fontSize: 14 }}>
+            Эта функция появится в MVP3.
+          </p>
+          <button
+            className="btn btn--primary"
+            onClick={() => setShowMvp3(false)}
+            style={{ width: '100%' }}
+          >
+            Понятно
+          </button>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 

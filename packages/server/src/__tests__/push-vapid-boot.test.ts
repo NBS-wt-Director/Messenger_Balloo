@@ -88,12 +88,15 @@ describe('VAPID-инициализация не должна валить ста
       .spyOn(wp, 'sendNotification')
       .mockImplementation(async () => ({}) as never);
 
+    // Тик. 1796646000 S14: sendVapidPush возвращает исход ('sent' | 'skipped' |
+    // 'expired'), чтобы sendVapidPushToUsers мог вычистить протухший endpoint.
+    // Смысл проверки не изменился: при битых ключах вызова web-push нет.
     await expect(
       mod.sendVapidPush(
         { endpoint: 'https://example.push/serviceWorker', keys: { p256dh: 'a', auth: 'b' } },
         { title: 't', body: 'b' }
       )
-    ).resolves.toBeUndefined();
+    ).resolves.toBe('skipped');
 
     expect(sendSpy).not.toHaveBeenCalled();
   });

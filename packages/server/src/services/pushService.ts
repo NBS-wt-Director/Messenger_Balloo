@@ -274,7 +274,13 @@ export const removeBrowserPushSubscription = async (
   });
 };
 
-// Отправка VAPID push-уведомления
+// Отправка VAPID push-уведомления.
+// Возвращает исход: 'sent' — принято push-сервисом, 'skipped' — VAPID не
+// настроен, 'expired' — подписка умерла (404/410) и её надо удалить.
+// Вызов снаружи не бросает: push опционален и не должен валить доставку
+// сообщения (messageService вызывает его в .then-цепочке).
+export type VapidSendResult = 'sent' | 'skipped' | 'expired';
+
 export const sendVapidPush = async (
   subscription: webpush.PushSubscription,
   payload: {
@@ -285,22 +291,60 @@ export const sendVapidPush = async (
     data?: Record<string, any>;
     tag?: string;
   }
-): Promise<void> => {
+): Promise<VapidSendResult> => {
   if (!vapidReady) {
     console.warn('[Push] VAPID not configured (keys missing or invalid), skipping push');
-    return;
+    return 'skipped';
   }
 
   try {
     await webpush.sendNotification(subscription, JSON.stringify(payload));
+    return 'sent';
   } catch (error) {
-    console.error('[Push] VAPID send failed:', error);
-    // Удаляём неработающую подписку
-    if ((error as any).statusCode === 410 || (error as any).statusCode === 404) {
-      // Subscription expired — можно удалить из БД
+    // 404/410 — endpoint больше не существует (браузер отписался, чистилище
+    // push-сервиса). Это не сбой доставки, а мусорная запись: раньше она
+    // оставалась в БД навсегда, и каждый новый запрос гонялся в никуда.
+    const statusCode = (error as any).statusCode;
+    if (statusCode === 410 || statusCode === 404) {
+      console.warn(
+        `[Push] subscription expired (HTTP ${statusCode}) — removed from DB: ${subscription.endpoint}`
+      );
+      return 'expired';
     }
+    console.error('[Push] VAPID send failed:', error);
+    return 'skipped';
   }
 };
+
+/**
+ * Payload браузерного push для нового сообщения (тикет 1796646000 S14).
+ *
+ * `url` — прямая ссылка на чат: без неё notificationclick в sw.js открывал
+ * '/' и пользователь попадал не в диалог, о котором ему сообщили.
+ * `tag` — группировка по чату: несколько сообщений подряд обновляют ОДНО
+ * уведомление вместо стены одинаковых (браузеры дедуплицируют по tag).
+ */
+export const buildMessagePushPayload = (input: {
+  title: string;
+  body: string;
+  chatId: string;
+  messageId: string;
+  senderId?: string;
+}): {
+  title: string;
+  body: string;
+  icon: string;
+  tag: string;
+  url: string;
+  data: Record<string, any>;
+} => ({
+  title: input.title,
+  body: input.body,
+  icon: '/assets/logos/product-logo.png',
+  tag: `chat:${input.chatId}`,
+  url: `/#/chat/${input.chatId}`,
+  data: { chatId: input.chatId, messageId: input.messageId, senderId: input.senderId },
+});
 
 // Отправка VAPID push всем подписанным пользователям
 export const sendVapidPushToUsers = async (
@@ -309,6 +353,8 @@ export const sendVapidPushToUsers = async (
     title: string;
     body: string;
     icon?: string;
+    tag?: string;
+    url?: string;
     data?: Record<string, any>;
   }
 ): Promise<void> => {
@@ -331,6 +377,11 @@ export const sendVapidPushToUsers = async (
       },
     };
 
-    await sendVapidPush(webpushSub, payload);
+    const result = await sendVapidPush(webpushSub, payload);
+    if (result === 'expired') {
+      await prisma.pushSubscription
+        .deleteMany({ where: { userId: sub.userId, endpoint: sub.endpoint } })
+        .catch((err) => console.warn('[Push] failed to drop expired subscription:', err));
+    }
   }
 };

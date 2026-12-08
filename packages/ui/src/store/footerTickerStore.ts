@@ -31,6 +31,13 @@ interface FooterTickerState {
 
 const DEFAULT_TTL_MS = 20_000;
 
+/**
+ * Тик. 1796646000 S15: приходящее уведомление показывается **буквами**
+ * (читаемым текстом, не морзе) ровно 15 секунд, затем тикер возвращается к
+ * обычному состоянию. Требование владельца (донор 1796583994 S15).
+ */
+export const NOTIFICATION_TTL_MS = 15_000;
+
 export const useFooterTickerStore = create<FooterTickerState>((set, get) => {
   const clearTimer = () => {
     const timer = get()._timer;
@@ -60,7 +67,8 @@ export const useFooterTickerStore = create<FooterTickerState>((set, get) => {
     right: '',
     _timer: null,
 
-    setNotification: ({ source, body, ttlMs }) => apply('notification', source, body, ttlMs),
+    setNotification: ({ source, body, ttlMs }) =>
+      apply('notification', source, body, ttlMs ?? NOTIFICATION_TTL_MS),
     setUpdate: ({ left = 'Обновление', right, ttlMs }) => apply('update', left, right, ttlMs),
     setEmergency: ({ left, right, ttlMs }) => apply('emergency', left, right, ttlMs),
 

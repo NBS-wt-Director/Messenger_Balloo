@@ -12,6 +12,7 @@ import { MessageInput } from '@/components/chat/MessageInput';
 import { AttachmentDetailsModal } from '@/components/chat/AttachmentDetailsModal';
 import { ScheduledMessagesModal } from '@/components/chat/ScheduledMessagesModal';
 import { AttachmentPanel } from '@/components/chat/AttachmentPanel';
+import { ContactPickerModal } from '@/components/chat/ContactPickerModal';
 import { AttachmentFormModal } from '@/components/chat/AttachmentFormModal';
 import {
   type NonFileAttachmentType,
@@ -22,6 +23,7 @@ import {
 import { VoiceMessageModal } from '@/components/chat/VoiceMessageModal';
 import { TextNoteModal } from '@/components/chat/TextNoteModal';
 import { FileViewer } from '@/components/chat/FileViewer';
+import { ForwardModal } from '@/components/chat/ForwardModal';
 import { ChatHeader } from '@/components/chat/ChatHeader';
 import {
   ChatInfoPanel,
@@ -33,6 +35,7 @@ import { ReplyPreview } from '@/components/chat/ReplyPreview';
 import { ReactionPicker } from '@/components/chat/ReactionPicker';
 import { EmptyChatState } from '@/components/chat/EmptyChatState';
 import { api } from '@/services/api';
+import { replyPrivatelyToMessage } from '@/components/chat/replyPrivately';
 
 export const ChatViewScreen: React.FC = () => {
   const { chatId } = useParams<{ chatId?: string }>();
@@ -111,6 +114,17 @@ export const ChatViewScreen: React.FC = () => {
   const [formType, setFormType] = useState<NonFileAttachmentType | null>(null);
   /** Тик. 1796027870 A4: открытая модалка подробностей вложения. */
   const [detailsAttachmentId, setDetailsAttachmentId] = useState<string | null>(null);
+  /**
+   * Пересылка (тик. 1796458062 B3): id сообщений, которые пересылают, либо null,
+   * когда модалка закрыта. Массив — потому что переслать можно и несколько
+   * сообщений сразу (решение Q5).
+   */
+  const [forwardIds, setForwardIds] = useState<string[] | null>(null);
+  /** Режим выделения сообщений для пакетной пересылки. */
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  /** Идёт пересылка (кнопки блокируются до ответа сервера). */
+  const [sendingForward, setSendingForward] = useState(false);
   /** Тик. 1796027870 A5: счётчик WS-событий attachment.responded → рефетч модалки. */
   const [detailsRefreshSignal, setDetailsRefreshSignal] = useState(0);
   // WS-эффект закрыт на chatId, поэтому актуальное открытое вложение держим в ref.
@@ -653,10 +667,69 @@ export const ChatViewScreen: React.FC = () => {
     [chatId]
   );
 
-  // Forward message
-  const handleForward = useCallback((message: MessageWithSender) => {
-    console.log('Forward message:', message.id);
+  // Пересылка (тик. 1796458062 B): открывает модалку выбора чатов. В режиме
+  // выделения пересылаются все отмеченные сообщения, иначе — одно.
+  const handleForward = useCallback(
+    (message: MessageWithSender) => {
+      setSelectedIds(new Set([message.id]));
+      setForwardIds([message.id]);
+    },
+    []
+  );
+
+  const toggleSelected = useCallback((message: MessageWithSender) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(message.id)) next.delete(message.id);
+      else next.add(message.id);
+      return next;
+    });
   }, []);
+
+  const exitSelectMode = useCallback(() => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  }, []);
+
+  const forwardFromSelection = useCallback(() => {
+    if (selectedIds.size === 0) return;
+    setForwardIds(Array.from(selectedIds));
+  }, [selectedIds]);
+
+  // Тик. 1796458062 E: «Написать» на карточке контакта → существующий цикл
+  // авто-создания direct-чата (тот же путь, что «Написать» в ContactsScreen).
+  const handleContactWrite = useCallback(
+    (contact: { userId: string }) => {
+      navigate(`/chat?userId=${contact.userId}`);
+    },
+    [navigate]
+  );
+
+  /**
+   * Тик. 1796646000 S12 (вариант А): «Ответить лично» — direct с автором
+   * (создаётся, если его нет), туда пересылается исходное сообщение, и
+   * ответ печатается уже в личке с цитатой на копию. Сценарий — в
+   * components/chat/replyPrivately.ts (покрыт тестом).
+   */
+  const handleReplyPrivately = useCallback(
+    async (message: MessageWithSender) => {
+      const state = useChatStore.getState();
+      try {
+        await replyPrivatelyToMessage(message, {
+          createDirectChat: api.createDirectChat,
+          forwardMessages: api.forwardMessages,
+          hasChat: (id) => Boolean(useChatStore.getState().chats.find((c) => c.id === id)),
+          addChat: state.addChat,
+          addMessage: state.addMessage,
+          navigate,
+          setReplyTo,
+        });
+      } catch (error) {
+        console.error('Failed to open private reply:', error);
+      }
+    },
+    [navigate]
+  );
 
   // Handle call
   const handleCall = useCallback((type: 'audio' | 'video') => {
@@ -698,6 +771,10 @@ export const ChatViewScreen: React.FC = () => {
               onNameClick={() => setShowInfo((v) => !v)}
               // Требование 2: скрепка в меню чата = вложения этого чата.
               onViewAttachments={() => navigate(`/chats/${activeChat.id}/attachments`)}
+              onSelectMessages={() => {
+                setSelectMode(true);
+                setSelectedIds(new Set());
+              }}
               onPin={() => useChatStore.getState().pinChat(activeChat.id)}
               onMute={() => useChatStore.getState().muteChat(activeChat.id)}
               onArchive={() => api.archiveChat(activeChat.id).catch(() => {})}
@@ -729,7 +806,41 @@ export const ChatViewScreen: React.FC = () => {
                 onFileView={handleFileView}
                 onRespondAttachment={handleRespondAttachment}
                 onShowAttachmentDetails={setDetailsAttachmentId}
+                selectionMode={selectMode}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelected}
+                onCreateChat={handleContactWrite}
+                onReplyPrivately={handleReplyPrivately}
+                chatType={activeChat?.type}
               />
+
+              {/* Панель режима выделения (тик. 1796458062 B3, решение Q5) */}
+              {selectMode && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 16px',
+                    borderTop: '1px solid var(--border-color)',
+                    background: 'var(--bg-secondary)',
+                  }}
+                >
+                  <span className="text-sm" style={{ flex: 1 }}>
+                    Выбрано: {selectedIds.size}
+                  </span>
+                  <button className="btn btn--secondary btn--sm" onClick={exitSelectMode} disabled={sendingForward}>
+                    Отмена
+                  </button>
+                  <button
+                    className="btn btn--primary btn--sm"
+                    onClick={forwardFromSelection}
+                    disabled={selectedIds.size === 0 || sendingForward}
+                  >
+                    Переслать
+                  </button>
+                </div>
+              )}
 
               {/* Message input */}
               <MessageInput
@@ -763,13 +874,38 @@ export const ChatViewScreen: React.FC = () => {
               />
             )}
 
-            {/* Тикет 1795677071: форма не-файлового вложения */}
-            <AttachmentFormModal
-              open={formType !== null}
-              type={formType}
-              onClose={() => setFormType(null)}
-              onAdd={handleAddNonFile}
-            />
+            {/* Тик. 1796458062 B3: выбор чатов для пересылки */}
+            {forwardIds && chatId && (
+              <ForwardModal
+                messageIds={forwardIds}
+                sourceChatId={chatId}
+                onClose={() => {
+                  setForwardIds(null);
+                  exitSelectMode();
+                }}
+                onSent={() => setSendingForward(false)}
+              />
+            )}
+
+            {/* Тикет 1795677071: форма не-файлового вложения (poll/quiz/list/personali) */}
+            {formType !== null && formType !== 'contact' && (
+              <AttachmentFormModal
+                open={formType !== null}
+                type={formType}
+                onClose={() => setFormType(null)}
+                onAdd={handleAddNonFile}
+              />
+            )}
+
+            {/* Тик. 1796458062 E: выбор контакта для шаринга */}
+            {formType === 'contact' && chatId && (
+              <ContactPickerModal
+                onClose={() => setFormType(null)}
+                onPick={(contactData) =>
+                  handleAddNonFile('contact', contactData as unknown as Record<string, unknown>)
+                }
+              />
+            )}
 
             {/* Тик. 1796027870 A: подробности интерактивного вложения */}
             {detailsAttachmentId && (

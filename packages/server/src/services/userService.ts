@@ -64,6 +64,11 @@ export const getMe = async (userId: string) => {
     isAdmin: user.role === 'admin' || user.role === 'superadmin',
     // Тикет 1795686329: баланс баллов Balloo (приветственный бонус 555).
     balancePoints: user.balancePoints,
+    // Профиль (тик. 1796458062 D): «Статус» и «Дата рождения» — необязательные
+    // (решение Q9). createdAt уже отдаётся — экран профиля читал захардкоженную
+    // «1 января 2026» вместо него.
+    statusText: user.statusText,
+    birthDate: user.birthDate,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
     publicProfile: user.publicProfile
@@ -100,6 +105,10 @@ interface UpdateMeInput {
   avatarUrl?: string;
   language?: string;
   isPrivate?: boolean;
+  /** Тик. 1796458062 D: «Статус» с экрана профиля (до 70 символов, Q9). */
+  statusText?: string | null;
+  /** Тик. 1796458062 D: «Дата рождения» в формате YYYY-MM-DD (Q9). */
+  birthDate?: string | null;
 }
 
 export const updateMe = async (userId: string, input: UpdateMeInput) => {
@@ -115,11 +124,27 @@ export const updateMe = async (userId: string, input: UpdateMeInput) => {
     }
   }
 
+  // --- Поля профиля (тик. 1796458062 D) ---
+  // Валидация до записи: колонки VarChar(70)/VarChar(10), а Prisma при
+  // переполнении уронит запрос с 500 вместо внятной 400.
+  if (input.statusText !== undefined && input.statusText !== null) {
+    if (typeof input.statusText !== 'string' || input.statusText.length > 70) {
+      throw new Error('Статус: не больше 70 символов');
+    }
+  }
+  if (input.birthDate !== undefined && input.birthDate !== null) {
+    if (typeof input.birthDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.birthDate)) {
+      throw new Error('Дата рождения: формат YYYY-MM-DD');
+    }
+  }
+
   // --- Обновляем User ---
   const updateData: Record<string, unknown> = { updatedAt: now };
   if (input.username !== undefined) updateData.username = input.username;
   if (input.avatarUrl !== undefined) updateData.avatarUrl = input.avatarUrl;
   if (input.language !== undefined) updateData.language = input.language;
+  if (input.statusText !== undefined) updateData.statusText = input.statusText;
+  if (input.birthDate !== undefined) updateData.birthDate = input.birthDate;
 
   const user = await prisma.user.update({
     where: { id: userId },
@@ -181,6 +206,8 @@ export const updateMe = async (userId: string, input: UpdateMeInput) => {
       avatarUrl: user.avatarUrl,
       status: user.status,
       language: user.language,
+      statusText: user.statusText,
+      birthDate: user.birthDate,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     },
@@ -1030,6 +1057,6 @@ export const ensureMutualContacts = async (userA: string, userB: string): Promis
       skipDuplicates: true,
     });
   } catch (err) {
-    console.error('[ensureMutualContacts] failed:', err);
+    console.error('[ensureMutualContacts] failed (pair=%s↔%s):', userA, userB, err);
   }
 };

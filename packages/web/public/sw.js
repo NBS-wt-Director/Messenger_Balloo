@@ -289,15 +289,39 @@ self.addEventListener('notificationclick', (event) => {
     return;
   }
 
+  // Тик. 1796646000 S14: адрес чата кладывает сервер (buildMessagePushPayload
+  // → url вида '/#/chat/<chatId>'). Раньше условие `client.url.includes('/')`
+  // было истинным для ЛЮБОГО окна, поэтому клик всегда превращался в focus()
+  // и пользователя не переносило в чат, о котором уведомили.
+  const targetUrl = event.notification.data?.url || '/';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Уже открытое окно проводим до нужного чата (hash-роутер: navigate
+      // перезагружать приложение не заставит), иначе — открываем новое.
+      const client = clientList[0];
+      if (client) {
+        if ('navigate' in client && typeof client.navigate === 'function') {
+          return client.navigate(targetUrl).catch(() => client.focus());
+        }
+        return client.focus();
+      }
+      return clients.openWindow(targetUrl);
+    })
+  );
+});
+
+// Тик. 1796646000 S14: endpoint подписки живёт до первой ротации браузера.
+// Без обработчика после перевыпуска на сервер уходил старый endpoint, push
+// падал с 404/410 и подписка вычищалась — уведомления в фоне исчезали
+// молча. Перевыпускаем подписку сами, а новый endpoint на сервер доносит
+// страница (у неё есть VAPID-ключ и авторизация).
+self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url.includes('/')) {
-          return client.focus();
-        }
+        client.postMessage({ type: 'push:resubscribe' });
       }
-      const url = event.notification.data?.url || '/';
-      return clients.openWindow(url);
     })
   );
 });

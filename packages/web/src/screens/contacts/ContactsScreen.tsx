@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { usePresenceStore, seedPresenceFromRest } from '@/store/presenceStore';
+import { ContactGroupsPanel } from './ContactGroupsScreen';
 
 interface Contact {
   id: string;
@@ -114,6 +115,32 @@ export default function ContactsScreen() {
       setBlockedUsers(prev => prev.filter(u => u.id !== userId));
     } catch {
       setError('Не удалось разблокировать');
+    }
+  };
+
+  // Тик. 1796458062 F2: «Добавить в группу контактов» из карточки контакта.
+  // Группы тянутся один раз при первом открытии пикера.
+  const [groupPickerFor, setGroupPickerFor] = useState<Contact | null>(null);
+  const [contactGroups, setContactGroups] = useState<any[]>([]);
+  const [groupFeedback, setGroupFeedback] = useState('');
+
+  const openGroupPicker = async (contact: Contact) => {
+    setGroupPickerFor(contact);
+    setGroupFeedback('');
+    try {
+      setContactGroups((await api.getContactGroups()) || []);
+    } catch {
+      setContactGroups([]);
+    }
+  };
+
+  const addToGroup = async (groupId: string) => {
+    if (!groupPickerFor) return;
+    try {
+      await api.addMemberToGroup(groupId, groupPickerFor.id);
+      setGroupFeedback('Добавлено');
+    } catch {
+      setGroupFeedback('Не удалось добавить');
     }
   };
 
@@ -242,6 +269,13 @@ export default function ContactsScreen() {
                       </button>
                       <button
                         className="btn btn--secondary btn--sm"
+                        onClick={() => openGroupPicker(contact)}
+                        title="Добавить в группу контактов"
+                      >
+                        👥
+                      </button>
+                      <button
+                        className="btn btn--secondary btn--sm"
                         onClick={() => handleBlock(contact.id)}
                         title="Заблокировать"
                       >
@@ -264,12 +298,9 @@ export default function ContactsScreen() {
         </>
       )}
 
-      {/* Groups tab — placeholder, full in ticket #29 */}
-      {activeTab === 'groups' && (
-        <div className="card text-center py-8" style={{ padding: '2rem' }}>
-          <p className="text-secondary">Управление группами — в разработке (тикет #29)</p>
-        </div>
-      )}
+      {/* Группы контактов (тик. 1796458062 F1, решение Q12): та же панель, что
+          на роуте /contact-groups, — реальные данные, без заглушки «тикет #29». */}
+      {activeTab === 'groups' && <ContactGroupsPanel embedded />}
 
       {/* Blocked tab */}
       {activeTab === 'blocked' && (
@@ -319,6 +350,60 @@ export default function ContactsScreen() {
             </div>
           )}
         </>
+      )}
+
+      {/* Тик. 1796458062 F2: выбор группы контактов для добавления */}
+      {groupPickerFor && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Добавить в группу контактов"
+          className="modal-overlay"
+          onClick={() => setGroupPickerFor(null)}
+        >
+          <div className="modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal__header">
+              <span className="modal__title">
+                👥 В группу: {groupPickerFor.displayName || groupPickerFor.username}
+              </span>
+              <span className="modal__close" onClick={() => setGroupPickerFor(null)}>✕</span>
+            </div>
+            <div className="modal__body">
+              {contactGroups.length === 0 ? (
+                <p className="text-sm text-secondary">
+                  Групп контактов пока нет — создайте их во вкладке «Группы».
+                </p>
+              ) : (
+                contactGroups.map((g: any) => (
+                  <div
+                    key={g.id}
+                    role="button"
+                    tabIndex={0}
+                    className="list__item"
+                    style={{ border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '8px 0' }}
+                    onClick={() => addToGroup(g.id)}
+                    onKeyDown={(e) => e.key === 'Enter' && addToGroup(g.id)}
+                  >
+                    <span style={{ flex: 1 }}>
+                      {g.emoji} {g.name}
+                    </span>
+                    <span className="text-xs text-muted">{g.memberCount} уч.</span>
+                  </div>
+                ))
+              )}
+              {groupFeedback && (
+                <p className="text-sm" style={{ color: 'var(--accent)', marginTop: 8 }}>
+                  {groupFeedback}
+                </p>
+              )}
+            </div>
+            <div className="modal__footer">
+              <button className="btn btn--tertiary" onClick={() => setGroupPickerFor(null)}>
+                Готово
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -80,13 +80,50 @@ export function ChatList({ onChatSelect }: ChatListProps) {
       {/* Поиск */}
       <ChatSearch onSearch={setSearchQuery} />
 
-      {/* Кнопка «Новая группа» — быстрый доступ (как в макете) */}
-      <div style={{ padding: '8px 12px' }}>
+      {/* Кнопки «Новый чат» / «Заметки» / «Новая группа» — быстрый доступ */}
+      <div style={{ padding: '8px 12px', display: 'flex', gap: '6px' }}>
         <button
-          className="btn btn--primary btn--block btn--sm"
+          className="btn btn--primary btn--sm"
+          style={{ flex: 1 }}
+          onClick={() => {
+            // Переходим на /chat без chatId → EmptyChatState со списком контактов
+            setActiveChat(null as any);
+            navigate('/chat');
+          }}
+        >
+          ✏️ Чат
+        </button>
+        <button
+          className="btn btn--secondary btn--sm"
+          style={{ flex: 1 }}
+          onClick={async () => {
+            try {
+              const notesChat = await api.getNotesChat();
+              const state = useChatStore.getState();
+              if (!state.chats.find((c) => c.id === notesChat.id)) {
+                state.addChat({
+                  ...notesChat,
+                  joinedAt: notesChat.joinedAt ?? notesChat.createdAt ?? 0,
+                  pinned: true,
+                  muted: false,
+                  unreadCount: notesChat.unreadCount ?? 0,
+                });
+              }
+              state.setActiveChat(notesChat.id);
+              navigate(`/chat/${notesChat.id}`);
+            } catch {
+              // ignore
+            }
+          }}
+        >
+          📝 Заметки
+        </button>
+        <button
+          className="btn btn--secondary btn--sm"
+          style={{ flex: 1 }}
           onClick={() => navigate('/group/create')}
         >
-          👥 Новая группа
+          👥 Группа
         </button>
       </div>
 

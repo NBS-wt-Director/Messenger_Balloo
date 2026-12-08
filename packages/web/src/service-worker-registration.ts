@@ -238,6 +238,27 @@ export async function subscribeAndRegisterPush(apiPost: <T>(url: string, body?: 
   }
 }
 
+/**
+ * Тикет 1796646000 (S14): обработчик сообщений от Service Worker.
+ *
+ * SW не знает VAPID-ключа и не имеет авторизации страницы, поэтому при
+ * ротации push-подписки (pushsubscriptionchange) он не может перевыпустить
+ * её сам — только просит страницу. Здесь слушаем это сообщение и повторяем
+ * полную цепочку subscribeAndRegisterPush. Возвращает функцию отписки.
+ */
+export function listenForPushResubscribe(
+  apiPost: <T>(url: string, body?: unknown) => Promise<T>
+): () => void {
+  if (!isServiceWorkerSupported()) return () => {};
+  const handler = (event: MessageEvent) => {
+    if (event.data?.type === 'push:resubscribe') {
+      subscribeAndRegisterPush(apiPost).catch(() => {});
+    }
+  };
+  navigator.serviceWorker.addEventListener('message', handler);
+  return () => navigator.serviceWorker.removeEventListener('message', handler);
+}
+
 /** Отписывается от push-уведомлений */
 export async function unsubscribeFromPushNotifications(): Promise<boolean> {
   try {

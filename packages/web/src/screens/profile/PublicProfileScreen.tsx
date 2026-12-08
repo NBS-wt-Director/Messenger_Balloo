@@ -163,6 +163,12 @@ export default function PublicProfileScreen() {
         <h1 style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
           {profile.displayName}
         </h1>
+        {/* Ticket 1796458062 D3: show @username under the display name */}
+        {profile.username && (
+          <p className="text-muted" style={{ marginBottom: '0.5rem' }}>
+            @{profile.username}
+          </p>
+        )}
         {profile.bio && (
           <p className="text-secondary mb-2" style={{ marginBottom: '0.5rem' }}>
             {profile.bio}

@@ -8,6 +8,8 @@ import { internalError } from '../middleware/errorHandler';
 import {
   listNotifications,
   markNotificationRead,
+  getNotificationPrefs,
+  updateNotificationPrefs,
 } from '../services/notificationService';
 
 const router = Router() as import('express').Router;
@@ -34,6 +36,34 @@ router.post('/:id/read', authRequired, async (req: AuthenticatedRequest, res: Re
     res.json({ success: true });
   } catch (error) {
     internalError(res, error, 'notifications.read');
+  }
+});
+
+// ============================================================
+// Настройки уведомлений (тик. 1796458062 C1)
+// PUT — partial-merge: экран шлёт только изменённые поля.
+// ============================================================
+
+// GET /api/notifications/prefs
+router.get('/prefs', authRequired, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    res.json(await getNotificationPrefs(req.user!.id));
+  } catch (error) {
+    internalError(res, error, 'notifications.prefs.get');
+  }
+});
+
+// PUT /api/notifications/prefs
+router.put('/prefs', authRequired, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const patch = req.body;
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      res.status(400).json({ error: 'Bad Request', message: 'Тело — объект с полями настроек' });
+      return;
+    }
+    res.json(await updateNotificationPrefs(req.user!.id, patch as Record<string, unknown>));
+  } catch (error) {
+    internalError(res, error, 'notifications.prefs.put');
   }
 });
 

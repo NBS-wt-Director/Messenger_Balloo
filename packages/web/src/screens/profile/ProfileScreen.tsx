@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '@/services/api';
+import { api, ApiError } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useUIStore as useThemeStore } from '@balloo/ui';
 
@@ -32,6 +32,7 @@ export default function ProfileScreen() {
   const navigate = useNavigate();
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [bio, setBio] = useState('');
+  const [username, setUsername] = useState(user?.username || '');
   const [statusText, setStatusText] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [website, setWebsite] = useState('');
@@ -46,7 +47,9 @@ export default function ProfileScreen() {
   const [blockedUsers, setBlockedUsers] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [usernameError, setUsernameError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [registrationDate, setRegistrationDate] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -59,13 +62,22 @@ export default function ProfileScreen() {
   const loadProfile = async () => {
     try {
       const me = await api.getMe();
-      setDisplayName(me.displayName || user?.displayName || '');
-      setBio(me.bio || '');
+      setDisplayName(me.publicProfile?.displayName || me.displayName || user?.displayName || '');
+      setUsername(me.publicProfile?.username || me.username || user?.username || '');
+      setBio(me.profile?.bio || me.bio || '');
       setStatusText(me.statusText || '');
       setBirthDate(me.birthDate || '');
-      setWebsite(me.website || '');
+      setWebsite(me.profile?.website || me.website || '');
       setPrivacyLastSeen(me.privacy?.lastSeen || 'everyone');
       setPrivacyPreview(me.privacy?.preview?.toString() || '20');
+      // Дата регистрации (тик. 1796458062 D): сервер отдаёт createdAt в секундах
+      // (BigInt в JSON → number); раньше экран показывал «1 января 2026».
+      if (me.createdAt) {
+        const d = new Date(Number(me.createdAt) * 1000);
+        setRegistrationDate(
+          d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+        );
+      }
     } catch {
       // use existing user data
     }
@@ -114,17 +126,25 @@ export default function ProfileScreen() {
 
   const handleSave = async () => {
     setSaving(true);
+    setUsernameError('');
     try {
       await api.updateMe({
+        username,
         displayName,
         bio,
-        statusText,
-        birthDate,
+        statusText: statusText || null,
+        birthDate: birthDate || null,
       });
-      updateUser({ displayName });
+      updateUser({ displayName, username });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
-    } catch {
+    } catch (err: any) {
+      // 409 — ник занят другим аккаунтом (server: userController.updateMe).
+      // Раньше ошибка глохла в silent fail и пользователь не понимал,
+      // почему профиль не сохранился (тик. 1796458062 D2).
+      if (err instanceof ApiError && err.status === 409) {
+        setUsernameError('Этот никнейм уже занят');
+      }
       // silent fail
     } finally {
       setSaving(false);
@@ -305,6 +325,22 @@ export default function ProfileScreen() {
           />
         </div>
         <div className="form-group mb-3">
+          <label className="form-label">Никнейм</label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <input
+              type="text"
+              className="form-input"
+              value={username}
+              onChange={e => { setUsername(e.target.value); setUsernameError(''); }}
+              placeholder="@username"
+              style={{ width: '100%', padding: '8px 12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
+            />
+            {usernameError && (
+              <span className="text-xs" style={{ color: 'var(--danger)' }}>{usernameError}</span>
+            )}
+          </div>
+        </div>
+        <div className="form-group mb-3">
           <label className="form-label">Статус</label>
           <div className="flex gap-2" style={{ display: 'flex', gap: '8px' }}>
             <input
@@ -345,7 +381,7 @@ export default function ProfileScreen() {
           <input
             type="text"
             className="form-input"
-            value="1 января 2026"
+            value={registrationDate}
             disabled
             style={{ width: '100%', padding: '8px 12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', color: 'var(--text-muted)', opacity: 0.7 }}
           />

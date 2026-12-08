@@ -265,6 +265,14 @@ export const api = {
       method: 'GET',
     }),
 
+  // Ticket 1796458062 H1: global search — people, chats, public channels,
+  // files, media, links. Server: GET /api/search?q=
+  searchGlobal: (query: string) =>
+    request<{ results: any[]; total: number }>(
+      `/api/search?q=${encodeURIComponent(query)}`,
+      { method: 'GET' },
+    ),
+
   blockUser: (userId: string) =>
     request<{ success: boolean }>(`/api/users/${userId}/block`, {
       method: 'POST',
@@ -296,6 +304,10 @@ export const api = {
       data: { type: 'direct', memberIds: [peerId] },
     }),
 
+  /** Чат «Заметки» (self-chat): find-or-create на сервере. */
+  getNotesChat: () =>
+    request<any>('/api/chats/notes'),
+
   createChat: (data: { type: string; name: string; description?: string }) =>
     request<any>('/api/chats', {
       method: 'POST',
@@ -323,10 +335,12 @@ export const api = {
       method: 'DELETE',
     }),
 
-  addMember: (chatId: string, userId: string, role?: string) =>
+  // Server reads `memberId` (chatController.addMember) — sending `userId`
+  // silently 400-ed. Ticket 1796458062 G1: invite flow now calls this.
+  addMember: (chatId: string, memberId: string) =>
     request<any>(`/api/chats/${chatId}/members`, {
       method: 'POST',
-      data: { userId, role },
+      data: { memberId },
     }),
 
   removeMember: (chatId: string, userId: string) =>
@@ -339,10 +353,10 @@ export const api = {
       method: 'POST',
     }),
 
-  createInviteLink: (chatId: string, maxUses?: number, expiresAt?: string) =>
+  createInviteLink: (chatId: string, maxUses?: number, expiresAt?: string, addToContacts?: boolean) =>
     request<any>(`/api/chats/${chatId}/invite`, {
       method: 'POST',
-      data: { maxUses, expiresAt },
+      data: { maxUses, expiresAt, addToContacts },
     }),
 
   leaveChat: (chatId: string) =>
@@ -403,6 +417,17 @@ export const api = {
   deleteMessage: (messageId: string) =>
     request<{ success: boolean }>(`/api/messages/${messageId}`, {
       method: 'DELETE',
+    }),
+
+  /**
+   * Пересылка 1..N сообщений в 1..N чатов (тик. 1796458062 B).
+   * Ответ — `{ results: [{ chatId, message }] }`. Если исходный чат запретил
+   * пересылку, сервер отвечает 403 `{ error: 'Forwarding disabled', chatId }`.
+   */
+  forwardMessages: (messageIds: string[], chatIds: string[]) =>
+    request<{ results: Array<{ chatId: string; message: any }> }>('/api/messages/forward', {
+      method: 'POST',
+      data: { messageIds, chatIds },
     }),
 
   reactToMessage: (messageId: string, emoji: string) =>
@@ -965,6 +990,14 @@ export const api = {
   exportGroupSettings: (chatId: string) =>
     request<any>(`/api/chats/${chatId}/export`),
 
+  // Chat settings (ticket 1796458062 G2): GET for any member,
+  // PATCH requires owner/admin (chatService.updateChatSettings).
+  getChatSettings: (chatId: string) =>
+    request<any>(`/api/chats/${chatId}/settings`),
+
+  updateChatSettings: (chatId: string, patch: Record<string, unknown>) =>
+    request<any>(`/api/chats/${chatId}/settings`, { method: 'PATCH', data: patch }),
+
   deleteGroup: (chatId: string) =>
     request<any>(`/api/chats/${chatId}`, { method: 'DELETE' }),
 
@@ -975,6 +1008,26 @@ export const api = {
   // Notification settings — missing methods
   updateNotificationSettings: (settings: Record<string, any>) =>
     request<any>('/api/users/me/notifications', { method: 'PUT', data: settings }),
+
+  /**
+   * Настройки уведомлений (тик. 1796458062 C1). PUT — partial-merge: сервер
+   * берёт только известные ключи, остальное оставляет как было.
+   */
+  getNotificationPrefs: () =>
+    request<{ prefs: Record<string, unknown> }>('/api/notifications/prefs'),
+
+  updateNotificationPrefs: (patch: Record<string, unknown>) =>
+    request<{ prefs: Record<string, unknown> }>('/api/notifications/prefs', {
+      method: 'PUT',
+      data: patch,
+    }),
+
+  /** Mute чата (тик. 1796458062 C4): пишет UserChat.muted на сервере. */
+  setChatMuted: (chatId: string, muted: boolean) =>
+    request<{ chatId: string; muted: boolean }>(`/api/chats/${chatId}/mute`, {
+      method: 'PATCH',
+      data: { muted },
+    }),
 
   // Channels — missing method
   createChannel: (data: { name: string; description?: string; type: string; memberIds?: string[] }) =>

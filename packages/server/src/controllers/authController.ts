@@ -13,6 +13,7 @@ import {
   exchangeYandexCode,
   getYandexUser,
   getOAuthAuthorizeUrl,
+  createPkcePair,
   isOAuthProviderConfigured,
   exchangeVkCode,
   exchangeMailruCode,
@@ -465,14 +466,31 @@ const verifyOAuthState = (req: Request, res: Response): boolean => {
   return crypto.timingSafeEqual(a, b);
 };
 
+// PKCE (тик. 1796458062 A4): verifier живёт в httpOnly-cookie столько же, сколько
+// state, и только для mailru — Яндекс и VK переведены на PKCE не были, чтобы
+// не менять проверенный цикл (решение Q3 «временно да»).
+const PKCE_COOKIE = 'oauth-pkce-verifier';
+
 // GET /api/auth/oauth/:provider — начало OAuth (302 на провайдера)
 export const oauthAuthorize = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const provider = String(req.params.provider || '').toLowerCase();
 
-    const authorizeUrl = getOAuthAuthorizeUrl(provider);
+    let pkce: { codeVerifier: string; codeChallenge: string } | undefined;
+    if (provider === 'mailru') {
+      pkce = createPkcePair();
+      res.cookie(PKCE_COOKIE, pkce.codeVerifier, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        maxAge: 5 * 60 * 1000,
+      });
+    }
+
+    const authorizeUrl = getOAuthAuthorizeUrl(provider, pkce && { codeChallenge: pkce.codeChallenge });
     if (!authorizeUrl) {
       // Провайдер не настроен (rambler/max или отсутствуют env) — дружелюбная ошибка
+      res.clearCookie(PKCE_COOKIE);
       oauthErrorRedirect(res, provider, 'not_configured');
       return;
     }
@@ -604,22 +622,30 @@ export const mailruCallback = async (req: Request, res: Response, next: NextFunc
     }
 
     if (!verifyOAuthState(req, res)) {
+      res.clearCookie(PKCE_COOKIE);
       oauthErrorRedirect(res, 'mailru', 'state_mismatch');
       return;
     }
 
+    // PKCE-верификатор одноразовый: читаем и убираем cookie до обмена кода.
+    const codeVerifier = req.cookies[PKCE_COOKIE] as string | undefined;
+    res.clearCookie(PKCE_COOKIE);
+
     // Обмен code на access token
-    const tokenData = await exchangeMailruCode(code as string);
+    const tokenData = await exchangeMailruCode(code as string, codeVerifier);
 
-    // Данные пользователя (email, имя)
-    const userData = await getMailruUser(tokenData.access_token);
+    // Данные пользователя (email, имя, аватар, идентификатор). Идентификатор
+    // резолвится из x_mailru_vid / sub / user_id — раньше читалось только
+    // x_mailru_vid, и вход падал, когда провайдер отвечал OIDC-полем sub.
+    const userData = await getMailruUser(tokenData.access_token, tokenData);
 
-    // Логин/регистрация пользователя (providerId — x_mailru_vid)
+    // Логин/регистрация пользователя
     const result = await oauthLoginService({
       provider: 'mailru',
-      providerId: tokenData.x_mailru_vid,
+      providerId: userData.providerId,
       email: userData.email,
       username: userData.username,
+      avatarUrl: userData.avatarUrl,
       accessToken: tokenData.access_token,
       refreshToken: tokenData.refresh_token,
       expiresAt: tokenData.expires_in

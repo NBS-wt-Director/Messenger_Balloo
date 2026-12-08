@@ -94,7 +94,7 @@ const NON_FILE_ACTIONS: Array<{
   { icon: '🙋', label: 'Персонали', type: 'personali' },
   { icon: '📝', label: 'Текст', action: 'note' },
   { icon: '📍', label: 'Геолокация', disabled: true },
-  { icon: '👤', label: 'Контакт', disabled: true },
+  { icon: '👤', label: 'Контакт', type: 'contact' },
 ];
 
 export function AttachmentPanel({

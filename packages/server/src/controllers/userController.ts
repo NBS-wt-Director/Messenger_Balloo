@@ -44,7 +44,7 @@ export const getMe = async (req: AuthenticatedRequest, res: Response, next: Next
 export const updateMe = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user!.id;
-    const { username, displayName, bio, website, socialLinks, avatarUrl, language, isPrivate } = req.body;
+    const { username, displayName, bio, website, socialLinks, avatarUrl, language, isPrivate, statusText, birthDate } = req.body;
 
     const data = await updateMeService(userId, {
       username,
@@ -55,12 +55,16 @@ export const updateMe = async (req: AuthenticatedRequest, res: Response, next: N
       avatarUrl,
       language,
       isPrivate,
+      statusText,
+      birthDate,
     });
 
     res.json(data);
   } catch (error: any) {
     if (error.message.includes('уже занят')) {
       res.status(409).json({ error: 'Conflict', message: error.message });
+    } else if (error.message.includes('Статус:') || error.message.includes('Дата рождения:')) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
     } else {
       internalError(res, error, 'userController.updateMe');
     }

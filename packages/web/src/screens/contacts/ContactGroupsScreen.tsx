@@ -1,5 +1,9 @@
 // ContactGroupsScreen — управление группами контактов
 // Макет: mockups/balloo-su/contact-groups.html (1_01_42, принят 17.11.2026)
+//
+// Тик. 1796458062 F: содержимое вынесено в экспортируемую ContactGroupsPanel —
+// она живёт и на роуте /contact-groups (дефолтный экспорт, совместимость
+// ссылок сохранена), и во вкладке «Группы» экрана контактов (решение Q12).
 
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '@/services/api';
@@ -23,7 +27,7 @@ interface MemberPickerItem {
   status: string;
 }
 
-export default function ContactGroupsScreen() {
+export function ContactGroupsPanel({ embedded = false }: { embedded?: boolean }) {
   const [groups, setGroups] = useState<ContactGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [showEditor, setShowEditor] = useState(false);
@@ -146,20 +150,27 @@ export default function ContactGroupsScreen() {
   );
 
   return (
-    <div className="page-container">
-      <h1 className="page-title">👥 Группы контактов</h1>
-      <p className="page-subtitle">Именованные списки контактов: аудитория историй, рассылка, быстрый выбор</p>
+    <div className={embedded ? undefined : 'page-container'}>
+      {/* Шапка и переходы между экранами — только на отдельном роуте
+          /contact-groups; во вкладке «Группы» экрана контактов их заменяют
+          собственные вкладки ContactsScreen (тик. 1796458062 F1). */}
+      {!embedded && (
+        <>
+          <h1 className="page-title">👥 Группы контактов</h1>
+          <p className="page-subtitle">Именованные списки контактов: аудитория историй, рассылка, быстрый выбор</p>
 
-      {/* Tabs */}
-      <div className="flex gap-2 mb-4">
-        <button className="btn btn--tertiary btn--sm" onClick={() => (window.location.href = '/contacts')}>
-          Контакты
-        </button>
-        <button className="btn btn--primary btn--sm">👥 Группы</button>
-        <button className="btn btn--tertiary btn--sm" onClick={() => (window.location.href = '/blocked-users')}>
-          🚫 Чёрный список
-        </button>
-      </div>
+          {/* Tabs */}
+          <div className="flex gap-2 mb-4">
+            <button className="btn btn--tertiary btn--sm" onClick={() => (window.location.href = '/contacts')}>
+              Контакты
+            </button>
+            <button className="btn btn--primary btn--sm">👥 Группы</button>
+            <button className="btn btn--tertiary btn--sm" onClick={() => (window.location.href = '/blocked-users')}>
+              🚫 Чёрный список
+            </button>
+          </div>
+        </>
+      )}
 
       {/* Stats */}
       <div className="flex gap-3 mb-4" style={{ flexWrap: 'wrap' }}>
@@ -358,4 +369,9 @@ export default function ContactGroupsScreen() {
       )}
     </div>
   );
+}
+
+/** Роут /contact-groups остаётся рабочим (старые ссылки и макет 1_01_42). */
+export default function ContactGroupsScreen() {
+  return <ContactGroupsPanel />;
 }

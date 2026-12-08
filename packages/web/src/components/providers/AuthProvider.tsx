@@ -8,7 +8,7 @@ import { createContext, useContext, useCallback, useEffect, useState } from 'rea
 import { useAuthStore, type AuthUser } from '@/store/authStore';
 import { useChatStore } from '@/store/chatStore';
 import { api, ApiError } from '@/services/api';
-import { subscribeAndRegisterPush } from '@/service-worker-registration';
+import { subscribeAndRegisterPush, listenForPushResubscribe } from '@/service-worker-registration';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -58,6 +58,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(me as AuthUser);
         // Тикет 1794831100 (A.2): push-подписка при восстановлении сессии
         subscribeAndRegisterPush(api.post).catch(() => {});
+        // Тик. 1796646000 (S14): SW просит перевыпустить подписку после
+        // ротации endpoint браузером — без этого push в фоне тихо умирал.
+        listenForPushResubscribe(api.post);
       } catch (error) {
         // 429/5xx/сеть — сервер временно недоступен, сессия НЕ потеряна:
         // не сбрасываем пользователя, иначе холодное обновление вкладки

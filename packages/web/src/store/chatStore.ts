@@ -3,6 +3,7 @@
 
 import { create } from 'zustand';
 import type { Chat, Message, ChatType, UserRole } from '@balloo/shared';
+import { api } from '@/services/api';
 
 export interface UserChat extends Chat {
   role?: UserRole;
@@ -80,6 +81,22 @@ export interface MessageWithSender extends Message {
     content: string;
   };
   forwarded?: boolean;
+  /**
+   * Источник пересылки (тик. 1796458062 B, решение Q4). Сервер отдаёт имя
+   * автора и название чата сразу — метка рисуется без дополнительного запроса.
+   */
+  forwardedFrom?: {
+    userId: string;
+    chatId: string | null;
+    at: string | number | null;
+    sender: {
+      id: string;
+      username: string | null;
+      displayName?: string | null;
+      avatarUrl?: string | null;
+    };
+    chatName: string | null;
+  };
   ai?: boolean;
   autoReply?: boolean;
   editHistory?: { old: string; new: string };
@@ -239,8 +256,17 @@ export const useChatStore = create<ChatState>()((set, get) => ({
   pinChat: (chatId) =>
     get().updateChat(chatId, { pinned: !get().chats.find((c) => c.id === chatId)?.pinned }),
 
-  muteChat: (chatId) =>
-    get().updateChat(chatId, { muted: !get().chats.find((c) => c.id === chatId)?.muted }),
+  // Mute чата (тик. 1796458062 C4, решение Q8): optimistic-переключение +
+  // PATCH /api/chats/:id/mute. Раньше mute жил только в Zustand и пропадал
+  // после перезагрузки страницы. При ошибке сервера — откат.
+  muteChat: (chatId) => {
+    const previous = get().chats.find((c) => c.id === chatId)?.muted ?? false;
+    const next = !previous;
+    get().updateChat(chatId, { muted: next });
+    api.setChatMuted(chatId, next).catch(() => {
+      get().updateChat(chatId, { muted: previous });
+    });
+  },
 
   // Messages
   setMessages: (chatId: string, messages: MessageWithSender[]) =>

@@ -1,10 +1,14 @@
 // Channel Settings Screen — настройки канала
 // Макет: основан на group-settings.html, адаптирован для каналов
 // Функция: 0_01_06 — Управление каналами
+// Тик. 1796458062 G1/G2: администраторы — из GET /api/chats/:id, добавление —
+// POST /:id/members + PUT /:id/members/:userId/role, настройки — GET/PATCH
+// /:id/settings. «Боты» — окно-заглушка MVP3 (сущности бота в чате нет).
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
+import { ContactPickerModal } from '@/components/chat/ContactPickerModal';
 
 type ChannelSettingsTab = 'general' | 'admins' | 'bots' | 'discussion' | 'danger';
 
@@ -16,9 +20,23 @@ interface ChannelAdmin {
     displayName?: string;
     avatarUrl?: string;
   };
-  role: 'owner' | 'admin' | 'moderator';
-  permissions: string[];
+  role: 'owner' | 'admin' | 'moderator' | 'writer';
 }
+
+interface ChannelChatSettings {
+  whoCanWrite: string;
+  editPosts: string;
+  allowForward: boolean;
+  hideSubscribers: boolean;
+  enableDiscussion: boolean;
+}
+
+const ROLE_LABELS: Record<ChannelAdmin['role'], string> = {
+  owner: 'владелец',
+  admin: 'администратор',
+  moderator: 'модератор',
+  writer: 'писатель',
+};
 
 const TABS: Array<{ id: ChannelSettingsTab; label: string; icon: string }> = [
   { id: 'general', label: 'Основное', icon: '⚙️' },
@@ -33,27 +51,64 @@ function ChannelSettingsScreen() {
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<ChannelSettingsTab>('general');
-  const [channelName, setChannelName] = useState('Мой канал');
-  const [channelDescription, setChannelDescription] = useState('Описание канала');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [channelName, setChannelName] = useState('');
+  const [channelDescription, setChannelDescription] = useState('');
   const [channelAvatar, setChannelAvatar] = useState<string | undefined>(undefined);
-  const [subscribers, setSubscribers] = useState(1247);
-  const [admins, setAdmins] = useState<ChannelAdmin[]>([
-    {
-      id: '1',
-      user: { id: '1', username: 'ivan', displayName: 'Иван Иванов', avatarUrl: undefined },
-      role: 'owner',
-      permissions: ['all'],
-    },
-    {
-      id: '2',
-      user: { id: '2', username: 'anna', displayName: 'Анна Петрова', avatarUrl: undefined },
-      role: 'admin',
-      permissions: ['post', 'edit', 'delete'],
-    },
-  ]);
-  const [botCommands, setBotCommands] = useState<Array<{ bot: string; command: string }>>([]);
+  const [subscribers, setSubscribers] = useState(0);
+  const [myRole, setMyRole] = useState('');
+  // Администраторы = участники с ролью owner/admin/moderator/writer
+  // (writer показываем: пишет всегда — смысл подрольи Q14).
+  const [admins, setAdmins] = useState<ChannelAdmin[]>([]);
   const [showAddAdmin, setShowAddAdmin] = useState(false);
-  const [showAddBot, setShowAddBot] = useState(false);
+  const [addAdminRole, setAddAdminRole] = useState<'admin' | 'moderator'>('admin');
+  const [showAdminPicker, setShowAdminPicker] = useState(false);
+  const [showMvp3, setShowMvp3] = useState(false);
+  const [settings, setSettings] = useState<ChannelChatSettings>({
+    whoCanWrite: 'admin',
+    editPosts: '24h',
+    allowForward: true,
+    hideSubscribers: false,
+    enableDiscussion: false,
+  });
+  const [settingsSaving, setSettingsSaving] = useState(false);
+
+  const canManage = myRole === 'owner' || myRole === 'admin';
+
+  const load = useCallback(async () => {
+    if (!chatId) return;
+    try {
+      const info = await api.getChatInfo(chatId);
+      setChannelName(info.name ?? '');
+      setChannelDescription(info.description ?? '');
+      setChannelAvatar(info.avatarUrl ?? undefined);
+      setSubscribers(info.memberCount ?? (info.members ?? []).length);
+      setMyRole(info.role ?? '');
+      setAdmins(
+        (info.members ?? [])
+          .filter((m: any) => ['owner', 'admin', 'moderator', 'writer'].includes(m.role))
+          .map((m: any) => ({ id: m.user.id, user: m.user, role: m.role }))
+      );
+      const s = await api.getChatSettings(chatId);
+      setSettings({
+        whoCanWrite: s.settings?.whoCanWrite ?? 'admin',
+        editPosts: s.settings?.editPosts ?? '24h',
+        allowForward: s.settings?.allowForward ?? true,
+        hideSubscribers: s.settings?.hideSubscribers ?? false,
+        enableDiscussion: s.settings?.enableDiscussion ?? false,
+      });
+      if (s.role) setMyRole(s.role);
+    } catch (err: any) {
+      setLoadError(err.message || 'Не удалось загрузить канал');
+    } finally {
+      setLoading(false);
+    }
+  }, [chatId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const handleSaveGeneral = async () => {
     try {
@@ -64,6 +119,36 @@ function ChannelSettingsScreen() {
       alert('Настройки сохранены');
     } catch (err: any) {
       alert(err.message || 'Ошибка сохранения');
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    setSettingsSaving(true);
+    try {
+      await api.updateChatSettings(chatId!, settings as unknown as Record<string, unknown>);
+      alert('Настройки канала сохранены');
+    } catch (err: any) {
+      alert(err.message || 'Ошибка сохранения настроек');
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
+  // Ticket 1796458062 G1: contact → member (POST) → role (PUT). If the
+  // contact is already a subscriber, addMember 409s and we only change role.
+  const handlePickAdmin = async (contact: { userId: string }) => {
+    setShowAdminPicker(false);
+    setShowAddAdmin(false);
+    try {
+      try {
+        await api.addMember(chatId!, contact.userId);
+      } catch (err: any) {
+        if (!String(err.message).toLowerCase().includes('уже')) throw err;
+      }
+      await api.updateChannelAdminRole(chatId!, contact.userId, addAdminRole);
+      await load();
+    } catch (err: any) {
+      alert(err.message || 'Не удалось добавить администратора');
     }
   };
 
@@ -88,10 +173,6 @@ function ChannelSettingsScreen() {
     }
   };
 
-  const handleAddBot = () => {
-    setShowAddBot(true);
-  };
-
   const handleDeleteChannel = async () => {
     if (!confirm('Вы уверены? Канал будет удалён навсегда.')) return;
     try {
@@ -102,7 +183,24 @@ function ChannelSettingsScreen() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="page-container" style={{ textAlign: 'center', padding: '3rem' }}>
+        <div className="spinner" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="page-container" style={{ textAlign: 'center', padding: '3rem' }}>
+        <p style={{ color: 'var(--danger)' }}>{loadError}</p>
+      </div>
+    );
+  }
+
   return (
+    <>
     <div className="page-layout">
       {/* Sidebar */}
       <aside className="settings-sidebar">
@@ -191,21 +289,89 @@ function ChannelSettingsScreen() {
               </button>
             </div>
 
-            {/* Statistics */}
-            <div className="card" style={{ opacity: 0.7, pointerEvents: 'none' }}>
+            {/* ChatSettings (тик. 1796458062 G2): GET/PATCH /api/chats/:id/settings */}
+            <div className="card mb-6">
+              <h3 className="text-lg font-semibold mb-4">Настройки канала</h3>
+
+              <div className="form-group">
+                <label className="form-label">Кто может писать</label>
+                <select
+                  className="form-input"
+                  value={settings.whoCanWrite}
+                  disabled={!canManage}
+                  onChange={(e) => setSettings({ ...settings, whoCanWrite: e.target.value })}
+                >
+                  <option value="admin">Только администраторы</option>
+                  <option value="admin_moderators">Админы и модераторы</option>
+                  <option value="all">Все подписчики</option>
+                </select>
+                {!canManage && (
+                  <span className="text-xs text-muted">Менять может только владелец или админ</span>
+                )}
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Сколько можно редактировать пост</label>
+                <select
+                  className="form-input"
+                  value={settings.editPosts}
+                  disabled={!canManage}
+                  onChange={(e) => setSettings({ ...settings, editPosts: e.target.value })}
+                >
+                  <option value="24h">24 часа</option>
+                  <option value="forever">Всегда</option>
+                  <option value="never">Нельзя</option>
+                </select>
+              </div>
+
+              <div className="form-group form-group--flex">
+                <div className="flex-1">
+                  <label className="form-label">Разрешить пересылку постов</label>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={settings.allowForward}
+                    disabled={!canManage}
+                    onChange={(e) => setSettings({ ...settings, allowForward: e.target.checked })}
+                  />
+                  <span className="switch__slider" />
+                </label>
+              </div>
+
+              <div className="form-group form-group--flex">
+                <div className="flex-1">
+                  <label className="form-label">Скрывать список подписчиков</label>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={settings.hideSubscribers}
+                    disabled={!canManage}
+                    onChange={(e) =>
+                      setSettings({ ...settings, hideSubscribers: e.target.checked })
+                    }
+                  />
+                  <span className="switch__slider" />
+                </label>
+              </div>
+
+              <button
+                className="btn btn--primary"
+                onClick={handleSaveSettings}
+                disabled={!canManage || settingsSaving}
+              >
+                {settingsSaving ? 'Сохранение…' : 'Сохранить настройки'}
+              </button>
+            </div>
+
+            {/* Statistics: подписчики — реальные, посты/охват без источника (MVP3) */}
+            <div className="card" style={{ opacity: 0.7 }}>
               <h3 className="text-lg font-semibold mb-4">Статистика</h3>
               <div className="grid grid--3">
                 <div className="stat-card">
                   <span className="stat-card__value">{subscribers}</span>
                   <span className="stat-card__label">Подписчиков</span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-card__value">89</span>
-                  <span className="stat-card__label">Постов</span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-card__value">4.2K</span>
-                  <span className="stat-card__label">Охват за месяц</span>
                 </div>
               </div>
             </div>
@@ -261,7 +427,7 @@ function ChannelSettingsScreen() {
                         {admin.user.displayName || admin.user.username}
                       </div>
                       <div className="text-xs text-muted">
-                        @{admin.user.username} · {admin.permissions.join(', ')}
+                        @{admin.user.username} · {ROLE_LABELS[admin.role] ?? admin.role}
                       </div>
                     </div>
                   </div>
@@ -272,6 +438,7 @@ function ChannelSettingsScreen() {
                         <select
                           className="form-input form-input--sm"
                           value={admin.role}
+                          disabled={!canManage}
                           onChange={(e) =>
                             handleRoleChange(admin.id, e.target.value as ChannelAdmin['role'])
                           }
@@ -279,6 +446,7 @@ function ChannelSettingsScreen() {
                         >
                           <option value="admin">🔧 Администратор</option>
                           <option value="moderator">🛡️ Модератор</option>
+                          <option value="writer">📝 Писатель</option>
                         </select>
                         <button
                           className="btn btn--danger btn--sm"
@@ -295,7 +463,7 @@ function ChannelSettingsScreen() {
               ))}
             </div>
 
-            {/* Add admin modal */}
+            {/* Add admin modal: роль + выбор контакта (G1) */}
             {showAddAdmin && (
               <>
                 <div className="modal-overlay" onClick={() => setShowAddAdmin(false)} />
@@ -311,18 +479,17 @@ function ChannelSettingsScreen() {
                   </div>
                   <div className="modal__body">
                     <p className="text-muted mb-4">
-                      Введите username для добавления в администраторы.
+                      Выберите роль и контакт — он станет подписчиком канала с этой ролью.
                     </p>
                     <div className="form-group">
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="@username"
-                      />
-                    </div>
-                    <div className="form-group">
                       <label className="form-label">Роль</label>
-                      <select className="form-input">
+                      <select
+                        className="form-input"
+                        value={addAdminRole}
+                        onChange={(e) =>
+                          setAddAdminRole(e.target.value as 'admin' | 'moderator')
+                        }
+                      >
                         <option value="admin">Администратор</option>
                         <option value="moderator">Модератор</option>
                       </select>
@@ -337,16 +504,20 @@ function ChannelSettingsScreen() {
                     </button>
                     <button
                       className="btn btn--primary"
-                      onClick={() => {
-                        alert('Администратор добавлен');
-                        setShowAddAdmin(false);
-                      }}
+                      onClick={() => setShowAdminPicker(true)}
                     >
-                      Добавить
+                      👥 Выбрать контакт
                     </button>
                   </div>
                 </div>
               </>
+            )}
+            {showAdminPicker && (
+              <ContactPickerModal
+                onClose={() => setShowAdminPicker(false)}
+                onPick={handlePickAdmin}
+                title="Выберите администратора"
+              />
             )}
           </div>
         )}
@@ -356,7 +527,7 @@ function ChannelSettingsScreen() {
           <div>
             <div className="flex items-center justify-between mb-6">
               <h1 className="text-2xl font-bold">Бот-команды</h1>
-              <button className="btn btn--primary btn--sm" onClick={handleAddBot}>
+              <button className="btn btn--primary btn--sm" onClick={() => setShowMvp3(true)}>
                 ➕ Добавить бота
               </button>
             </div>
@@ -366,77 +537,11 @@ function ChannelSettingsScreen() {
                 Привяжите бота для автоматической публикации. Бот будет отправлять посты
                 по команде, например: `@botname /publish`.
               </p>
-
-              {botCommands.length === 0 ? (
-                <div className="text-center py-8 text-muted">
-                  <p className="text-lg mb-2">🤖</p>
-                  <p>Боты пока не подключены</p>
-                </div>
-              ) : (
-                botCommands.map((bot, i) => (
-                  <div key={i} className="flex items-center justify-between py-3 border-t border-border">
-                    <div>
-                      <div className="font-semibold">{bot.bot}</div>
-                      <div className="text-xs text-muted">Команда: `{bot.command}`</div>
-                    </div>
-                    <button className="btn btn--danger btn--sm">✕ Отключить</button>
-                  </div>
-                ))
-              )}
+              <div className="text-center py-8 text-muted">
+                <p className="text-lg mb-2">🤖</p>
+                <p>Боты появятся в MVP3</p>
+              </div>
             </div>
-
-            {/* Add bot modal */}
-            {showAddBot && (
-              <>
-                <div className="modal-overlay" onClick={() => setShowAddBot(false)} />
-                <div className="modal modal--sm">
-                  <div className="modal__header">
-                    <span className="modal__title">Добавить бота</span>
-                    <div className="modal__close" onClick={() => setShowAddBot(false)}>
-                      ✕
-                    </div>
-                  </div>
-                  <div className="modal__body">
-                    <p className="text-muted mb-4">
-                      Введите username бота и команду для публикации.
-                    </p>
-                    <div className="form-group">
-                      <label className="form-label">Username бота</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="@botname"
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Команда</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="/publish"
-                      />
-                    </div>
-                  </div>
-                  <div className="modal__footer">
-                    <button
-                      className="btn btn--secondary"
-                      onClick={() => setShowAddBot(false)}
-                    >
-                      Отмена
-                    </button>
-                    <button
-                      className="btn btn--primary"
-                      onClick={() => {
-                        alert('Бот добавлен');
-                        setShowAddBot(false);
-                      }}
-                    >
-                      Добавить
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
           </div>
         )}
 
@@ -459,10 +564,24 @@ function ChannelSettingsScreen() {
                   </p>
                 </div>
                 <label className="switch">
-                  <input type="checkbox" />
+                  <input
+                    type="checkbox"
+                    checked={settings.enableDiscussion}
+                    onChange={(e) =>
+                      setSettings({ ...settings, enableDiscussion: e.target.checked })
+                    }
+                  />
                   <span className="switch__slider" />
                 </label>
               </div>
+
+              <button
+                className="btn btn--primary"
+                onClick={handleSaveSettings}
+                disabled={!canManage || settingsSaving}
+              >
+                {settingsSaving ? 'Сохранение…' : 'Сохранить настройки'}
+              </button>
             </div>
 
             <div className="card">
@@ -474,8 +593,8 @@ function ChannelSettingsScreen() {
                     Все комментарии проходят модерацию перед публикацией
                   </p>
                 </div>
-                <label className="switch">
-                  <input type="checkbox" />
+                <label className="switch" title="Появится в MVP3">
+                  <input type="checkbox" disabled />
                   <span className="switch__slider" />
                 </label>
               </div>
@@ -487,8 +606,8 @@ function ChannelSettingsScreen() {
                     Разрешить подписчикам добавлять ссылки в комментариях
                   </p>
                 </div>
-                <label className="switch">
-                  <input type="checkbox" defaultChecked />
+                <label className="switch" title="Появится в MVP3">
+                  <input type="checkbox" disabled />
                   <span className="switch__slider" />
                 </label>
               </div>
@@ -520,6 +639,40 @@ function ChannelSettingsScreen() {
         )}
       </main>
     </div>
+
+    {/* MVP3 stub modal (G4) */}
+    {showMvp3 && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Окно"
+        onClick={() => setShowMvp3(false)}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 16,
+        }}
+      >
+        <div
+          className="card"
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: 380, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
+        >
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>Функция скоро появится</h3>
+          <p className="text-muted" style={{ margin: '0 0 16px', fontSize: 14 }}>
+            Эта функция появится в MVP3.
+          </p>
+          <button
+            className="btn btn--primary"
+            onClick={() => setShowMvp3(false)}
+            style={{ width: '100%' }}
+          >
+            Понятно
+          </button>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 

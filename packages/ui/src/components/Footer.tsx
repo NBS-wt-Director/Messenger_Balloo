@@ -94,6 +94,14 @@ export function Footer({ links = DEFAULT_FOOTER_LINKS, onCopyrightClick }: Foote
   const leftText = isIdle ? t('footer.slogan' as TranslationKey) : tickerLeft;
   const rightText = isIdle ? tzCity : tickerRight;
   const tickerVariant = tickerMode === 'emergency' ? 'emergency' : 'default';
+  /**
+   * Тик. 1796646000 S15: приходящее уведомление читается буквами (15 с —
+   * NOTIFICATION_TTL_MS в store), а не азбукой Морзе: узор морзе нельзя
+   * прочесть с ходу, а сообщение должно быть понятно сразу. Остальные
+   * режимы (idle-слоган, «Обновление», ЧС) остаются морзе.
+   */
+  const tickerRenderMode: 'morse' | 'letters' =
+    tickerMode === 'notification' ? 'letters' : 'morse';
 
   const isMobile = useFooterMobile();
 
@@ -174,11 +182,16 @@ export function Footer({ links = DEFAULT_FOOTER_LINKS, onCopyrightClick }: Foote
           Копирайт прижат к правому краю (margin-left: auto в chrome.css). */}
       <div className="balloo-footer__row balloo-footer__row--bottom">
         {isMobile ? (
-          <FooterMorseSequence leftText={leftText} rightText={rightText} variant={tickerVariant} />
+          <FooterMorseSequence
+            leftText={leftText}
+            rightText={rightText}
+            variant={tickerVariant}
+            mode={tickerRenderMode}
+          />
         ) : (
           <>
-            <FooterMorseTicker text={leftText} direction="ltr" variant={tickerVariant} />
-            <FooterMorseTicker text={rightText} direction="rtl" variant={tickerVariant} />
+            <FooterMorseTicker text={leftText} direction="ltr" variant={tickerVariant} mode={tickerRenderMode} />
+            <FooterMorseTicker text={rightText} direction="rtl" variant={tickerVariant} mode={tickerRenderMode} />
           </>
         )}
         <div className="balloo-footer__left" ref={leftRef}>

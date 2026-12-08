@@ -15,6 +15,7 @@ import {
   type LoginCodeChannel,
 } from './loginCodeService';
 import { applyInviteOnRegister } from './inviteService';
+import { paths } from '../config/paths';
 import { REGISTRATION_BONUS } from '@balloo/shared';
 
 const prisma = new PrismaClient();
@@ -962,7 +963,22 @@ export const isOAuthProviderConfigured = (provider: string): boolean => {
   return Boolean(process.env[env.clientId] && process.env[env.clientSecret]);
 };
 
-export const getOAuthAuthorizeUrl = (provider: string): string | null => {
+// PKCE (тик. 1796458062 A4, решение Q3 «временно да»): RFC 7636 code_verifier —
+// 43..128 символов из [A-Za-z0-9-._~]. Mail.ru требует code_challenge_method=S256,
+// поэтому verifier случайный, а в authorize URL уходит BASE64URL(SHA256(verifier)).
+export const createPkcePair = (): { codeVerifier: string; codeChallenge: string } => {
+  const codeVerifier = crypto.randomBytes(32).toString('base64url'); // 43 символа
+  const codeChallenge = crypto
+    .createHash('sha256')
+    .update(codeVerifier, 'ascii')
+    .digest('base64url');
+  return { codeVerifier, codeChallenge };
+};
+
+export const getOAuthAuthorizeUrl = (
+  provider: string,
+  pkce?: { codeChallenge: string }
+): string | null => {
   const env = OAUTH_PROVIDER_ENV[provider];
   if (!env) return null;
 
@@ -979,9 +995,20 @@ export const getOAuthAuthorizeUrl = (provider: string): string | null => {
     case 'vk':
       // Классический VK OAuth (oauth.vk.com), scope=email даёт email в ответе
       return `https://oauth.vk.com/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=email&v=5.131`;
-    case 'mailru':
-      // https://api.mail.ru/docs/guides/oauth/sites/
-      return `https://connect.mail.ru/oauth/authorize?client_id=${encodeURIComponent(clientId)}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&scope=userinfo`;
+    case 'mailru': {
+      // connect.mail.ru (legacy-конфиг приложения, решение Q1 — вариант «а»).
+      // scope=userinfo был неверным значением: Mail.ru допускает openid/email/
+      // profile/mail.imap/offline_access, а без openid отвечает 401
+      // («openid — обязательный параметр», docs account.mail.ru, замер 05.12.2026).
+      let url =
+        `https://connect.mail.ru/oauth/authorize?client_id=${encodeURIComponent(clientId)}` +
+        `&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}` +
+        `&scope=${encodeURIComponent('openid email profile')}`;
+      if (pkce?.codeChallenge) {
+        url += `&code_challenge=${encodeURIComponent(pkce.codeChallenge)}&code_challenge_method=S256`;
+      }
+      return url;
+    }
     default:
       return null;
   }
@@ -1021,40 +1048,75 @@ export const exchangeVkCode = async (code: string) => {
 };
 
 // Обмен authorization code на access token (Mail.ru) —
-// POST https://connect.mail.ru/oauth/token (form-urlencoded), см. api.mail.ru/docs
-export const exchangeMailruCode = async (code: string) => {
+// POST https://connect.mail.ru/oauth/token (form-urlencoded), см. api.mail.ru/docs.
+// codeVerifier — PKCE-верификатор из authorize (тик. 1796458062 A4): если он
+// участвовал в authorize, провайдер отвергает обмен без него.
+export const exchangeMailruCode = async (code: string, codeVerifier?: string) => {
+  const body: Record<string, string> = {
+    client_id: process.env.MAILRU_CLIENT_ID || '',
+    client_secret: process.env.MAILRU_CLIENT_SECRET || '',
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: process.env.MAILRU_REDIRECT_URI || '',
+  };
+  if (codeVerifier) body.code_verifier = codeVerifier;
+
   const response = await fetch('https://connect.mail.ru/oauth/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: process.env.MAILRU_CLIENT_ID || '',
-      client_secret: process.env.MAILRU_CLIENT_SECRET || '',
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: process.env.MAILRU_REDIRECT_URI || '',
-    }),
+    body: new URLSearchParams(body),
   });
 
   if (!response.ok) {
-    throw new Error(`Mail.ru token exchange failed: ${response.status}`);
+    // Тело ответа Mail.ru содержит причину (invalid_request / invalid_grant …),
+    // без него причину падения цикла восстановить невозможно — тик. 1796286638
+    // месяцами не мог её найти именно поэтому.
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Mail.ru token exchange failed: ${response.status} ${detail.slice(0, 300)}`);
   }
 
   return (await response.json()) as {
     access_token: string;
-    refresh_token: string;
-    expires_in: number;
-    x_mailru_vid: string;
+    refresh_token?: string;
+    expires_in?: number;
+    x_mailru_vid?: string;
+    sub?: string;
+    id_token?: string;
   };
 };
 
+/**
+ * Идентификатор пользователя Mail.ru. legacy-ответ отдаёт `x_mailru_vid`,
+ * OIDC-ответ — `sub`/`user_id`. Раньше читалось только `x_mailru_vid`, и при
+ * ответе нового формата вход падал с `providerId: undefined` (тик. 1796458062 A2).
+ */
+export const resolveMailruProviderId = (data: {
+  x_mailru_vid?: string | number;
+  sub?: string | number;
+  user_id?: string | number;
+}): string | undefined => {
+  for (const candidate of [data.x_mailru_vid, data.sub, data.user_id]) {
+    if (candidate !== undefined && candidate !== null && String(candidate).trim() !== '') {
+      return String(candidate);
+    }
+  }
+  return undefined;
+};
+
 // Данные пользователя Mail.ru — GET https://oauth.mail.ru/userinfo
-export const getMailruUser = async (accessToken: string) => {
+// Поля зависят от scope: `email` приходит только со scope=email, имя и фото —
+// с profile (замер документации 05.12.2026).
+export const getMailruUser = async (
+  accessToken: string,
+  tokenData?: { x_mailru_vid?: string; sub?: string; id_token?: string }
+) => {
   const response = await fetch(
     `https://oauth.mail.ru/userinfo?access_token=${encodeURIComponent(accessToken)}`
   );
 
   if (!response.ok) {
-    throw new Error(`Mail.ru userinfo failed: ${response.status}`);
+    const detail = await response.text().catch(() => '');
+    throw new Error(`Mail.ru userinfo failed: ${response.status} ${detail.slice(0, 300)}`);
   }
 
   const data = (await response.json()) as {
@@ -1062,12 +1124,73 @@ export const getMailruUser = async (accessToken: string) => {
     first_name?: string;
     last_name?: string;
     name?: string;
+    image?: string;
+    pic?: string;
+    pic_big?: string;
+    user_id?: string | number;
+    x_mailru_vid?: string | number;
+    sub?: string | number;
   };
 
+  // Диагностике «причина не найдена» (тик. 1796286638) мешает то, что ответ
+  // провайдера нигде не фиксировался. Логируем форму ответа (без токенов и без
+  // email целиком) вне прода.
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('[oauth.mailru] userinfo keys:', Object.keys(data).join(','));
+  }
+
+  const providerId = resolveMailruProviderId({
+    x_mailru_vid: data.x_mailru_vid ?? tokenData?.x_mailru_vid,
+    sub: data.sub ?? tokenData?.sub,
+    user_id: data.user_id,
+  });
+  if (!providerId) {
+    throw new Error('Mail.ru userinfo: нет идентификатора пользователя (sub/x_mailru_vid/user_id)');
+  }
+
   return {
+    providerId,
     email: data.email,
-    username: data.name || (data.first_name ? `${data.first_name} ${data.last_name || ''}`.trim() : undefined),
+    username:
+      data.name ||
+      (data.first_name ? `${data.first_name} ${data.last_name || ''}`.trim() : undefined),
+    avatarUrl: data.image || data.pic_big || data.pic || undefined,
   };
+};
+
+/**
+ * Аватар провайдера подтягивается при КАЖДОМ OAuth-входе (требование 5
+ * тик. 1796296946, решение Q4), но не перетирает аватар, загруженный
+ * пользователем. Признак «загружен пользователем» — URL на нашем CDN
+ * (загрузка идёт через POST /api/upload/avatar → cdnUrl()). Ссылки провайдеров
+ * (avatars.yandex.net, *.imgsmail.ru) внешние, поэтому перезаписываются.
+ *
+ * Fail-safe: сбой обновления аватара не должен отменять успешный вход.
+ */
+export const syncOAuthAvatar = async (userId: string, avatarUrl?: string): Promise<void> => {
+  if (!avatarUrl) return;
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarUrl: true },
+    });
+    if (!user || user.avatarUrl === avatarUrl) return;
+
+    const cdnBase = paths.cdn.baseUrl;
+    if (user.avatarUrl && user.avatarUrl.startsWith(cdnBase)) return;
+
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    await prisma.user.update({
+      where: { id: userId },
+      data: { avatarUrl, updatedAt: now },
+    });
+    await prisma.publicProfile.updateMany({
+      where: { userId },
+      data: { avatarUrl, updatedAt: now },
+    });
+  } catch (err) {
+    console.warn('[oauth] Failed to sync provider avatar:', (err as Error).message);
+  }
 };
 
 export const oauthLogin = async (input: OAuthLoginInput) => {
@@ -1195,6 +1318,10 @@ export const oauthLogin = async (input: OAuthLoginInput) => {
         updatedAt: BigInt(Math.floor(Date.now() / 1000)),
       },
     });
+
+    // Тик. 1796296946 (требование 5): вход через OAuth обновляет аватар.
+    // Ранее аватар ставился только при первичном создании аккаунта.
+    await syncOAuthAvatar(user.id, input.avatarUrl);
   }
 
   if (input.deviceInfo) {

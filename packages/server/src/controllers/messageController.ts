@@ -12,6 +12,8 @@ import {
   pinMessage as pinMessageService,
   searchMessages as searchMessagesService,
   getMessageHistory as getMessageHistoryService,
+  forwardMessages as forwardMessagesService,
+  ForwardingDisabledError,
 } from '../services/messageService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { internalError } from '../middleware/errorHandler';
@@ -48,6 +50,7 @@ export const sendMessage = async (req: AuthenticatedRequest, res: Response, next
       'list_active',
       'list_passive',
       'personali',
+      'contact',
       'system',
     ];
 
@@ -71,10 +74,16 @@ export const sendMessage = async (req: AuthenticatedRequest, res: Response, next
   } catch (error: any) {
     if (error.message.includes('не являетесь участником')) {
       res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('Писать в этот чат могут только')) {
+      // whoCanWrite (тик. 1796458062 G2/G3)
+      res.status(403).json({ error: 'Forbidden', message: error.message });
     } else if (error.message.includes('не найдено')) {
       res.status(404).json({ error: 'Not Found', message: error.message });
     } else if (error.message.includes('заблокировали уведомления')) {
       res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не указан id контакта')) {
+      // Тик. 1796458062 E: контакт-вложение без userId — ошибка клиента.
+      res.status(400).json({ error: 'Bad Request', message: error.message });
     } else {
       internalError(res, error, 'messageController.sendMessage');
     }
@@ -460,6 +469,71 @@ export const getAttachmentDetails = async (
       res.status(400).json({ error: 'Bad Request', message: error.message });
     } else {
       internalError(res, error, 'messageController.getAttachmentDetails');
+    }
+  }
+};
+
+// ============================================================
+// POST /api/messages/:id/forward — пересылка одного сообщения
+// POST /api/messages/forward — пересылка нескольких
+// (тик. 1796458062 B)
+// ============================================================
+
+export const forwardMessage = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id } = req.params;
+    const { toChatId } = req.body;
+
+    if (!id || !toChatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'messageId и toChatId обязательны' });
+      return;
+    }
+
+    const results = await forwardMessagesService(userId, [id], [toChatId]);
+    res.status(200).json({ results });
+  } catch (error: any) {
+    if (error instanceof ForwardingDisabledError) {
+      res.status(403).json({
+        error: 'Forwarding disabled',
+        message: error.message,
+        chatId: error.chatId,
+      });
+    } else if (error.message.includes('участником') || error.message.includes('не найдено')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else {
+      internalError(res, error, 'messageController.forwardMessage');
+    }
+  }
+};
+
+export const forwardMessages = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { messageIds, chatIds } = req.body;
+
+    if (!Array.isArray(messageIds) || messageIds.length === 0) {
+      res.status(400).json({ error: 'Bad Request', message: 'messageIds — непустой массив' });
+      return;
+    }
+    if (!Array.isArray(chatIds) || chatIds.length === 0) {
+      res.status(400).json({ error: 'Bad Request', message: 'chatIds — непустой массив' });
+      return;
+    }
+
+    const results = await forwardMessagesService(userId, messageIds, chatIds);
+    res.status(200).json({ results });
+  } catch (error: any) {
+    if (error instanceof ForwardingDisabledError) {
+      res.status(403).json({
+        error: 'Forwarding disabled',
+        message: error.message,
+        chatId: error.chatId,
+      });
+    } else if (error.message.includes('участником') || error.message.includes('не найдено')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else {
+      internalError(res, error, 'messageController.forwardMessages');
     }
   }
 };

@@ -18,6 +18,13 @@ export interface FooterMorseTickerProps {
   direction: 'ltr' | 'rtl';
   /** 'emergency' — красный (ЧС, MVP2) */
   variant?: 'default' | 'emergency';
+  /**
+   * 'letters' — показывать текст БУКВАМИ, а не азбукой Морзе (тикет
+   * 1796646000 S15: «приходящее уведомление показывать буквами 15 секунд,
+   * затем возврат к стандартному состоянию»). Морзе — это узор, который
+   * нельзя прочесть с ходу; уведомление должно читаться сразу.
+   */
+  mode?: 'morse' | 'letters';
 }
 
 type Cell = 'dot' | 'dash' | 'gap' | 'wordgap';
@@ -53,19 +60,67 @@ export function morseRunDuration(text: string): number {
   return durationFor(buildCells(toMorse(text)));
 }
 
-export function FooterMorseTicker({ text, direction, variant = 'default' }: FooterMorseTickerProps) {
+/**
+ * Длительность одного прогона текста буквами.
+ * Экспортировано для тестов; внутренняя логика — 0,18 с на символ,
+ * в диапазоне [6; 24] секунд.
+ */
+export function lettersDuration(text: string): number {
+  const chars = Array.from(text).length;
+  return Math.min(24, Math.max(6, chars * 0.18));
+}
+
+export function FooterMorseTicker({
+  text,
+  direction,
+  variant = 'default',
+  mode = 'morse',
+}: FooterMorseTickerProps) {
+  // Хуки — до любого early return (правило hooks): пустой текст тоже их зовёт.
   const cells = useMemo(() => buildCells(toMorse(text)), [text]);
   const duration = useMemo(() => durationFor(cells), [cells]);
 
-  if (cells.length === 0) return null;
+  if (text.length === 0) return null;
 
   const className = [
     'balloo-footer__ticker',
     `balloo-footer__ticker--${direction}`,
+    mode === 'letters' ? 'balloo-footer__ticker--letters' : '',
     variant === 'emergency' ? 'balloo-footer__ticker--emergency' : '',
   ]
     .filter(Boolean)
     .join(' ');
+
+  if (mode === 'letters') {
+    return (
+      <span className="balloo-footer__ticker-wrap">
+        <span className={className} aria-hidden="true" title={text}>
+          <span
+            className="balloo-footer__ticker-track"
+            style={{ animationDuration: `${lettersDuration(text).toFixed(2)}s` }}
+          >
+            {[0, 1].map((copy) => (
+              <span className="balloo-footer__ticker-run" key={copy}>
+                {Array.from(text).map((ch, i) => (
+                  <span
+                    key={i}
+                    className={`balloo-footer__letter${ch === ' ' ? ' balloo-footer__letter--space' : ''}`}
+                  >
+                    {ch}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </span>
+        </span>
+        <span className="balloo-footer__morse-tip" role="tooltip">
+          {text}
+        </span>
+      </span>
+    );
+  }
+
+  if (cells.length === 0) return null;
 
   return (
     // Обёртка держит подсказку расшифровки (тик. 1795721513): сам тикер имеет
@@ -100,6 +155,8 @@ export interface FooterMorseSequenceProps {
   rightText: string;
   /** 'emergency' — красный (ЧС, MVP2) */
   variant?: 'default' | 'emergency';
+  /** 'letters' — буквы вместо морзе (тикет 1796646000 S15). */
+  mode?: 'morse' | 'letters';
 }
 
 /**
@@ -117,6 +174,7 @@ export function FooterMorseSequence({
   leftText,
   rightText,
   variant = 'default',
+  mode = 'morse',
 }: FooterMorseSequenceProps) {
   const [phase, setPhase] = useState<0 | 1>(0);
   const text = phase === 0 ? leftText : rightText;
@@ -131,10 +189,19 @@ export function FooterMorseSequence({
       if (other) setPhase((p) => (p === 0 ? 1 : 0));
       return;
     }
-    const ms = morseRunDuration(current) * 1000;
+    const ms =
+      (mode === 'letters' ? lettersDuration(current) : morseRunDuration(current)) * 1000;
     const id = setTimeout(() => setPhase((p) => (p === 0 ? 1 : 0)), ms);
     return () => clearTimeout(id);
-  }, [phase, leftText, rightText]);
+  }, [phase, leftText, rightText, mode]);
 
-  return <FooterMorseTicker key={phase} text={text} direction={direction} variant={variant} />;
+  return (
+    <FooterMorseTicker
+      key={phase}
+      text={text}
+      direction={direction}
+      variant={variant}
+      mode={mode}
+    />
+  );
 }

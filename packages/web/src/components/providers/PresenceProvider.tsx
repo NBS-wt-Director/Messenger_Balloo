@@ -24,6 +24,27 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
+    // Тик. 1796646000 S14: push в фоне. Пока вкладка скрыта, пользователь не
+    // видит приложение, но открытый WS сервер считал его «онлайн» и не слал
+    // VAPID-push (messageService отбирает получателей по !isUserOnline).
+    // presence.update(away) переводит статус в неактивный → push уходит; при
+    // возврате на вкладку — снова online, push снова молчит. Тот же статус
+    // значит «отошёл» в списке контактов, отдельный протокол не нужен.
+    //
+    // Слушатель регистрируется ОДИН раз на эффект, а не внутри connect:
+    // connect вызывается на каждое переподключение, и слушателей накопилось бы
+    // по одному на обрыв сокета (дубли кадров presence в онлайне).
+    const onVisibility = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(
+        JSON.stringify({
+          type: 'presence.update',
+          status: document.visibilityState === 'hidden' ? 'away' : 'online',
+        })
+      );
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     const connect = async () => {
       if (cancelled) return;
       try {
@@ -35,6 +56,15 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         const { token } = await response.json();
         const wsUrl = `${API_BASE.replace('http', 'ws')}/ws/?token=${token}`;
         ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+          // Тик. 1796646000 S14: страница могла уйти в фон раньше, чем сокет
+          // поднялся (переподключение при скрытой вкладке) — сразу сообщаем
+          // актуальное состояние, иначе сервер считает пользователя активным.
+          if (document.visibilityState === 'hidden') {
+            ws?.send(JSON.stringify({ type: 'presence.update', status: 'away' }));
+          }
+        };
 
         ws.onmessage = (event) => {
           try {
@@ -80,6 +110,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
       if (ws) ws.close();
     };
   }, [isAuthenticated]);

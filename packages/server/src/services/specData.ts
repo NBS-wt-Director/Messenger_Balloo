@@ -204,7 +204,7 @@ export const SPEC_SCREENS: Record<string, SpecScreen> = {
     description:
       'Список чатов + окно переписки. Пузыри без скруглений, восьмигранные аватарки, реакции, вложения, typing, галочки доставки/прочтения. WebSocket в реальном времени. Главный экран мессенджера.',
     mockupUrl: 'balloo-su/chats.html',
-    status: 'спроектирован',
+    status: 'реализовано',
     docMd: 'balloo-su/chats.md',
     linked: [
       { type: 'api', code: 'GET /chats', label: 'Список чатов (пагинация)' },
@@ -286,9 +286,9 @@ export const SPEC_SCREENS: Record<string, SpecScreen> = {
     nodeIcon: '💬',
     title: 'Профиль',
     description:
-      'Редактирование профиля (avatar, bio, website, socialLinks). Настройки приватности. Активные сессии (устройства).',
+      'Редактирование профиля (avatar, bio, website, socialLinks, никнейм, статус, дата рождения). Настройки приватности. Активные сессии (устройства).',
     mockupUrl: 'balloo-su/profile.html',
-    status: 'спроектирован',
+    status: 'реализовано',
     docMd: 'balloo-su/profile.md',
     linked: [
       { type: 'api', code: 'GET /users/me', label: 'Текущий пользователь' },
@@ -313,9 +313,9 @@ export const SPEC_SCREENS: Record<string, SpecScreen> = {
     nodeIcon: '💬',
     title: 'Настройки',
     description:
-      'Экран настроек: аккаунт, безопасность, уведомления, appearance, язык, приватность, устройства. 13 разделов.',
+      'Экран настроек: аккаунт, безопасность, уведомления (push, звук, вибрация, превью, mute-список), appearance, язык, приватность, устройства. 13 разделов.',
     mockupUrl: 'balloo-su/settings.html',
-    status: 'спроектирован',
+    status: 'в процессе',
     docMd: 'balloo-su/settings.md',
     linked: [
       { type: 'api', code: 'GET /users/me', label: 'Данные пользователя' },

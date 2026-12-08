@@ -621,6 +621,29 @@ body {
   background: var(--danger);
 }
 
+/* Буквы уведомления (тик. 1796646000 S15): тот же бегущий трек, что у
+   морзе, но читаемый текст. Приходящее уведомление показывается буквами
+   15 с (NOTIFICATION_TTL_MS), затем тикер возвращается к морзе. */
+.balloo-footer__ticker--letters {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.balloo-footer__letter {
+  display: inline-block;
+  flex-shrink: 0;
+  color: var(--accent);
+  white-space: pre;
+}
+
+.balloo-footer__letter--space {
+  width: 5px;
+}
+
+.balloo-footer__ticker--emergency .balloo-footer__letter {
+  color: var(--danger);
+}
+
 /* Две одинаковые копии паттерна (2×W): сдвиг на 50% = ровно одна копия,
    поэтому петля бесшовная. */
 @keyframes balloo-morse-to-center-left {

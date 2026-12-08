@@ -15,11 +15,16 @@ export { Topbar } from './components/Topbar';
 export { TopbarMenu, DEFAULT_TOPBAR_ITEMS } from './components/TopbarMenu';
 export type { TopbarMenuItem } from './components/TopbarMenu';
 export { Footer, DEFAULT_FOOTER_LINKS } from './components/Footer';
-export { FooterMorseTicker, FooterMorseSequence, morseRunDuration } from './components/FooterMorseTicker';
+export {
+  FooterMorseTicker,
+  FooterMorseSequence,
+  morseRunDuration,
+  lettersDuration,
+} from './components/FooterMorseTicker';
 // Единые шапка+подвал для отдельных SPA-узлов без своего MainLayout (U1)
 export { StandaloneChrome } from './components/StandaloneChrome';
 export type { StandaloneChromeProps } from './components/StandaloneChrome';
-export { useFooterTickerStore } from './store/footerTickerStore';
+export { useFooterTickerStore, NOTIFICATION_TTL_MS } from './store/footerTickerStore';
 export { toMorse, MORSE_TIMING } from './lib/morse';
 export { detectTimeZone, tzOffsetHours, formatTimeZoneCity } from './lib/locale';
 export type { FooterLink } from './components/Footer';

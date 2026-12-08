@@ -55,6 +55,66 @@ interface CreateChatInput {
   memberIds?: string[];
 }
 
+/**
+ * Chat «Заметки» — self-chat (type=direct, единственный участник = пользователь).
+ * Идемпотентен: повторный вызов возвращает существующий чат.
+ */
+export const getOrCreateNotesChat = async (userId: string) => {
+  const now = BigInt(Math.floor(Date.now() / 1000));
+
+  const existing = await prisma.chat.findFirst({
+    where: {
+      type: 'direct',
+      name: '📝 Заметки',
+      members: { some: { userId } },
+    },
+    include: { members: true },
+  });
+
+  if (existing) {
+    return {
+      id: existing.id,
+      type: existing.type,
+      name: existing.name,
+      avatarUrl: existing.avatarUrl,
+      createdAt: existing.createdAt,
+      updatedAt: existing.updatedAt,
+      memberCount: existing.members.length,
+    };
+  }
+
+  const chat = await prisma.chat.create({
+    data: {
+      type: 'direct',
+      name: '📝 Заметки',
+      createdAt: now,
+      updatedAt: now,
+      members: {
+        create: {
+          userId,
+          role: 'owner',
+          joinedAt: now,
+          lastRead: now,
+          unread: 0,
+          pinned: true,
+          muted: false,
+        },
+      },
+    },
+    include: { members: true },
+  });
+
+  return {
+    id: chat.id,
+    type: chat.type,
+    name: chat.name,
+    avatarUrl: chat.avatarUrl,
+    createdAt: chat.createdAt,
+    updatedAt: chat.updatedAt,
+    memberCount: chat.members.length,
+  };
+};
+
 export const createChat = async (ownerId: string, input: CreateChatInput) => {
   const now = BigInt(Math.floor(Date.now() / 1000));
 
@@ -63,7 +123,13 @@ export const createChat = async (ownerId: string, input: CreateChatInput) => {
   // взят из callService.ts (там direct-чат создаётся при звонке).
   if (input.type === 'direct') {
     const peerId = input.memberIds?.[0];
-    if (!peerId || peerId === ownerId) {
+
+    // Self-chat → notes chat (чат с самим собой)
+    if (peerId === ownerId) {
+      return getOrCreateNotesChat(ownerId);
+    }
+
+    if (!peerId) {
       throw new Error('Для личного чата нужен ровно один собеседник');
     }
 
@@ -753,6 +819,8 @@ export const joinByInvite = async (chatId: string, userId: string) => {
 interface CreateInviteLinkInput {
   maxUses?: number | null;
   expiresAt?: number | null;
+  /** «Добавлять приглашённых в контакты создателя» (тик. 1796646000 J2). */
+  addToContacts?: boolean;
 }
 
 export const createInviteLink = async (chatId: string, creatorId: string, input: CreateInviteLinkInput) => {
@@ -786,6 +854,9 @@ export const createInviteLink = async (chatId: string, creatorId: string, input:
       maxUses: input.maxUses ?? null,
       expiresAt: input.expiresAt ?? null,
       usedCount: 0,
+      // Тик. 1796646000 J2: флаг «в контакты» должен сохраняться и для ссылок
+      // из панели чата/настроек группы, а не только для /invites.
+      addToContacts: input.addToContacts ?? false,
       createdAt: BigInt(Math.floor(Date.now() / 1000)),
     },
   });
@@ -798,8 +869,32 @@ export const createInviteLink = async (chatId: string, creatorId: string, input:
     maxUses: inviteLink.maxUses,
     expiresAt: inviteLink.expiresAt,
     usedCount: inviteLink.usedCount,
+    addToContacts: inviteLink.addToContacts,
     createdAt: inviteLink.createdAt,
   };
+};
+
+/**
+ * Mute чата для текущего пользователя (тик. 1796458062 C4, решение Q8).
+ * Пишет UserChat.muted — своему участнику, роль не требуется. Mute гасит
+ * уведомления, но не право писать.
+ */
+export const setChatMuted = async (chatId: string, userId: string, muted: boolean) => {
+  const membership = await prisma.userChat.findUnique({
+    where: { userId_chatId: { userId, chatId } },
+    select: { id: true },
+  });
+
+  if (!membership) {
+    throw new Error('Вы не являетесь участником этого чата');
+  }
+
+  await prisma.userChat.update({
+    where: { userId_chatId: { userId, chatId } },
+    data: { muted },
+  });
+
+  return { chatId, muted };
 };
 
 export const leaveChat = async (chatId: string, userId: string) => {
@@ -818,4 +913,124 @@ export const leaveChat = async (chatId: string, userId: string) => {
   });
 
   return { message: 'Вы вышли из чата' };
+};
+
+// ============================================================
+// Настройки чата/канала (тик. 1796458062 G2)
+// ============================================================
+
+/**
+ * Значения по умолчанию для чатов, у которых строки ChatSettings нет вовсе
+ * (таких большинство: до этого тикета таблица не читалась нигде, кроме
+ * проверки allowMessages в ws/handlers и allowForward при пересылке).
+ */
+export const CHAT_SETTINGS_DEFAULTS = {
+  allowMessages: true,
+  allowMedia: true,
+  allowPolls: true,
+  allowStories: false,
+  requiredApprove: false,
+  requireRules: false,
+  rulesText: null as string | null,
+  whoCanWrite: 'all',
+  editPosts: '24h',
+  allowForward: true,
+  hideSubscribers: false,
+  enableDiscussion: false,
+};
+
+const WHO_CAN_WRITE = ['admin', 'admin_moderators', 'all'];
+const EDIT_POSTS = ['24h', 'forever', 'never'];
+
+export interface ChatSettingsPatch {
+  allowMessages?: boolean;
+  allowMedia?: boolean;
+  allowPolls?: boolean;
+  allowStories?: boolean;
+  requiredApprove?: boolean;
+  requireRules?: boolean;
+  rulesText?: string | null;
+  whoCanWrite?: string;
+  editPosts?: string;
+  allowForward?: boolean;
+  hideSubscribers?: boolean;
+  enableDiscussion?: boolean;
+}
+
+/**
+ * Настройки чата: читать может любой участник, менять — owner/admin
+ * (та же проверка роли, что у updateChat/updateMemberRole).
+ */
+export const getChatSettings = async (chatId: string, userId: string) => {
+  const role = await getUserRoleInChat(userId, chatId);
+  if (!role) throw new Error('Чат не найден');
+
+  const row = await prisma.chatSettings.findUnique({ where: { chatId } });
+  return {
+    settings: {
+      ...CHAT_SETTINGS_DEFAULTS,
+      ...(row
+        ? {
+            allowMessages: row.allowMessages,
+            allowMedia: row.allowMedia,
+            allowPolls: row.allowPolls,
+            allowStories: row.allowStories,
+            requiredApprove: row.requiredApprove,
+            requireRules: row.requireRules,
+            rulesText: row.rulesText,
+            whoCanWrite: row.whoCanWrite ?? CHAT_SETTINGS_DEFAULTS.whoCanWrite,
+            editPosts: row.editPosts ?? CHAT_SETTINGS_DEFAULTS.editPosts,
+            allowForward: row.allowForward,
+            hideSubscribers: row.hideSubscribers,
+            enableDiscussion: row.enableDiscussion,
+          }
+        : {}),
+    },
+    role,
+  };
+};
+
+/** Partial-merge: обновляются только присланные поля. */
+export const updateChatSettings = async (
+  chatId: string,
+  userId: string,
+  patch: ChatSettingsPatch
+) => {
+  const role = await getUserRoleInChat(userId, chatId);
+  if (!role) throw new Error('Чат не найден');
+  if (!['owner', 'admin'].includes(role)) {
+    throw new Error('Только владелец или админ может менять настройки');
+  }
+
+  if (patch.whoCanWrite !== undefined && !WHO_CAN_WRITE.includes(patch.whoCanWrite)) {
+    throw new Error(`whoCanWrite должен быть: ${WHO_CAN_WRITE.join(', ')}`);
+  }
+  if (patch.editPosts !== undefined && !EDIT_POSTS.includes(patch.editPosts)) {
+    throw new Error(`editPosts должен быть: ${EDIT_POSTS.join(', ')}`);
+  }
+
+  const data = {
+    ...(patch.allowMessages !== undefined && { allowMessages: patch.allowMessages }),
+    ...(patch.allowMedia !== undefined && { allowMedia: patch.allowMedia }),
+    ...(patch.allowPolls !== undefined && { allowPolls: patch.allowPolls }),
+    ...(patch.allowStories !== undefined && { allowStories: patch.allowStories }),
+    ...(patch.requiredApprove !== undefined && { requiredApprove: patch.requiredApprove }),
+    ...(patch.requireRules !== undefined && { requireRules: patch.requireRules }),
+    ...(patch.rulesText !== undefined && { rulesText: patch.rulesText }),
+    ...(patch.whoCanWrite !== undefined && { whoCanWrite: patch.whoCanWrite }),
+    ...(patch.editPosts !== undefined && { editPosts: patch.editPosts }),
+    ...(patch.allowForward !== undefined && { allowForward: patch.allowForward }),
+    ...(patch.hideSubscribers !== undefined && { hideSubscribers: patch.hideSubscribers }),
+    ...(patch.enableDiscussion !== undefined && { enableDiscussion: patch.enableDiscussion }),
+  };
+
+  // У ChatSettings нет createdAt/updatedAt (в отличие от большинства моделей) —
+  // upsert пишет только сами поля настроек.
+  await prisma.chatSettings.upsert({
+    where: { chatId },
+    update: data,
+    create: { chatId, ...data },
+  });
+
+  return getChatSettings(chatId, userId);
 };

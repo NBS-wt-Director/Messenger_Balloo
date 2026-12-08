@@ -11,8 +11,13 @@ import {
   joinByInvite as joinByInviteService,
   createInviteLink as createInviteLinkService,
   leaveChat as leaveChatService,
+  setChatMuted as setChatMutedService,
+  getChatSettings as getChatSettingsService,
+  updateChatSettings as updateChatSettingsService,
+  getOrCreateNotesChat,
 } from '../services/chatService';
 import { getChatAttachments as getChatAttachmentsService } from '../services/messageService';
+import { ensureMutualContacts } from '../services/userService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { internalError } from '../middleware/errorHandler';
 
@@ -27,9 +32,10 @@ export const createChat = async (req: AuthenticatedRequest, res: Response, next:
       return;
     }
     // Личный чат (тик. 1795369072): имя не требуется, нужен ровно один
-    // собеседник в memberIds.
+    // собеседник в memberIds. memberIds[0] === userId — self-chat → «Заметки»
+    // (обрабатывается в service).
     if (type === 'direct') {
-      if (!Array.isArray(memberIds) || memberIds.length !== 1 || memberIds[0] === userId) {
+      if (!Array.isArray(memberIds) || memberIds.length !== 1) {
         res.status(400).json({ error: 'Bad Request', message: 'Для личного чата нужен ровно один собеседник' });
         return;
       }
@@ -117,6 +123,20 @@ export const getChats = async (req: AuthenticatedRequest, res: Response, next: N
     res.json(result);
   } catch (error: any) {
     internalError(res, error, 'chatController.getChats');
+  }
+};
+
+// ============================================================
+// GET /api/chats/notes — чат «Заметки» (self-chat)
+// ============================================================
+
+export const getNotesChat = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const chat = await getOrCreateNotesChat(userId);
+    res.json(chat);
+  } catch (error: any) {
+    internalError(res, error, 'chatController.getNotesChat');
   }
 };
 
@@ -247,6 +267,11 @@ export const joinByInvite = async (req: AuthenticatedRequest, res: Response, nex
       return;
     }
     const result = await joinByInviteService(inviteLinkData.chatId, userId);
+    // Тик. 1796646000 J3: мобильный путь joinByInvite должен уважать addToContacts,
+    // как это делает processAcceptance в inviteService.
+    if (inviteLinkData.addToContacts) {
+      ensureMutualContacts(inviteLinkData.creatorId, userId);
+    }
     res.json(result);
   } catch (error: any) {
     if (error.message.includes('не найден') || error.message.includes('Ссылка не найдена')) {
@@ -265,7 +290,7 @@ export const createInviteLink = async (req: AuthenticatedRequest, res: Response,
   try {
     const userId = req.user!.id;
     const { id: chatId } = req.params;
-    const { maxUses, expiresAt } = req.body;
+    const { maxUses, expiresAt, addToContacts } = req.body;
     if (!chatId) {
       res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
       return;
@@ -273,6 +298,7 @@ export const createInviteLink = async (req: AuthenticatedRequest, res: Response,
     const result = await createInviteLinkService(chatId, userId, {
       maxUses: maxUses !== undefined ? parseInt(String(maxUses), 10) || null : null,
       expiresAt: expiresAt !== undefined ? parseInt(String(expiresAt), 10) || null : null,
+      addToContacts: !!addToContacts,
     });
     res.status(201).json(result);
   } catch (error: any) {
@@ -303,6 +329,88 @@ export const leaveChat = async (req: AuthenticatedRequest, res: Response, next: 
       res.status(400).json({ error: 'Bad Request', message: error.message });
     } else {
       internalError(res, error, 'chatController.leaveChat');
+    }
+  }
+};
+
+// ============================================================
+// PATCH /api/chats/:id/mute — заглушить/разоглушить чат (тик. 1796458062 C4)
+// Тело: { muted: boolean }. Пишет UserChat.muted своему участнику.
+// ============================================================
+
+export const setChatMuted = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    const { muted } = req.body;
+
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+    if (typeof muted !== 'boolean') {
+      res.status(400).json({ error: 'Bad Request', message: 'Поле muted обязательно (boolean)' });
+      return;
+    }
+
+    const result = await setChatMutedService(chatId, userId, muted);
+    res.json(result);
+  } catch (error: any) {
+    if (error.message.includes('не являетесь участником')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.setChatMuted');
+    }
+  }
+};
+
+// ============================================================
+// Настройки чата/канала (тик. 1796458062 G2)
+// GET   /api/chats/:id/settings — любой участник
+// PATCH /api/chats/:id/settings — owner/admin (частичное обновление)
+// ============================================================
+
+export const getChatSettings = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+    res.json(await getChatSettingsService(chatId, userId));
+  } catch (error: any) {
+    if (error.message.includes('не найден')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.getChatSettings');
+    }
+  }
+};
+
+export const updateChatSettings = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+    const patch = req.body?.settings ?? req.body;
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      res.status(400).json({ error: 'Bad Request', message: 'Тело — объект с полями настроек' });
+      return;
+    }
+    res.json(await updateChatSettingsService(chatId, userId, patch));
+  } catch (error: any) {
+    if (error.message.includes('Только владелец или админ')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не найден')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('должен быть')) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.updateChatSettings');
     }
   }
 };
@@ -353,9 +461,11 @@ export const updateMemberRole = async (req: AuthenticatedRequest, res: Response,
     const { id: chatId, userId: memberUserId } = req.params;
     const { role } = req.body;
 
-    const validRoles = ['owner', 'admin', 'moderator', 'member'];
+    // writer (тик. 1796458062 G3, решение Q14): пишет всегда, даже когда
+    // whoCanWrite ограничивает постинг, но не получает прав управления.
+    const validRoles = ['owner', 'admin', 'moderator', 'writer', 'member'];
     if (!role || !validRoles.includes(role)) {
-      res.status(400).json({ error: 'Bad Request', message: 'role должен быть: owner, admin, moderator, member' });
+      res.status(400).json({ error: 'Bad Request', message: 'role должен быть: owner, admin, moderator, writer, member' });
       return;
     }
 

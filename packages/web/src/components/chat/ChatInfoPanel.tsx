@@ -84,11 +84,13 @@ export const ChatInfoPanel: React.FC<ChatInfoPanelProps> = ({
 }) => {
   const [inviteUrl, setInviteUrl] = useState('');
   const [inviteBusy, setInviteBusy] = useState(false);
+  // Тик. 1796646000 J2: «в контакты» для ссылок из панели чата
+  const [inviteAddToContacts, setInviteAddToContacts] = useState(true);
 
   const handleCreateInvite = async () => {
     setInviteBusy(true);
     try {
-      const res = await api.createInviteLink(chat.id);
+      const res = await api.createInviteLink(chat.id, undefined, undefined, inviteAddToContacts);
       setInviteUrl(res.url || `https://balloo.su/#/join/${res.code}`);
     } catch {
       /* ошибка показана не будет — кнопка останется «Создать ссылку» */
@@ -250,6 +252,21 @@ export const ChatInfoPanel: React.FC<ChatInfoPanelProps> = ({
                 </button>
               )}
             </div>
+            {/* Тик. 1796646000 J2: флаг «в контакты» для ссылки из панели чата.
+                По умолчанию включён — как в макете invites.html (#modal-create-invite). */}
+            {!inviteUrl && (
+              <label
+                className="form-checkbox"
+                style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px', cursor: 'pointer', fontSize: '12px' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={inviteAddToContacts}
+                  onChange={(e) => setInviteAddToContacts(e.target.checked)}
+                />
+                <span>Добавлять приглашённых в мои контакты</span>
+              </label>
+            )}
           </div>
         )}
 

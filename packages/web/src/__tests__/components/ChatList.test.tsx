@@ -76,9 +76,11 @@ describe('ChatList (P34: редизайн по mockups/balloo-su/chats.html)', (
     ).toBeInTheDocument();
   });
 
-  it('renders "Новая группа" quick-action button', () => {
+  it('renders quick-action buttons: чат, заметки, группа', () => {
     renderChatList();
-    expect(screen.getByText('👥 Новая группа')).toBeInTheDocument();
+    expect(screen.getByText('✏️ Чат')).toBeInTheDocument();
+    expect(screen.getByText('📝 Заметки')).toBeInTheDocument();
+    expect(screen.getByText('👥 Группа')).toBeInTheDocument();
   });
 
   it('renders "Звонки" link with missed-calls badge', () => {

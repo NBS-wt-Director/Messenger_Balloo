@@ -18,6 +18,7 @@ import {
   attachmentTypeLabel,
   type PollData,
   type ListData,
+  type ContactData,
 } from './attachmentTypes';
 
 interface MessageBubbleProps {
@@ -32,6 +33,19 @@ interface MessageBubbleProps {
   onRespondAttachment?: (attachmentId: string, itemIndex: number) => void;
   /** Тик. 1796027870 A4: открыть подробности интерактивного вложения. */
   onShowAttachmentDetails?: (attachmentId: string) => void;
+  /** Тик. 1796458062 B3: включить режим выделения сообщений для пересылки. */
+  selectionMode?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (message: MessageWithSender) => void;
+  /** Тик. 1796458062 E: кнопка «Написать» на карточке контакта → открыть/создать direct-чат. */
+  onCreateChat?: (contact: { userId: string }) => void;
+  /**
+   * Тик. 1796583994 пункт 4: «Ответить лично» — сообщение пересылается автору
+   * в личную переписку (создаётся, если её ещё нет).
+   */
+  onReplyPrivately?: (message: MessageWithSender) => void;
+  /** Тип чата: 'group' — показывать кнопку «Написать» на чужих сообщениях. */
+  chatType?: string;
 }
 
 /** Вложения сообщения: сервер отдаёт массив, legacy — одиночный объект. */
@@ -81,12 +95,21 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
   onFileView,
   onRespondAttachment,
   onShowAttachmentDetails,
+  selectionMode,
+  selected,
+  onToggleSelect,
+  onCreateChat,
+  onReplyPrivately,
+  chatType,
 }) => {
   const { t } = useI18n();
   const [showActions, setShowActions] = useState(false);
   const [showEditHistory, setShowEditHistory] = useState(false);
   // Раскрыт ли collapsible-блок вложений (макет chats.html:245-255)
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  // Тик. 1796458062 B4: подробности пересылки (кто, откуда, когда) — по клику
+  // на метку, чтобы не перегружать пузырь (решение Q4).
+  const [showForwardDetails, setShowForwardDetails] = useState(false);
   // Тик. 1796027870 B6: чтобы подсветить «свою» реакцию, нужен id текущего
   // пользователя — раньше класс --mine ставился любому совпадению эмодзи.
   const currentUserId = useAuthStore((s) => s.user?.id) ?? null;
@@ -280,6 +303,82 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
     const totalResponses = responses.total || 0;
     const showPercentages = (att.type === 'poll' || att.type === 'quiz') && totalResponses > 0;
 
+    // Тик. 1796458062 E: карточка контакта (решение Q11) — аватар + имя +
+    // @username + «Написать». Данные — снапшот из att.data, поэтому карточка
+    // рисуется и остаётся кликабельной даже после удаления аккаунта.
+    if (att.type === 'contact') {
+      const c = (att.data || {}) as Partial<ContactData>;
+      const name = c.displayName || c.username || 'Контакт';
+      const initials = name
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase())
+        .join('')
+        .slice(0, 2);
+      return (
+        <div
+          className="message__nonfile"
+          data-testid="nonfile-contact"
+          style={{
+            marginTop: 6,
+            border: '1px solid var(--border-color)',
+            background: 'var(--bg-secondary)',
+            padding: '10px 12px',
+            maxWidth: 320,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <span
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: '50%',
+              background: 'var(--bg-tertiary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 13,
+              fontWeight: 600,
+              flexShrink: 0,
+              overflow: 'hidden',
+            }}
+          >
+            {c.avatarUrl ? (
+              <img src={c.avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              initials || '?'
+            )}
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span
+              style={{
+                display: 'block',
+                fontSize: 14,
+                fontWeight: 600,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {name}
+            </span>
+            {c.username && <span className="text-xs text-muted">@{c.username}</span>}
+          </span>
+          {onCreateChat && c.userId && (
+            <button
+              className="btn btn--primary btn--sm"
+              style={{ flexShrink: 0 }}
+              onClick={() => onCreateChat({ userId: c.userId! })}
+            >
+              Написать
+            </button>
+          )}
+        </div>
+      );
+    }
+
     const handleItemClick = (index: number) => {
       if (!responses.interactive || !att.id) return;
       onRespondAttachment?.(att.id, index);
@@ -469,13 +568,57 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
       className={`message ${isOwn ? 'message--sender' : 'message--receiver'}`}
       onMouseEnter={() => setShowActions(true)}
       onMouseLeave={() => setShowActions(false)}
+      onClick={selectionMode ? () => onToggleSelect?.(message) : undefined}
+      style={
+        selectionMode
+          ? { cursor: 'pointer', opacity: selected ? 1 : 0.72, outline: selected ? '2px solid var(--accent)' : 'none', outlineOffset: 2 }
+          : undefined
+      }
     >
+      {/* Чекбокс выделения — только в режиме пересылки нескольких сообщений */}
+      {selectionMode && (
+        <span
+          aria-hidden
+          style={{
+            alignSelf: 'center',
+            width: 20,
+            height: 20,
+            marginRight: 6,
+            flexShrink: 0,
+            borderRadius: '50%',
+            border: '2px solid var(--accent)',
+            background: selected ? 'var(--accent)' : 'transparent',
+            color: '#fff',
+            fontSize: 12,
+            lineHeight: '16px',
+            textAlign: 'center',
+          }}
+        >
+          {selected ? '✓' : ''}
+        </span>
+      )}
       <div className="message__bubble">
         {/* Header: время + теги */}
         <div className="message__header">
           <span>{time}</span>
-          {message.forwarded && (
-            <span className="message__header-tag message__header-tag--forwarded">↩ Переслано</span>
+          {/* Пересылка (тик. 1796458062 B, Q4): по умолчанию «от кого и из
+              какого чата», подробности (время) — по клику. */}
+          {message.forwardedFrom ? (
+            <button
+              type="button"
+              className="message__header-tag message__header-tag--forwarded"
+              title="Подробности пересылки"
+              onClick={() => setShowForwardDetails((v) => !v)}
+              style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer' }}
+            >
+              ↩ Переслано от{' '}
+              {message.forwardedFrom.sender.displayName || message.forwardedFrom.sender.username || 'неизвестного'}
+              {message.forwardedFrom.chatName ? ` · ${message.forwardedFrom.chatName}` : ''}
+            </button>
+          ) : (
+            message.forwarded && (
+              <span className="message__header-tag message__header-tag--forwarded">↩ Переслано</span>
+            )
           )}
           {message.ai && <span className="message__header-tag message__header-tag--ai">🤖 ИИ</span>}
           {message.autoReply && (
@@ -492,6 +635,30 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
             </span>
           )}
         </div>
+
+        {/* Подробности пересылки (тик. 1796458062 B4, решение Q4) */}
+        {showForwardDetails && message.forwardedFrom && (
+          <div
+            className="text-xs text-muted"
+            style={{
+              padding: '6px 8px',
+              margin: '4px 0',
+              background: 'var(--bg-tertiary)',
+              borderRadius: 6,
+            }}
+          >
+            <div>
+              От: {message.forwardedFrom.sender.displayName || message.forwardedFrom.sender.username || 'неизвестный'}
+              {message.forwardedFrom.sender.username ? ` (@${message.forwardedFrom.sender.username})` : ''}
+            </div>
+            <div>Из чата: {message.forwardedFrom.chatName || 'недоступен'}</div>
+            {message.forwardedFrom.at ? (
+              <div>
+                Когда: {new Date(Number(message.forwardedFrom.at) * 1000).toLocaleString('ru-RU')}
+              </div>
+            ) : null}
+          </div>
+        )}
 
         {/* Reply quote */}
         {message.replyTo && (
@@ -541,6 +708,27 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
             </button>
             {!isOwn && (
               <button className="message__action-btn" title="Переслать" onClick={() => onForward?.(message)}>📤</button>
+            )}
+            {!isOwn && chatType === 'group' && onCreateChat && message.sender?.id && (
+              <button
+                className="message__action-btn"
+                title="Написать"
+                onClick={() => onCreateChat({ userId: message.sender!.id })}
+              >
+                💬
+              </button>
+            )}
+            {/* Тик. 1796583994 пункт 4: «Ответить лично» — исходное сообщение
+                пересылается автору в личную переписку, чат создаётся, если его
+                нет, и ответ печатается уже там (с цитатой на копию). */}
+            {!isOwn && chatType === 'group' && onReplyPrivately && message.sender?.id && (
+              <button
+                className="message__action-btn"
+                title="Ответить лично"
+                onClick={() => onReplyPrivately(message)}
+              >
+                ↩️
+              </button>
             )}
             {isOwn && (
               <button

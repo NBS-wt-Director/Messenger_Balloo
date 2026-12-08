@@ -9,8 +9,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 interface InvitePreview {
   code: string;
@@ -84,8 +83,7 @@ export default function JoinInviteScreen() {
   };
 
   return (
-    <div className="app-shell">
-      <AppTopbar />
+    <PageChrome>
       <div className="page-container" style={{ maxWidth: '560px', margin: '0 auto', padding: '24px 16px' }}>
         {loading ? (
           <p style={{ textAlign: 'center', padding: '40px' }}>Загрузка приглашения…</p>
@@ -176,7 +174,6 @@ export default function JoinInviteScreen() {
           </div>
         ) : null}
       </div>
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

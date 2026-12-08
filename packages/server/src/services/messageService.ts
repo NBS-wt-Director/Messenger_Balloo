@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { roomManager } from '../ws/room-manager';
 import { serializeWsMessage } from '../ws/types';
-import { sendVapidPushToUsers } from './pushService';
+import { sendVapidPushToUsers, buildMessagePushPayload } from './pushService';
 import { notifyUser } from './notificationService';
 // Тик. 1795894524: ответы на не-файловые вложения (активный список и др.).
 // Импорт типизирован через `import type` только для форм — сами функции нужны
@@ -34,6 +34,15 @@ export interface SendMessageInput {
     | 'system';
   content?: string;
   replyToId?: string;
+  /**
+   * Пересылка (тик. 1796458062 B): исходное сообщение-источник. Заполняется
+   * только сервером из forwardMessages — клиент не может подделать источник.
+   */
+  forwardedFrom?: {
+    userId: string;
+    chatId: string;
+    at: number;
+  };
   attachments?: Array<{
     type: string;
     url?: string;
@@ -96,16 +105,37 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
   // Проверка существования чата и принадлежности пользователя
   const membership = await prisma.userChat.findUnique({
     where: { userId_chatId: { userId, chatId: input.chatId } },
-    select: { role: true, muted: true },
+    select: { role: true },
   });
 
   if (!membership) {
     throw new Error('Вы не являетесь участником этого чата');
   }
 
-  // Проверка, не замучен ли чат
-  if (membership.muted) {
-    throw new Error('Вы заблокировали уведомления в этом чате');
+  // Тик. 1796458062 C5 (решение Q8): mute гасит УВЕДОМЛЕНИЯ, а не возможность
+  // писать. Прежде здесь бросалось «Вы заблокировали уведомления в этом чате»,
+  // и замьЮченный чат становился недоступен для отправки сообщений.
+
+  // Кто может писать (тик. 1796458062 G2/G3): ChatSettings.whoCanWrite.
+  // Строки настроек у большинства чатов нет — тогда пишем по умолчанию 'all',
+  // поведение прежнее. Подроль writer (Q14) пишет при любом значении: это её
+  // смысл, при этом управлением она не владеет (проверки owner/admin её не
+  // пускают).
+  const chatSettingsRow = await prisma.chatSettings.findUnique({
+    where: { chatId: input.chatId },
+    select: { whoCanWrite: true },
+  });
+  const whoCanWrite = chatSettingsRow?.whoCanWrite ?? 'all';
+  if (whoCanWrite !== 'all' && membership.role !== 'writer') {
+    const writers =
+      whoCanWrite === 'admin'
+        ? ['owner', 'admin']
+        : whoCanWrite === 'admin_moderators'
+          ? ['owner', 'admin', 'moderator']
+          : null;
+    if (writers && !writers.includes(membership.role)) {
+      throw new Error('Писать в этот чат могут только администраторы');
+    }
   }
 
   // Проверка replyTo
@@ -115,6 +145,18 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
     });
     if (!replyTo || replyTo.chatId !== input.chatId) {
       throw new Error('Сообщение для ответа не найдено');
+    }
+  }
+
+  // Вложения «Контакт» (тик. 1796458062 E): данные — СНАПШОТ (userId + имя +
+  // ник + аватар), поэтому карточка в чате переживает удаление аккаунта.
+  // Проверяем только форму: без userId карточка нерабочая, а Prisma принял бы
+  // любой JSON и ошибка всплыла бы только на клиенте.
+  for (const att of input.attachments ?? []) {
+    if (att.type !== 'contact') continue;
+    const userIdValue = (att.data as Record<string, unknown> | undefined)?.userId;
+    if (typeof userIdValue !== 'string' || userIdValue.trim() === '') {
+      throw new Error('Вложение «Контакт»: не указан id контакта');
     }
   }
 
@@ -145,6 +187,10 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
       status: 'sent',
       createdAt: now,
       updatedAt: now,
+      // Пересылка: источник проставляется только из forwardMessages (см. ниже).
+      forwardedFromUserId: input.forwardedFrom?.userId ?? null,
+      forwardedFromChatId: input.forwardedFrom?.chatId ?? null,
+      forwardedAt: input.forwardedFrom ? BigInt(input.forwardedFrom.at) : null,
     },
     include: {
       sender: {
@@ -186,6 +232,25 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
     data: { updatedAt: now },
   });
 
+  // Метка пересылки в realtime: кто и откуда (см. payload.forwardedFrom ниже).
+  const [forwardedSourceUser, forwardedSourceChat] = message.forwardedFromUserId
+    ? await Promise.all([
+        prisma.user.findUnique({
+          where: { id: message.forwardedFromUserId },
+          include: { publicProfile: { select: { displayName: true } } },
+        }),
+        message.forwardedFromChatId
+          ? prisma.chat.findUnique({
+              where: { id: message.forwardedFromChatId },
+              select: { name: true, type: true },
+            })
+          : Promise.resolve(null),
+      ])
+    : [null, null];
+  const forwardedSourceChatName = forwardedSourceChat
+    ? forwardedSourceChat.name || (forwardedSourceChat.type === 'channel' ? 'Канал' : 'Группа')
+    : null;
+
   const payload = {
     id: message.id,
     chatId: message.chatId,
@@ -202,6 +267,24 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
         }
       : null,
     sender: formatSender(message.sender),
+    forwardedFrom: message.forwardedFromUserId
+      ? {
+          userId: message.forwardedFromUserId,
+          chatId: message.forwardedFromChatId,
+          at: message.forwardedAt,
+          // Имя автора и название чата нужны метке сразу — иначе получатель в
+          // realtime видит «Переслано от неизвестного» до перезагрузки чата.
+          sender: forwardedSourceUser
+            ? formatSender(forwardedSourceUser)
+            : {
+                id: message.forwardedFromUserId,
+                username: null,
+                avatarUrl: null,
+                displayName: 'Удалённый пользователь',
+              },
+          chatName: forwardedSourceChatName,
+        }
+      : null,
     attachments: message.attachments.map((att) => ({
       id: att.id,
       type: att.type,
@@ -249,13 +332,17 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
     console.error('[messages] broadcast message.received failed:', err);
   }
 
-  // Уведомление получателям (тик. 1795677854): пишет Notification и шлёт
-  // `notification.new` — источник для морзе-тикера подвала и колокольчика.
-  // Ошибку не поднимаем (то же правило, что выше).
+  // Получатели уведомлений — одни участники, замьЮтившие чат, получают
+  // молчание (тик. 1796458062 C5, решение Q8: mute убирает уведомления,
+  // а не право писать). Один запрос на Notification и push, чтобы не
+  // читать участников дважды.
   prisma.userChat
-    .findMany({ where: { chatId: input.chatId }, select: { userId: true } })
+    .findMany({
+      where: { chatId: input.chatId },
+      select: { userId: true, muted: true },
+    })
     .then(async (rows) => {
-      const recipients = rows.map((r) => r.userId).filter((id) => id !== userId);
+      const recipients = rows.filter((r) => !r.muted && r.userId !== userId).map((r) => r.userId);
       if (recipients.length === 0) return;
       const chat = await prisma.chat.findUnique({
         where: { id: input.chatId },
@@ -286,17 +373,24 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
   // Тикет 1794831100 (A.4): push для получателей без активного WS-соединения.
   // Ошибку не поднимаем: push — опциональный сервис, не блокирует доставку.
   prisma.userChat
-    .findMany({ where: { chatId: input.chatId }, select: { userId: true } })
+    .findMany({
+      where: { chatId: input.chatId },
+      select: { userId: true, muted: true },
+    })
     .then((rows) => {
       const offlineIds = rows
+        .filter((r) => !r.muted)
         .map((r) => r.userId)
         .filter((id) => id !== userId && !roomManager.isUserOnline(id));
       if (offlineIds.length > 0) {
-        sendVapidPushToUsers(offlineIds, {
+        const pushPayload = buildMessagePushPayload({
           title: payload.sender?.displayName || payload.sender?.username || 'Balloo',
           body: payload.content ?? '',
-          data: { chatId: input.chatId, messageId: payload.id },
-        }).catch((err) => {
+          chatId: input.chatId,
+          messageId: payload.id,
+          senderId: payload.sender?.id,
+        });
+        sendVapidPushToUsers(offlineIds, pushPayload).catch((err) => {
           console.warn('[messages] sendVapidPushToUsers failed:', err);
         });
       }
@@ -418,6 +512,56 @@ export const getMessages = async ({ chatId, userId, cursor, limit = 50, before, 
     responseMap.get(att.id) ??
     emptyResponses(INTERACTIVE_ATTACHMENT_TYPES.includes(att.type));
 
+  // Метка пересылки (решение Q4): «от кого» и «из какого чата» должны быть
+  // готовы сразу, без запроса на каждое сообщение. Источник мог быть удалён —
+  // тогда вместо имени подставляется заглушка, сообщение остаётся читаемым.
+  const forwardUserIds = Array.from(
+    new Set(sliced.filter((m) => m.forwardedFromUserId).map((m) => m.forwardedFromUserId!))
+  );
+  const forwardChatIds = Array.from(
+    new Set(sliced.filter((m) => m.forwardedFromChatId).map((m) => m.forwardedFromChatId!))
+  );
+  const [forwardUsers, forwardChats] = await Promise.all([
+    forwardUserIds.length
+      ? prisma.user.findMany({
+          where: { id: { in: forwardUserIds } },
+          include: { publicProfile: { select: { displayName: true } } },
+        })
+      : Promise.resolve([]),
+    forwardChatIds.length
+      ? prisma.chat.findMany({
+          where: { id: { in: forwardChatIds } },
+          select: { id: true, name: true, type: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const forwardUserById = new Map(forwardUsers.map((u) => [u.id, u]));
+  const forwardChatById = new Map(forwardChats.map((c) => [c.id, c]));
+
+  const formatForwardedFrom = (msg: {
+    forwardedFromUserId: string | null;
+    forwardedFromChatId: string | null;
+    forwardedAt: BigInt | null;
+  }) => {
+    if (!msg.forwardedFromUserId) return null;
+    const srcUser = forwardUserById.get(msg.forwardedFromUserId);
+    const srcChat = msg.forwardedFromChatId ? forwardChatById.get(msg.forwardedFromChatId) : undefined;
+    return {
+      userId: msg.forwardedFromUserId,
+      chatId: msg.forwardedFromChatId,
+      at: msg.forwardedAt,
+      sender: srcUser
+        ? formatSender(srcUser)
+        : {
+            id: msg.forwardedFromUserId,
+            username: null,
+            avatarUrl: null,
+            displayName: 'Удалённый пользователь',
+          },
+      chatName: srcChat?.name || (srcChat?.type === 'channel' ? 'Канал' : srcChat ? 'Группа' : null),
+    };
+  };
+
   return {
     messages: sliced.map((msg) => ({
       id: msg.id,
@@ -427,6 +571,7 @@ export const getMessages = async ({ chatId, userId, cursor, limit = 50, before, 
       type: msg.type,
       content: msg.content,
       replyToId: msg.replyToId,
+      forwardedFrom: formatForwardedFrom(msg),
       replyTo: msg.replyTo
         ? {
             id: msg.replyTo.id,
@@ -526,8 +671,124 @@ export const updateMessage = async (userId: string, messageId: string, input: Up
 };
 
 // ============================================================
-// Удаление сообщения
+// Пересылка сообщений (тик. 1796458062 B)
 // ============================================================
+
+/** Ошибка «пересылка из чата запрещена» — несёт chatId, чтобы клиент показал причину. */
+export class ForwardingDisabledError extends Error {
+  chatId: string;
+  constructor(chatId: string) {
+    super('Пересылка из этого чата запрещена');
+    this.name = 'ForwardingDisabledError';
+    this.chatId = chatId;
+  }
+}
+
+export interface ForwardResultItem {
+  chatId: string;
+  message: ReturnType<typeof serializeForwarded>;
+}
+
+const serializeForwarded = (payload: any) => payload;
+
+/**
+ * Пересылка 1..N сообщений в 1..N чатов (решение Q5).
+ *
+ * Правила:
+ * - отправитель обязан состоять в каждом исходном и каждом целевом чате;
+ * - `ChatSettings.allowForward = false` у ИСХОДНОГО чата блокирует пересылку
+ *   из него (решение Q6: уважаем и показываем причину, по умолчанию запрета нет);
+ * - вложения копируются ссылками: файл остаётся на том же `url`, не-файловое
+ *   вложение копирует `data` целиком (опрос/квиз/список становятся новыми
+ *   экземплярами со своей историей ответов);
+ * - исходное сообщение не мутируется, копия живёт независимо (поэтому у
+ *   forwardedFrom* нет внешних ключей).
+ */
+export const forwardMessages = async (
+  userId: string,
+  messageIds: string[],
+  chatIds: string[]
+): Promise<ForwardResultItem[]> => {
+  if (messageIds.length === 0) throw new Error('Не указано ни одного сообщения');
+  if (chatIds.length === 0) throw new Error('Не указан чат-получатель');
+
+  const sources = await prisma.message.findMany({
+    where: { id: { in: messageIds }, deleted: false },
+    include: { attachments: true },
+  });
+  if (sources.length === 0) throw new Error('Сообщение не найдено');
+
+  // Участие в исходных чатах (пересылать можно то, что видишь).
+  const sourceChatIds = Array.from(new Set(sources.map((m) => m.chatId)));
+  const sourceMemberships = await prisma.userChat.findMany({
+    where: { userId, chatId: { in: sourceChatIds } },
+    select: { chatId: true },
+  });
+  if (sourceMemberships.length !== sourceChatIds.length) {
+    throw new Error('Вы не являетесь участником чата-источника');
+  }
+
+  // Запрет пересылки на стороне исходного чата (ChatSettings.allowForward).
+  const sourceSettings = await prisma.chatSettings.findMany({
+    where: { chatId: { in: sourceChatIds } },
+    select: { chatId: true, allowForward: true },
+  });
+  const blocked = sourceSettings.find((s) => s.allowForward === false);
+  if (blocked) throw new ForwardingDisabledError(blocked.chatId);
+
+  // Участие в целевых чатах.
+  const targetMemberships = await prisma.userChat.findMany({
+    where: { userId, chatId: { in: chatIds } },
+    select: { chatId: true },
+  });
+  if (targetMemberships.length !== chatIds.length) {
+    throw new Error('Вы не являетесь участником одного из чатов-получателей');
+  }
+
+  const results: ForwardResultItem[] = [];
+
+  // Порядок детерминированный: сначала по исходным сообщениям в переданном
+  // порядке, затем по чатам — так пачка в 3×3 выглядит предсказуемо.
+  const ordered = messageIds
+    .map((id) => sources.find((m) => m.id === id))
+    .filter((m): m is (typeof sources)[number] => Boolean(m));
+
+  for (const source of ordered) {
+    for (const chatId of chatIds) {
+      // Ответ на сообщение из другого чата теряет смысл — не переносим.
+      const created = await sendMessage(userId, {
+        chatId,
+        type: source.type as any,
+        content: source.content ?? undefined,
+        attachments: source.attachments.map((att) => ({
+          type: att.type,
+          url: att.url || undefined,
+          thumbnail: att.thumbnail ?? undefined,
+          size: Number(att.size),
+          name: att.name ?? undefined,
+          width: att.width ?? undefined,
+          height: att.height ?? undefined,
+          duration: att.duration ?? undefined,
+          data: (att.data as Record<string, unknown>) ?? undefined,
+        })),
+        forwardedFrom: {
+          userId: source.senderId,
+          chatId: source.chatId,
+          at: Number(source.createdAt),
+        },
+      });
+
+      results.push({ chatId, message: serializeForwarded(created) });
+    }
+  }
+
+  return results;
+};
+
+// ============================================================
+// Получение сообщений чата
+// ============================================================
+
 
 export const deleteMessage = async (userId: string, messageId: string) => {
   const message = await prisma.message.findUnique({

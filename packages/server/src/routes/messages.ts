@@ -16,6 +16,8 @@ import {
   getMessageHistory,
   respondToAttachment,
   getAttachmentDetails,
+  forwardMessage,
+  forwardMessages,
 } from '../controllers/messageController';
 import { authRequired } from '../middleware/auth';
 
@@ -86,5 +88,13 @@ router.get('/messages/:id/history', authRequired, getMessageHistory);
 router.post('/attachments/:id/respond', authRequired, respondToAttachment);
 // GET /api/attachments/:id/details — подробности (тик. 1796027870 A)
 router.get('/attachments/:id/details', authRequired, getAttachmentDetails);
+
+// ============================================================
+// Пересылка сообщений (тик. 1796458062 B).
+// /messages/forward идёт ДО /messages/:id/forward — иначе «forward»
+// был бы принят за :id.
+// ============================================================
+router.post('/messages/forward', authRequired, forwardMessages);
+router.post('/messages/:id/forward', authRequired, forwardMessage);
 
 export { router };

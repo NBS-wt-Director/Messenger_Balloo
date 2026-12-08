@@ -21,6 +21,19 @@ interface MessageListProps {
   onRespondAttachment?: (attachmentId: string, itemIndex: number) => void;
   /** Тик. 1796027870 A4: открыть подробности интерактивного вложения. */
   onShowAttachmentDetails?: (attachmentId: string) => void;
+  /**
+   * Режим выделения сообщений для пакетной пересылки (тик. 1796458062 B3,
+   * решение Q5): клик по сообщению отмечает его, а не открывает действия.
+   */
+  selectionMode?: boolean;
+  selectedIds?: Set<string>;
+  onToggleSelect?: (message: MessageWithSender) => void;
+  /** Тик. 1796458062 E: кнопка «Написать» на карточке контакта → открыть direct-чат. */
+  onCreateChat?: (contact: { userId: string }) => void;
+  /** Тик. 1796583994 пункт 4: «Ответить лично» → переслать автору в личку. */
+  onReplyPrivately?: (message: MessageWithSender) => void;
+  /** Тип чата: 'group' — показывать кнопку «Написать» на чужих сообщениях. */
+  chatType?: string;
   onScrollToBottom?: () => void;
 }
 
@@ -38,6 +51,12 @@ export const MessageList = React.memo<MessageListProps>(({
   onFileView,
   onRespondAttachment,
   onShowAttachmentDetails,
+  selectionMode,
+  selectedIds,
+  onToggleSelect,
+  onCreateChat,
+  onReplyPrivately,
+  chatType,
   onScrollToBottom,
 }) => {
   const messages = useChatStore((s) => s.messages[chatId] || []);
@@ -89,13 +108,19 @@ export const MessageList = React.memo<MessageListProps>(({
                 onFileView={onFileView}
                 onRespondAttachment={onRespondAttachment}
                 onShowAttachmentDetails={onShowAttachmentDetails}
+                selectionMode={selectionMode}
+                selected={selectedIds?.has(msg.id) ?? false}
+                onToggleSelect={onToggleSelect}
+                onCreateChat={onCreateChat}
+                onReplyPrivately={onReplyPrivately}
+                chatType={chatType}
               />
             );
           })}
         </div>
       );
     },
-    [groupedMessages, onReact, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment, onShowAttachmentDetails]
+    [groupedMessages, onReact, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment, onShowAttachmentDetails, selectionMode, selectedIds, onToggleSelect, onCreateChat, onReplyPrivately, chatType]
   );
 
   // Count total items (groups)

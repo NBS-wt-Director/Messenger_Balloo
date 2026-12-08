@@ -81,6 +81,8 @@ GET /api/chats/:id
 GET /api/chats/:id/attachments
 GET /api/chats/:id/export
 GET /api/chats/:id/scheduled
+GET /api/chats/:id/settings
+GET /api/chats/notes
 GET /api/devices
 GET /api/devices/pair/:token/status
 GET /api/docs/endpoints
@@ -134,6 +136,7 @@ GET /api/messages/:id/history
 GET /api/messages/:id/reactions
 GET /api/messages/:id/read
 GET /api/notifications
+GET /api/notifications/prefs
 GET /api/onboarding/steps
 GET /api/payments/admin/config
 GET /api/payments/admin/donations
@@ -171,6 +174,8 @@ GET /health
 GET /health/ready
 PATCH /api/accounts/:userId/notifications
 PATCH /api/admin/users/:id/role
+PATCH /api/chats/:id/mute
+PATCH /api/chats/:id/settings
 PATCH /api/devices/:id
 PATCH /api/onboarding/me
 PATCH /api/users/contact-groups/:id
@@ -258,9 +263,11 @@ POST /api/knowledge/departments
 POST /api/knowledge/pages
 POST /api/knowledge/vacancies
 POST /api/knowledge/vacancies/:id/apply
+POST /api/messages/:id/forward
 POST /api/messages/:id/pin
 POST /api/messages/:id/reactions
 POST /api/messages/:id/read
+POST /api/messages/forward
 POST /api/notifications/:id/read
 POST /api/payments/admin/confirm/:id
 POST /api/payments/donate
@@ -311,6 +318,7 @@ PUT /api/knowledge/departments/:id
 PUT /api/knowledge/pages/:id
 PUT /api/knowledge/vacancies/:id
 PUT /api/messages/:id
+PUT /api/notifications/prefs
 PUT /api/payments/admin/config
 PUT /api/users/me
 PUT /api/users/me/notifications

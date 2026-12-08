@@ -4,6 +4,7 @@ const router = Router() as import('express').Router;
 import {
   createChat,
   getChats,
+  getNotesChat,
   getChatInfo,
   updateChat,
   deleteChat,
@@ -12,6 +13,9 @@ import {
   joinByInvite,
   createInviteLink,
   leaveChat,
+  setChatMuted,
+  getChatSettings,
+  updateChatSettings,
   getChatAttachments,
   updateMemberRole,
   removeAdmin,
@@ -34,6 +38,11 @@ router.post('/', authRequired, createChat);
 // GET /api/chats — список чатов пользователя
 // ============================================================
 router.get('/', authRequired, getChats);
+
+// ============================================================
+// GET /api/chats/notes — чат «Заметки» (self-chat)
+// ============================================================
+router.get('/notes', authRequired, getNotesChat);
 
 // ============================================================
 // GET /api/chats/:id — информация о чате
@@ -74,6 +83,17 @@ router.post('/invite/:code', authRequired, joinByInvite);
 // POST /api/chats/:id/leave — выйти из чата
 // ============================================================
 router.post('/:id/leave', authRequired, leaveChat);
+
+// ============================================================
+// PATCH /api/chats/:id/mute — заглушить чат (тик. 1796458062 C4)
+// ============================================================
+router.patch('/:id/mute', authRequired, setChatMuted);
+
+// ============================================================
+// Настройки чата/канала (тик. 1796458062 G2)
+// ============================================================
+router.get('/:id/settings', authRequired, getChatSettings);
+router.patch('/:id/settings', authRequired, updateChatSettings);
 
 // ============================================================
 // GET /api/chats/:id/attachments — вложения чата (тик. 1792335000)

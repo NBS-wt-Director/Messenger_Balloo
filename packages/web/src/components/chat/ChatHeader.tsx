@@ -33,6 +33,8 @@ interface ChatHeaderProps {
    * переход на экран вложений (/chats/:id/attachments).
    */
   onViewAttachments?: () => void;
+  /** Тик. 1796458062 B3: включить режим выделения сообщений для пересылки. */
+  onSelectMessages?: () => void;
 }
 
 function getInitials(name: string): string {
@@ -67,6 +69,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onBlock,
   onNameClick,
   onViewAttachments,
+  onSelectMessages,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -110,6 +113,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     // вложения ЭТОГО ЧАТА», а не «прикрепить вложение». Панель прикрепления
     // остаётся на кнопке 📎 в шапке (onAttachments).
     { label: '📎 Прикреплённые вложения', action: onViewAttachments },
+    // Тик. 1796458062 B3: режим выделения — пересылка нескольких сообщений (Q5).
+    { label: '☑️ Выделить сообщения', action: onSelectMessages },
     { label: chat.pinned ? '📌 Открепить чат' : '📌 Закрепить чат', action: onPin },
     { label: chat.muted ? '🔇 Включить уведомления' : '🔇 Заглушить', action: onMute },
     { label: '📦 В архив', action: onArchive },

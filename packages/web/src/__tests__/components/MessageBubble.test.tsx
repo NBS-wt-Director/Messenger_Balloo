@@ -575,4 +575,55 @@ describe('MessageBubble', () => {
       expect(screen.queryByTestId('attachment-details-btn-poll')).toBeNull();
     });
   });
+
+  // Тик. 1796583994 S11: «Написать» на чужом сообщении в группе открывает/
+  // создаёт личный чат с автором через onCreateChat({ userId }).
+  describe('кнопка «Написать» в группе (S6/S11)', () => {
+    const withSender: MessageWithSender = {
+      ...baseMessage,
+      sender: { id: 'author-42', username: 'author', displayName: 'Автор' } as any,
+    };
+
+    it('вызывает onCreateChat с автором в группе', () => {
+      const onCreateChat = vi.fn();
+      const { container } = render(
+        <MessageBubble
+          message={withSender}
+          isOwn={false}
+          chatType="group"
+          onCreateChat={onCreateChat}
+        />
+      );
+      // Действия показываются по наведению (showActions).
+      fireEvent.mouseEnter(container.querySelector('.message')!);
+      const btn = screen.getByTitle('Написать');
+      fireEvent.click(btn);
+      expect(onCreateChat).toHaveBeenCalledWith({ userId: 'author-42' });
+    });
+
+    it('не рендерится вне группы и на своих сообщениях', () => {
+      const onCreateChat = vi.fn();
+      const { container, rerender } = render(
+        <MessageBubble
+          message={withSender}
+          isOwn={false}
+          chatType="direct"
+          onCreateChat={onCreateChat}
+        />
+      );
+      fireEvent.mouseEnter(container.querySelector('.message')!);
+      expect(screen.queryByTitle('Написать')).toBeNull();
+
+      rerender(
+        <MessageBubble
+          message={withSender}
+          isOwn={true}
+          chatType="group"
+          onCreateChat={onCreateChat}
+        />
+      );
+      fireEvent.mouseEnter(container.querySelector('.message')!);
+      expect(screen.queryByTitle('Написать')).toBeNull();
+    });
+  });
 });

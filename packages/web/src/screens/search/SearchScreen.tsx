@@ -1,5 +1,6 @@
 // Search Screen — глобальный поиск по чатам, людям, файлам, медиа и ссылкам
 // Табы-фильтры, недавние поиски, debounced input
+// Тик. 1796458062 H3: реальные результаты из GET /api/search
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchStore, type SearchTab } from '@/store/searchStore';
@@ -13,7 +14,9 @@ interface SearchPerson {
   title: string;
   subtitle: string;
   avatarInitials: string;
-  messageCount?: number;
+  avatarUrl?: string;
+  isContact?: boolean;
+  username?: string;
 }
 
 interface SearchChat {
@@ -22,7 +25,14 @@ interface SearchChat {
   title: string;
   subtitle: string;
   avatarInitials: string;
-  messageCount?: number;
+}
+
+interface SearchChannel {
+  id: string;
+  type: 'channel';
+  title: string;
+  subtitle: string;
+  avatarInitials: string;
 }
 
 interface SearchFile {
@@ -54,7 +64,7 @@ interface SearchLink {
   source?: string;
 }
 
-type SearchResult = SearchPerson | SearchChat | SearchFile | SearchMedia | SearchLink;
+type SearchResult = SearchPerson | SearchChat | SearchChannel | SearchFile | SearchMedia | SearchLink;
 
 const tabEmojis: Record<string, string> = {
   all: '🔍',
@@ -64,6 +74,76 @@ const tabEmojis: Record<string, string> = {
   media: '🎬',
   links: '🔗',
 };
+
+// Ticket 1796458062 H3: сервер отдаёт results с полем type = 'person'|'chat'|'channel'|'file'|'media'|'link'
+function mapServerResult(r: any): SearchResult {
+  switch (r.type) {
+    case 'person':
+      return {
+        id: r.id,
+        type: 'person',
+        title: r.displayName || r.username || '???',
+        subtitle: r.isContact ? '📌 Контакт' : (r.username ? `@${r.username}` : ''),
+        avatarInitials: (r.displayName || r.username || '?')
+          .split(' ')
+          .map((n: string) => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2),
+        avatarUrl: r.avatarUrl,
+        isContact: r.isContact,
+        username: r.username,
+      };
+    case 'chat':
+      return {
+        id: r.id,
+        type: 'chat',
+        title: r.name || 'Чат',
+        subtitle: 'Чат',
+        avatarInitials: (r.name || '?').slice(0, 2).toUpperCase(),
+      };
+    case 'channel':
+      return {
+        id: r.id,
+        type: 'channel',
+        title: r.name || 'Канал',
+        subtitle: 'Канал',
+        avatarInitials: (r.name || '?').slice(0, 2).toUpperCase(),
+      };
+    case 'file':
+      return {
+        id: r.id,
+        type: 'file',
+        title: r.title || 'Файл',
+        subtitle: r.subtitle || '',
+        icon: '📎',
+      };
+    case 'media':
+      return {
+        id: r.id,
+        type: 'media',
+        title: r.title || 'Медиа',
+        subtitle: r.subtitle || '',
+        icon: '🎬',
+      };
+    case 'link':
+      return {
+        id: r.id,
+        type: 'link',
+        title: r.title || 'Ссылка',
+        subtitle: r.subtitle || '',
+        icon: '🔗',
+      };
+    default:
+      return {
+        id: r.id,
+        type: 'file',
+        title: r.title || r.name || r.content || 'Результат',
+        subtitle: r.subtitle || '',
+        icon: '📄',
+      };
+  }
+}
 
 function SearchScreen() {
   const {
@@ -79,7 +159,6 @@ function SearchScreen() {
   } = useSearchStore();
 
   const [debouncedQuery, setDebouncedQuery] = useState(query);
-  const [allResults, setAllResults] = useState<SearchResult[]>([]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -88,76 +167,55 @@ function SearchScreen() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  // Load search results from API
+  // Ticket 1796458062 H3: реальный поиск через GET /api/search
   useEffect(() => {
     if (!debouncedQuery.trim()) {
-      setAllResults([]);
+      setResults([]);
       return;
     }
 
     setLoading(true);
-    api.searchUsers(debouncedQuery)
-      .then((users) => {
-        const people: SearchPerson[] = (users || []).map((u: any) => ({
-          id: u.id,
-          type: 'person' as const,
-          title: u.displayName || u.username,
-          subtitle: `${u.status === 'online' ? 'Онлайн' : 'Был(а) недавно'} • ${u.role || 'Пользователь'}`,
-          avatarInitials: (u.displayName || u.username || '?')
-            .split(' ')
-            .map((n: string) => n[0])
-            .join('')
-            .toUpperCase()
-            .slice(0, 2),
-        }));
-        setAllResults(people);
+    api
+      .searchGlobal(debouncedQuery)
+      .then((res) => {
+        const mapped = (res.results || []).map(mapServerResult);
+        setResults(mapped as any);
         setLoading(false);
       })
       .catch(() => {
-        setAllResults([]);
+        setResults([]);
         setLoading(false);
       });
   }, [debouncedQuery]);
 
   const filteredResults = useMemo(() => {
-    if (!debouncedQuery.trim()) {
-      return [];
-    }
-    const q = debouncedQuery.toLowerCase();
-    return allResults.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q)
-    );
-  }, [debouncedQuery, allResults]);
-
-  useEffect(() => {
-    if (debouncedQuery.trim()) {
-      setLoading(true);
-      const timer = setTimeout(() => {
-        setLoading(false);
-        setResults(filteredResults as any);
-      }, 400);
-      return () => clearTimeout(timer);
-    } else {
-      setResults(filteredResults as any);
-    }
-  }, [debouncedQuery, filteredResults, setActiveTab, setLoading, setResults]);
+    if (!debouncedQuery.trim()) return [];
+    // Фильтр по вкладке: person=people, chat/channel=chats, file/files, media/media, link/links
+    const tabFilter: Record<string, string[]> = {
+      all: ['person', 'chat', 'channel', 'file', 'media', 'link'],
+      people: ['person'],
+      chats: ['chat', 'channel'],
+      files: ['file'],
+      media: ['media'],
+      links: ['link'],
+    };
+    const allowed = tabFilter[activeTab] || tabFilter.all;
+    return results.filter((r) => allowed.includes(r.type));
+  }, [debouncedQuery, results, activeTab]);
 
   const handleResultClick = useCallback((id: string) => {
     const result = results.find((r: any) => r.id === id);
     if (!result) return;
     switch (result.type) {
       case 'person':
-        window.location.hash = '#/profile/ivan';
+        // Ticket 1796458062 H4: search by @nickname → open public profile
+        window.location.hash = `#/profile/${(result as any).username || id}`;
         break;
       case 'chat':
-        window.location.hash = '#/chat/chat-id-placeholder';
+        window.location.hash = `#/chat/${id}`;
         break;
-      case 'file':
-      case 'media':
-        break;
-      case 'link':
+      case 'channel':
+        window.location.hash = `#/chat/${id}`;
         break;
     }
   }, [results]);

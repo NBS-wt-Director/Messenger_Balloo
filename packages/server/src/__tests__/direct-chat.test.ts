@@ -51,7 +51,9 @@ describe('POST /api/chats — личный чат (direct)', () => {
     expect(res.status).toBe(400);
   });
 
-  it('сам с собой — 400', async () => {
+  // Тик. 1796583994: self-chat стал легальным — это чат «Заметки».
+  // Прежнее ожидание 400 закрепляло отсутствие self-chat как контракт.
+  it('сам с собой — 201, чат «Заметки», идемпотентен', async () => {
     const me = await registerTestUser();
 
     const res = await request(app)
@@ -59,7 +61,19 @@ describe('POST /api/chats — личный чат (direct)', () => {
       .set(auth(me.accessToken))
       .send({ type: 'direct', memberIds: [me.id] });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(201);
+    expect(res.body.type).toBe('direct');
+    expect(res.body.name).toContain('Заметки');
+    expect(res.body.memberCount).toBe(1);
+
+    // Повторный вызов отдаёт тот же чат (find-or-create).
+    const again = await request(app)
+      .post('/api/chats')
+      .set(auth(me.accessToken))
+      .send({ type: 'direct', memberIds: [me.id] });
+
+    expect(again.status).toBe(201);
+    expect(again.body.id).toBe(res.body.id);
   });
 
   // Регресс (найдено на проде 26.11.2026): уборка оставила direct-чат с 0
@@ -97,6 +111,28 @@ describe('POST /api/chats — личный чат (direct)', () => {
     } finally {
       await prisma.chat.delete({ where: { id: orphan.id } }).catch(() => {});
     }
+  });
+});
+
+describe('GET /api/chats/notes — self-chat «Заметки»', () => {
+  it('создаёт self-chat и повторный вызов отдаёт тот же id', async () => {
+    const me = await registerTestUser();
+
+    const first = await request(app)
+      .get('/api/chats/notes')
+      .set(auth(me.accessToken));
+
+    expect(first.status).toBe(200);
+    expect(first.body.id).toBeTruthy();
+    expect(first.body.type).toBe('direct');
+    expect(first.body.name).toContain('Заметки');
+
+    const second = await request(app)
+      .get('/api/chats/notes')
+      .set(auth(me.accessToken));
+
+    expect(second.status).toBe(200);
+    expect(second.body.id).toBe(first.body.id);
   });
 });
 

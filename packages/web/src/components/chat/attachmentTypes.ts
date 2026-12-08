@@ -14,7 +14,8 @@ export type NonFileAttachmentType =
   | 'quiz'
   | 'list_active'
   | 'list_passive'
-  | 'personali';
+  | 'personali'
+  | 'contact';
 
 export const NON_FILE_TYPES: NonFileAttachmentType[] = [
   'poll',
@@ -22,6 +23,7 @@ export const NON_FILE_TYPES: NonFileAttachmentType[] = [
   'list_active',
   'list_passive',
   'personali',
+  'contact',
 ];
 
 export function isNonFileType(type: string): type is NonFileAttachmentType {
@@ -75,6 +77,14 @@ export interface ListData {
   multiple?: boolean;
 }
 
+/** Тик. 1796458062 E: шаринг контакта в чат. */
+export interface ContactData {
+  userId: string;
+  username: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
 // Лимиты (MVP1 = 15 бесплатно, MVP2 = до 50 за баллы).
 export const FREE_ATTACHMENT_LIMIT = 15;
 export const MAX_ATTACHMENT_LIMIT = 50;
@@ -117,6 +127,8 @@ export function attachmentTypeIcon(type: string): string {
       return '📋';
     case 'personali':
       return '🙋';
+    case 'contact':
+      return '👤';
     default:
       return '📄';
   }
@@ -135,6 +147,8 @@ export function attachmentTypeLabel(type: string): string {
       return 'Пассивный список';
     case 'personali':
       return 'Персонали';
+    case 'contact':
+      return 'Контакт';
     default:
       return 'Файл';
   }

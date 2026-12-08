@@ -629,7 +629,24 @@ describe('Auth service depth (В-93 а)', () => {
       expect(r.x_mailru_vid).toBe('777');
     });
 
-    it('exchangeMailruCode: HTTP-ошибка → throw', async () => {
+    it('exchangeMailruCode: с PKCE code_verifier уходит в теле обмена', async () => {
+      const calls: Array<{ url: string; init?: unknown }> = [];
+      global.fetch = jest.fn(async (input: unknown, init?: unknown) => {
+        calls.push({ url: typeof input === 'string' ? input : String(input), init });
+        return {
+          ok: true,
+          json: async () => ({ access_token: 'mt', refresh_token: 'mrt', expires_in: 3600, x_mailru_vid: '888' }),
+        } as unknown as Response;
+      }) as unknown as typeof fetch;
+
+      await exchangeMailruCode('code-pkce', 'verifier-abc');
+      expect(calls).toHaveLength(1);
+      const init = calls[0].init as { method: string; body: URLSearchParams };
+      expect(init.method).toBe('POST');
+      expect(init.body.get('code_verifier')).toBe('verifier-abc');
+    });
+
+    it('exchangeMailruCode: HTTP-ошибка с телом ответа', async () => {
       stubFetch(() => ({ ok: false, status: 401 }));
       await expect(exchangeMailruCode('bad')).rejects.toThrow('Mail.ru token exchange failed: 401');
     });
@@ -637,16 +654,51 @@ describe('Auth service depth (В-93 а)', () => {
     it('getMailruUser: успех с именем и склейкой имени/фамилии', async () => {
       stubFetch(() => ({
         ok: true,
-        json: async () => ({ email: 'm@x.ru', first_name: 'Иван', last_name: 'Иванов' }),
+        json: async () => ({ email: 'm@x.ru', first_name: 'Иван', last_name: 'Иванов', x_mailru_vid: 'vid-x' }),
       }));
       const r = await getMailruUser('mt');
       expect(r.email).toBe('m@x.ru');
       expect(r.username).toBe('Иван Иванов');
+      expect(r.providerId).toBe('vid-x');
     });
 
-    it('getMailruUser: HTTP-ошибка → throw', async () => {
+    it('getMailruUser: providerId из x_mailru_vid', async () => {
+      stubFetch(() => ({
+        ok: true,
+        json: async () => ({
+          email: 'm@x.ru',
+          name: 'Анна',
+          x_mailru_vid: 'vid-123',
+        }),
+      }));
+      const r = await getMailruUser('mt');
+      expect(r.providerId).toBe('vid-123');
+    });
+
+    it('getMailruUser: providerId из sub (OIDC-ответ)', async () => {
+      stubFetch(() => ({
+        ok: true,
+        json: async () => ({
+          email: 'm@x.ru',
+          name: 'Олег',
+          sub: 'sub-456',
+        }),
+      }));
+      const r = await getMailruUser('mt');
+      expect(r.providerId).toBe('sub-456');
+    });
+
+    it('getMailruUser: HTTP-ошибка с телом', async () => {
       stubFetch(() => ({ ok: false, status: 500 }));
       await expect(getMailruUser('bad')).rejects.toThrow('Mail.ru userinfo failed: 500');
+    });
+
+    it('getMailruUser: без идентификатора → throw', async () => {
+      stubFetch(() => ({
+        ok: true,
+        json: async () => ({ email: 'm@x.ru', name: 'Без ID' }),
+      }));
+      await expect(getMailruUser('mt')).rejects.toThrow('нет идентификатора пользователя');
     });
   });
 
@@ -692,6 +744,12 @@ describe('Auth service depth (В-93 а)', () => {
       const res = await request(app).get('/api/auth/oauth/mailru');
       expect(res.status).toBe(302);
       expect(res.headers.location).toContain('connect.mail.ru/oauth/authorize');
+      // Тик. 1796458062 A1: scope должен включать openid (иначе 401 от Mail.ru)
+      expect(res.headers.location).toContain('scope=openid');
+      expect(res.headers.location).toContain('code_challenge');
+      expect(res.headers.location).toContain('code_challenge_method=S256');
+      // Cookie PKCE-верификатора
+      expect(res.headers['set-cookie'].some(c => c.startsWith('oauth-pkce-verifier='))).toBe(true);
     });
 
     it('env с ID, но без REDIRECT_URI → null URL → 302 not_configured; rambler/max не настроены', async () => {

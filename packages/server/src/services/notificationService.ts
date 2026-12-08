@@ -116,3 +116,90 @@ export const announceUpdate = async (text: string) => {
 
   return { online: online.length, delivered };
 };
+
+// ============================================================
+// Настройки уведомлений (тик. 1796458062 C1, решение Q7)
+// ============================================================
+
+/**
+ * Набор полей, который экран «Уведомления» реально хранит в MVP0.5.
+ * Экран показывал 34 поля, а PUT /api/users/me/notifications принимал только
+ * {enabled} — всё остальное терялось. DND,quiet-режим, «Отложенные» и
+ * настройки звонков скрыты на фронте до MVP1 (решение Q7).
+ */
+export const NOTIFICATION_PREF_DEFAULTS = {
+  pushEnabled: true,
+  showSenderName: true,
+  showPreview: true,
+  previewChars: 20,
+  sound: 'standard1',
+  vibration: 'weak',
+  groupMentionsOnly: false,
+} as const;
+
+export type NotificationPrefKey = keyof typeof NOTIFICATION_PREF_DEFAULTS;
+
+const PREF_KEYS = Object.keys(NOTIFICATION_PREF_DEFAULTS) as NotificationPrefKey[];
+
+export interface NotificationPrefsResponse {
+  prefs: Record<NotificationPrefKey, unknown>;
+}
+
+/** Настройки пользователя со значениями по умолчанию для незаписанных полей. */
+export const getNotificationPrefs = async (userId: string): Promise<NotificationPrefsResponse> => {
+  const row = await prisma.notificationPrefs.findUnique({ where: { userId } });
+  const stored = (row?.prefs ?? {}) as Record<string, unknown>;
+
+  const prefs = { ...NOTIFICATION_PREF_DEFAULTS } as Record<NotificationPrefKey, unknown>;
+  for (const key of PREF_KEYS) {
+    if (stored[key] !== undefined) prefs[key] = stored[key];
+  }
+  return { prefs };
+};
+
+/**
+ * Partial-merge: обновляются только присланные ключи из белого списка.
+ * Неизвестные ключи отбрасываются — иначе экран мог бы записать в JSON что
+ * угодно, и форма перестала бы быть управляемой.
+ */
+export const updateNotificationPrefs = async (
+  userId: string,
+  patch: Record<string, unknown>
+): Promise<NotificationPrefsResponse> => {
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const current = await prisma.notificationPrefs.findUnique({ where: { userId } });
+  const merged = { ...((current?.prefs ?? {}) as Record<string, unknown>) };
+
+  for (const key of PREF_KEYS) {
+    if (patch[key] !== undefined) merged[key] = patch[key];
+  }
+
+  await prisma.notificationPrefs.upsert({
+    where: { userId },
+    update: { prefs: merged as object, updatedAt: now },
+    create: {
+      userId,
+      prefs: merged as object,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+
+  return getNotificationPrefs(userId);
+};
+
+/**
+ * Итог: слать ли пользователю уведомление в этот чат. Mute чата решает всегда;
+ * pushEnabled выключает всплывающие push, но не колокольчик в приложении.
+ */
+export const shouldNotifyForChat = async (userId: string, chatId: string): Promise<boolean> => {
+  const [membership, prefs] = await Promise.all([
+    prisma.userChat.findUnique({
+      where: { userId_chatId: { userId, chatId } },
+      select: { muted: true },
+    }),
+    getNotificationPrefs(userId),
+  ]);
+  if (!membership || membership.muted) return false;
+  return true;
+};
