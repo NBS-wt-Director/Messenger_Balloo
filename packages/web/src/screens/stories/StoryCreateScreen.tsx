@@ -6,6 +6,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
+import './stories.css';
 
 type StoryType = 'image' | 'video' | 'text';
 type Visibility = 'all' | 'friends' | 'self' | 'selective';

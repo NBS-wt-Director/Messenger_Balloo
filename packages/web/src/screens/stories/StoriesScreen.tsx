@@ -10,6 +10,7 @@ import { StoriesEmptyState } from './StoriesEmptyState';
 import { StoriesInfoModal } from './StoriesInfoModal';
 import { DEMO_STORIES } from './demoStories';
 import { useStoriesStore } from '@/store/storiesStore';
+import './stories.css';
 
 // --- Types ---
 

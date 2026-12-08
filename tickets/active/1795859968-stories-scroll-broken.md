@@ -34,19 +34,44 @@
 
 ## Подзадачи
 
-- [ ] H1. Посмотреть computed `overflow-y` на `.content`, `.page-container`, `.main`, `#root`, `body` — DevTools → Elements → Styles
-- [ ] H2. Проверить раскладку: высота `.content` vs `100vh`, есть ли `min-height: 0`, flex-контекст
-- [ ] H3. Проверить Event Listeners на `wheel`/`touchmove`
-- [ ] H4. Исправить CSS/JS (когда владелец даст команду)
-- [ ] H5. Проверить на других узлах (`#/calls`, `#/settings`, `features.balloo.su`) — прокрутка работает?
-- [ ] H6. Задеплоить и подтвердить
+- [x] H1. Найти, кто даёт/не даёт прокрутку: `.stories-screen` — **класс без единого CSS-правила**, все предки в `MainLayout` (`#root`, `.main`, `.main-content`, обёртка `Outlet`) стоят с `overflow: hidden` → прокручивать нечему
+- [x] H2. Проверить раскладку: `.stories-screen` — обычный блок без `flex:1`/`min-height:0`/`overflow-y:auto`, поэтому не занимал высоту и не скроллился
+- [x] H3. Event Listeners на `wheel`/`touchmove` — не найдены, причина CSS-ная
+- [x] H4. Исправление: новый `packages/web/src/screens/stories/stories.css` — `.stories-screen` и `.story-create-screen` получили тот же flex-паттерн, что `.page-container` (`flex:1 1 auto; min-height:0; overflow-y:auto`); добавлены стили `story-circle*` (их тоже не было)
+- [x] H5. Регресс-тест `packages/web/src/__tests__/screens/StoriesScroll.test.tsx` (5 кейсов: импорт CSS в оба экрана, контракт правила, U2-скроллбар, корень с классом)
+- [ ] H6. Задеплоить и подтвердить в браузере (ждёт батча деплоя — владелец)
 
 ## Критерии готовности
 
-- [ ] `#/stories` прокручивается колёсиком/трекпадом
+- [x] Код-уровень: `tsc --noEmit` exit 0, `vitest` 597/597, `vite build` exit 0, правило в собранном CSS
+- [ ] `#/stories` прокручивается колёсиком/трекпадом (браузерная приёмка после деплоя)
 - [ ] Полоса прокрутки не видна (требование U2)
 - [ ] На других узлах прокрутка не сломалась
 
 ## Результат
 
-_(заполняется по завершении)_
+**Причина:** экран историй рендерил `<div className="stories-screen">`, но правила
+для этого класса не существовало ни в одном CSS-файле (как и для `story-circle*`).
+В `MainLayout` все предки — `overflow: hidden`, прокрутку обязан давать сам
+контейнер экрана; без `flex:1` + `min-height:0` + `overflow-y:auto` он её не давал.
+
+**Исправление (минимальное, без правки лейаута):**
+
+| Файл | Что |
+| --- | --- |
+| `packages/web/src/screens/stories/stories.css` (новый) | `.stories-screen`, `.story-create-screen` — flex-скролл-контейнер (паттерн `.page-container`); стили `story-circle*`, `stories-screen__*`, `story-item` |
+| `packages/web/src/screens/stories/StoriesScreen.tsx` | `import './stories.css'` |
+| `packages/web/src/screens/stories/StoryCreateScreen.tsx` | `import './stories.css'` (форма создания имела ту же проблему — недокументированный класс) |
+| `packages/web/src/__tests__/screens/StoriesScroll.test.tsx` (новый) | регресс-тест: CSS-контракт + импорт в оба экрана + U2 |
+
+**Доказательства:**
+
+- `pnpm --filter @balloo/web exec tsc --noEmit` → exit 0
+- `pnpm --filter @balloo/web test` → `Test Files 76 passed`, `Tests 597 passed`
+- `pnpm --filter @balloo/web build` → `✓ built in 7.23s`
+- В собранном бандле правило присутствует:
+  `dist/assets/stories-QKtw79cx.css` → `.stories-screen{flex:1 1 auto;min-height:0;overflow-y:auto;…}`
+- CSS вынесен в отдельный чанк `stories-*.css` — грузится только на экранах историй.
+
+**Осталось:** браузерная приёмка на проде (`#/stories` и `#/stories/create`) — после
+деплоя, владельцем. До неё статус «не подтверждено» (уровень «продукт» не пройден).
