@@ -13,7 +13,6 @@ import {
   exchangeYandexCode,
   getYandexUser,
   getOAuthAuthorizeUrl,
-  createPkcePair,
   isOAuthProviderConfigured,
   exchangeVkCode,
   exchangeMailruCode,
@@ -476,18 +475,7 @@ export const oauthAuthorize = async (req: Request, res: Response, next: NextFunc
   try {
     const provider = String(req.params.provider || '').toLowerCase();
 
-    let pkce: { codeVerifier: string; codeChallenge: string } | undefined;
-    if (provider === 'mailru') {
-      pkce = createPkcePair();
-      res.cookie(PKCE_COOKIE, pkce.codeVerifier, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
-        maxAge: 5 * 60 * 1000,
-      });
-    }
-
-    const authorizeUrl = getOAuthAuthorizeUrl(provider, pkce && { codeChallenge: pkce.codeChallenge });
+    const authorizeUrl = getOAuthAuthorizeUrl(provider);
     if (!authorizeUrl) {
       // Провайдер не настроен (rambler/max или отсутствуют env) — дружелюбная ошибка
       res.clearCookie(PKCE_COOKIE);
@@ -627,12 +615,9 @@ export const mailruCallback = async (req: Request, res: Response, next: NextFunc
       return;
     }
 
-    // PKCE-верификатор одноразовый: читаем и убираем cookie до обмена кода.
-    const codeVerifier = req.cookies[PKCE_COOKIE] as string | undefined;
-    res.clearCookie(PKCE_COOKIE);
-
-    // Обмен code на access token
-    const tokenData = await exchangeMailruCode(code as string, codeVerifier);
+    // Обмен code на access token. PKCE в новом потоке oauth.mail.ru не
+    // используется (authorize без code_challenge) — verifier не передаём.
+    const tokenData = await exchangeMailruCode(code as string);
 
     // Данные пользователя (email, имя, аватар, идентификатор). Идентификатор
     // резолвится из x_mailru_vid / sub / user_id — раньше читалось только

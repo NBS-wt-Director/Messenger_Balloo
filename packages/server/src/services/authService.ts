@@ -976,8 +976,7 @@ export const createPkcePair = (): { codeVerifier: string; codeChallenge: string 
 };
 
 export const getOAuthAuthorizeUrl = (
-  provider: string,
-  pkce?: { codeChallenge: string }
+  provider: string
 ): string | null => {
   const env = OAUTH_PROVIDER_ENV[provider];
   if (!env) return null;
@@ -996,17 +995,15 @@ export const getOAuthAuthorizeUrl = (
       // Классический VK OAuth (oauth.vk.com), scope=email даёт email в ответе
       return `https://oauth.vk.com/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=email&v=5.131`;
     case 'mailru': {
-      // connect.mail.ru (legacy-конфиг приложения, решение Q1 — вариант «а»).
-      // scope=userinfo был неверным значением: Mail.ru допускает openid/email/
-      // profile/mail.imap/offline_access, а без openid отвечает 401
-      // («openid — обязательный параметр», docs account.mail.ru, замер 05.12.2026).
+      // connect.mail.ru (legacy) полностью отключён — теперь OAuth на
+      // oauth.mail.ru. Новый эндпоинт принимает state и redirect_uri,
+      // редиректит на oauth.mail.ru/xlogin?client_id=…&scope=…&state=….
+      // PKCE не нужен: новый поток — классический Authorization Code Flow
+      // с state-защитой CSRF (state в query-параметре, проверяется в callback).
       let url =
-        `https://connect.mail.ru/oauth/authorize?client_id=${encodeURIComponent(clientId)}` +
+        `https://oauth.mail.ru/login?client_id=${encodeURIComponent(clientId)}` +
         `&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}` +
         `&scope=${encodeURIComponent('openid email profile')}`;
-      if (pkce?.codeChallenge) {
-        url += `&code_challenge=${encodeURIComponent(pkce.codeChallenge)}&code_challenge_method=S256`;
-      }
       return url;
     }
     default:
@@ -1048,9 +1045,13 @@ export const exchangeVkCode = async (code: string) => {
 };
 
 // Обмен authorization code на access token (Mail.ru) —
-// POST https://connect.mail.ru/oauth/token (form-urlencoded), см. api.mail.ru/docs.
-// codeVerifier — PKCE-верификатор из authorize (тик. 1796458062 A4): если он
-// участвовал в authorize, провайдер отвергает обмен без него.
+// POST https://oauth.mail.ru/token (form-urlencoded).
+// Домен переведён с connect.mail.ru на oauth.mail.ru (тик. 1796286638): OAuth-приложение
+// зарегистрировано в новой консоли oauth.mail.ru, и legacy-эндпоинт authorize
+// отвергал наш client_id («Не указано приложение» — скриншот владельца 08.12.2026).
+// Token-эндпоинт должен быть того же издательства, что authorize и userinfo.
+// codeVerifier — PKCE-верификатор: в новом потоке не участвует (authorize без
+// code_challenge), параметр оставлен для явных вызовов с PKCE.
 export const exchangeMailruCode = async (code: string, codeVerifier?: string) => {
   const body: Record<string, string> = {
     client_id: process.env.MAILRU_CLIENT_ID || '',
@@ -1061,7 +1062,7 @@ export const exchangeMailruCode = async (code: string, codeVerifier?: string) =>
   };
   if (codeVerifier) body.code_verifier = codeVerifier;
 
-  const response = await fetch('https://connect.mail.ru/oauth/token', {
+  const response = await fetch('https://oauth.mail.ru/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(body),

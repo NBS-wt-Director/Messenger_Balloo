@@ -737,19 +737,25 @@ describe('Auth service depth (В-93 а)', () => {
       expect(res.headers.location).toContain('scope=email');
     });
 
-    it('mailru: 302 на connect.mail.ru/oauth/authorize', async () => {
+    it('mailru: 302 на oauth.mail.ru/login (legacy connect.mail.ru отключён)', async () => {
       process.env.MAILRU_CLIENT_ID = 'mr-id';
       process.env.MAILRU_CLIENT_SECRET = 'mr-secret';
       process.env.MAILRU_REDIRECT_URI = 'https://api.balloo.su/api/auth/oauth/mailru/callback';
       const res = await request(app).get('/api/auth/oauth/mailru');
       expect(res.status).toBe(302);
-      expect(res.headers.location).toContain('connect.mail.ru/oauth/authorize');
-      // Тик. 1796458062 A1: scope должен включать openid (иначе 401 от Mail.ru)
+      // Тик. 1796286638: connect.mail.ru/oauth/authorize отвечает «Не указано
+      // приложение» на любой client_id — приложение зарегистрировано в новой
+      // консоли oauth.mail.ru, поэтому authorize идёт на новый домен.
+      expect(res.headers.location).toContain('oauth.mail.ru/login');
+      expect(res.headers.location).not.toContain('connect.mail.ru');
+      expect(res.headers.location).toContain('client_id=mr-id');
+      // scope должен включать openid (иначе 401 от Mail.ru)
       expect(res.headers.location).toContain('scope=openid');
-      expect(res.headers.location).toContain('code_challenge');
-      expect(res.headers.location).toContain('code_challenge_method=S256');
-      // Cookie PKCE-верификатора
-      expect(res.headers['set-cookie'].some(c => c.startsWith('oauth-pkce-verifier='))).toBe(true);
+      // state обязателен: без него oauth.mail.ru/login отвечает
+      // {"error_description":"missing request parameter: state"}
+      expect(res.headers.location).toContain('state=');
+      // PKCE в новом потоке не используется
+      expect(res.headers.location).not.toContain('code_challenge');
     });
 
     it('env с ID, но без REDIRECT_URI → null URL → 302 not_configured; rambler/max не настроены', async () => {

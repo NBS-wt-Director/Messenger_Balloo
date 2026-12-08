@@ -127,6 +127,49 @@ client_id» и на боевой ключ, и на заведомо неверн
 «нет env → отказ» прод не сломает. Не меняю в этом тикете: это серверная
 auth-логика, нужна явная команда владельца (отдельная задача).
 
+## M8. Корень бага Mail.ru найден и исправлен (08.12.2026)
+
+Скриншот владельца на приёмке деплоя `8b6b33d`: Mail.ru показывает
+«Не указано приложение / Не передан идентификатор приложения в параметре client_id».
+
+**Диагноз (замер прода 08.12.2026):**
+
+1. `GET https://api.balloo.su/api/auth/oauth/mailru` → `302` на
+   `connect.mail.ru/oauth/authorize?client_id=01a23c9f…` — `client_id` в URL **есть**.
+2. Но `connect.mail.ru/oauth/authorize` рендерит ту же ошибку для **любого**
+   `client_id` (проверено: реальный ключ, фиктивный `deadbeef`, без scope, без
+   redirect_uri — везде «Не указано приложение»). Legacy-эндпоинт **отключён**.
+3. Живой эндпоинт — `https://oauth.mail.ru/login`. С нашим `client_id` + `state`
+   + `scope` он принимает запрос и отдаёт `oauth.mail.ru/xlogin?...&client_id=01a23c9f…`
+   (`client_id` сохраняется). С фиктивным ключом — `{"error":"bad client"}`.
+   Без `state` — `{"error_description":"missing request parameter: state"}`.
+
+**Вывод:** приложение зарегистрировано в новой консоли `oauth.mail.ru`, а код
+слал authorize на старый `connect.mail.ru`. Обмен токена (`connect.mail.ru/oauth/token`)
+и `userinfo` тоже были на разных доменах.
+
+**Исправление (`packages/server/src/services/authService.ts`):**
+
+| Что | Было | Стало |
+|---|---|---|
+| authorize | `connect.mail.ru/oauth/authorize` + PKCE | `oauth.mail.ru/login` + `state` (без PKCE) |
+| token | `connect.mail.ru/oauth/token` | `oauth.mail.ru/token` |
+| userinfo | `oauth.mail.ru/userinfo` | без изменений (уже новый домен) |
+
+`authController.ts`: убран PKCE-цикл для mailru (`createPkcePair`/cookie не нужны —
+новый поток на `state`); `getOAuthAuthorizeUrl` больше не принимает `pkce`.
+
+**Проверки:**
+
+- `tsc --noEmit` server → exit 0
+- `test:server` → **66 suites / 923 tests / 0 failed** (тест `auth-service-depth`
+  обновлён: ждёт `oauth.mail.ru/login`, `state`, отсутствие `code_challenge`)
+- Прод-замер: итоговый URL `oauth.mail.ru/login?...&client_id=01a23c9f…&state=…`
+  принимается, Mail.ru отдаёт `xlogin` с нашим `client_id`
+
+**Осталось:** задеплоить server (батч F только `server`) + браузерная приёмка
+полного цикла владельцем (пункт H4).
+
 ## Не входит в тикет
 
 - Реализация OAuth в мобильном приложении (сейчас все три кнопки — заглушки).
