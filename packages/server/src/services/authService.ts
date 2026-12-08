@@ -1087,21 +1087,48 @@ export const exchangeMailruCode = async (code: string, codeVerifier?: string) =>
 };
 
 /**
- * Идентификатор пользователя Mail.ru. legacy-ответ отдаёт `x_mailru_vid`,
- * OIDC-ответ — `sub`/`user_id`. Раньше читалось только `x_mailru_vid`, и при
- * ответе нового формата вход падал с `providerId: undefined` (тик. 1796458062 A2).
+ * Идентификатор пользователя Mail.ru.
+ *
+ * Исторический контекст: legacy `connect.mail.ru` отдавал `x_mailru_vid`,
+ * новый OIDC-ответ — `sub`, а `oauth.mail.ru/userinfo` — **`id`**.
+ * Раньше читалось только `x_mailru_vid`, затем добавили `sub`/`user_id`;
+ * на проде 08.12.2026 userinfo вернул профиль без этих полей — вход падал
+ * с «нет идентификатора пользователя» (тик. 1796286638). `id` — первичный
+ * ключ нового API, поэтому он идёт первым в списке кандидатов.
  */
 export const resolveMailruProviderId = (data: {
   x_mailru_vid?: string | number;
   sub?: string | number;
   user_id?: string | number;
+  id?: string | number;
 }): string | undefined => {
-  for (const candidate of [data.x_mailru_vid, data.sub, data.user_id]) {
+  for (const candidate of [data.id, data.sub, data.user_id, data.x_mailru_vid]) {
     if (candidate !== undefined && candidate !== null && String(candidate).trim() !== '') {
       return String(candidate);
     }
   }
   return undefined;
+};
+
+/**
+ * Достаёт `sub` из OIDC `id_token` (JWT): payload — второй сегмент
+ * base64url. Подпись не проверяем: токен получен нашим сервером напрямую
+ * от провайдера по TLS, а нам нужен только идентификатор. Нужен как
+ * fallback, если userinfo вернул профиль без явного id-поля.
+ */
+export const subFromIdToken = (idToken?: string): string | undefined => {
+  if (!idToken) return undefined;
+  try {
+    const payload = idToken.split('.')[1];
+    if (!payload) return undefined;
+    const json = Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+    const parsed = JSON.parse(json) as { sub?: string | number };
+    return parsed.sub !== undefined && parsed.sub !== null && String(parsed.sub).trim() !== ''
+      ? String(parsed.sub)
+      : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 // Данные пользователя Mail.ru — GET https://oauth.mail.ru/userinfo
@@ -1121,6 +1148,7 @@ export const getMailruUser = async (
   }
 
   const data = (await response.json()) as {
+    id?: string | number;
     email?: string;
     first_name?: string;
     last_name?: string;
@@ -1133,20 +1161,22 @@ export const getMailruUser = async (
     sub?: string | number;
   };
 
-  // Диагностике «причина не найдена» (тик. 1796286638) мешает то, что ответ
-  // провайдера нигде не фиксировался. Логируем форму ответа (без токенов и без
-  // email целиком) вне прода.
-  if (process.env.NODE_ENV !== 'production') {
-    console.log('[oauth.mailru] userinfo keys:', Object.keys(data).join(','));
-  }
+  // Диагностика «причина не найдена» (тик. 1796286638): форма ответа нигде
+  // не фиксировалась, из-за чего вход падал без объяснения. Логируем ТОЛЬКО
+  // имена ключей (без значений — ни email, ни id в лог не попадают).
+  console.log('[oauth.mailru] userinfo keys:', Object.keys(data).join(','));
 
   const providerId = resolveMailruProviderId({
-    x_mailru_vid: data.x_mailru_vid ?? tokenData?.x_mailru_vid,
-    sub: data.sub ?? tokenData?.sub,
+    id: data.id,
+    sub: data.sub ?? tokenData?.sub ?? subFromIdToken(tokenData?.id_token),
     user_id: data.user_id,
+    x_mailru_vid: data.x_mailru_vid ?? tokenData?.x_mailru_vid,
   });
   if (!providerId) {
-    throw new Error('Mail.ru userinfo: нет идентификатора пользователя (sub/x_mailru_vid/user_id)');
+    // Ключи уже в логе выше — по ним видно, какое поле провайдер вернул.
+    throw new Error(
+      `Mail.ru userinfo: нет идентификатора пользователя (keys: ${Object.keys(data).join(',')})`
+    );
   }
 
   return {

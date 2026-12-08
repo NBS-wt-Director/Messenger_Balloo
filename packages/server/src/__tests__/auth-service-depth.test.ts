@@ -37,6 +37,7 @@ import {
   exchangeVkCode,
   exchangeMailruCode,
   getMailruUser,
+  subFromIdToken,
   getYandexUser,
   isOAuthProviderConfigured,
   getOAuthAuthorizeUrl,
@@ -686,6 +687,43 @@ describe('Auth service depth (В-93 а)', () => {
       }));
       const r = await getMailruUser('mt');
       expect(r.providerId).toBe('sub-456');
+    });
+
+    it('getMailruUser: providerId из id — РЕАЛЬНАЯ форма oauth.mail.ru/userinfo', async () => {
+      // Тик. 1796286638: на проде 08.12.2026 вход падал, потому что новый
+      // userinfo отдаёт `id`, а код читал только sub/x_mailru_vid/user_id.
+      stubFetch(() => ({
+        ok: true,
+        json: async () => ({
+          id: '12345678901234',
+          email: 'm@mail.ru',
+          name: 'Пётр',
+          image: 'https://img.mail.ru/1.jpg',
+        }),
+      }));
+      const r = await getMailruUser('mt');
+      expect(r.providerId).toBe('12345678901234');
+      expect(r.email).toBe('m@mail.ru');
+      expect(r.username).toBe('Пётр');
+      expect(r.avatarUrl).toBe('https://img.mail.ru/1.jpg');
+    });
+
+    it('getMailruUser: providerId из sub в id_token, если userinfo без id', async () => {
+      const idToken = `header.${Buffer.from(JSON.stringify({ sub: 'jwt-sub-777' })).toString('base64')}.sig`;
+      stubFetch(() => ({
+        ok: true,
+        json: async () => ({ email: 'm@x.ru', name: 'Без ID' }),
+      }));
+      const r = await getMailruUser('mt', { id_token: idToken });
+      expect(r.providerId).toBe('jwt-sub-777');
+    });
+
+    it('subFromIdToken: читает sub / отдаёт undefined на мусоре', () => {
+      const good = `h.${Buffer.from(JSON.stringify({ sub: 's-1' })).toString('base64url')}.s`;
+      expect(subFromIdToken(good)).toBe('s-1');
+      expect(subFromIdToken(undefined)).toBeUndefined();
+      expect(subFromIdToken('не-jwt')).toBeUndefined();
+      expect(subFromIdToken('a.@@@bad@@@.c')).toBeUndefined();
     });
 
     it('getMailruUser: HTTP-ошибка с телом', async () => {
