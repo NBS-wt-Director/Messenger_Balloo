@@ -170,6 +170,40 @@ auth-логика, нужна явная команда владельца (от
 **Осталось:** задеплоить server (батч F только `server`) + браузерная приёмка
 полного цикла владельцем (пункт H4).
 
+## M9. Второй слой бага: `userinfo` не отдаёт идентификатор (08.12.2026, `ac8bb7f`)
+
+После деплоя `708c272` цикл дошёл до нашего callback, но падал:
+
+```
+[MAILRU CALLBACK] Error: Error: Mail.ru userinfo: нет идентификатора пользователя (sub/x_mailru_vid/user_id)
+    at getMailruUser (dist/services/authService.js:920)
+    at async mailruCallback (dist/controllers/authController.js:545)
+```
+
+Фронт в этот момент показывал «Не удалось войти через mailru».
+
+**Причина:** `oauth.mail.ru/userinfo` отдаёт профиль в поле **`id`**
+(`{ id, email, name, image }`), а `resolveMailruProviderId` читал только
+`x_mailru_vid` (legacy `connect.mail.ru`) / `sub` / `user_id`. Профиль
+приходил полный, но без одного из этих трёх ключей → идентификатор не найден.
+
+**Исправление (`authService.ts`):**
+
+| Что | Было | Стало |
+| --- | --- | --- |
+| `resolveMailruProviderId` | `x_mailru_vid, sub, user_id` | **`id`** первым, затем `sub, user_id, x_mailru_vid` |
+| Источник `sub` | только `userinfo`/токен | + `subFromIdToken()` — читает `sub` из JWT `id_token` (OIDC fallback) |
+| Диагностика | лог ключей только вне прода | лог ключей безусловно (без значений); текст ошибки содержит `keys: …` |
+
+Проверка регистра `redirect_uri` на проде (замер 08.12): наш URL принимается,
+чужой и `balloo.su` без `api.` → `bad redirect_uri`. То есть приложение в
+кабинете настроено верно, проблема была только в разборе профиля.
+
+**Проверки:** `tsc --noEmit` exit 0; `test:server` **66 suites / 926 tests / 0 failed**
+(+3 новых: `providerId` из `id`, `sub` из `id_token`, `subFromIdToken` на мусоре).
+
+**Осталось:** деплой `server` (`ac8bb7f`) + браузерная приёмка H4.
+
 ## Не входит в тикет
 
 - Реализация OAuth в мобильном приложении (сейчас все три кнопки — заглушки).
