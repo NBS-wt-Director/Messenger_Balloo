@@ -17,6 +17,10 @@ import { AndroidArchSelector } from './components/AndroidArchSelector';
 import { PackageOption, type PackageData } from './components/PackageOption';
 import { PwaInstallButton } from './components/PwaInstallButton';
 
+// Текущая версия — MVP0.5 (фиксация владельца, правило U6, тикет 1796688000).
+// Обновлять вместе с docs/05-frontend-spec.md §«Текущая версия — MVP0.5».
+const CURRENT_RELEASE = 'MVP0.5';
+
 // ============================================================
 // Детекция платформы по User-Agent
 // ============================================================
@@ -39,33 +43,68 @@ const PLATFORM_LABELS: Record<string, string> = {
 };
 
 // ============================================================
-// Дефолтные пакеты (fallback, если БД пуста)
+// Пакеты берутся ТОЛЬКО из API (таблица DownloadFile). Ранее здесь лежали
+// DEFAULT_* списки с вымышленными ссылками (BallooSetup.exe и т. п.), которые
+// вели на несуществующие файлы; теперь пустой список = честное состояние
+// «сборки пока нет» (правило U7, тик. 1796688000).
 // ============================================================
-const DEFAULT_WIN: PackageData[] = [
-  { format: 'exe', label: 'Balloo Setup.exe', icon: '⚙️', recommended: true, url: 'https://download.balloo.su/win/BallooSetup.exe', size: 82000000, version: '1.0.0' },
-  { format: 'msi', label: 'Balloo.msi', icon: '🏢', url: 'https://download.balloo.su/win/Balloo.msi', size: 78000000, version: '1.0.0' },
-  { format: 'zip', label: 'Balloo Portable.zip', icon: '📦', url: 'https://download.balloo.su/win/BallooPortable.zip', size: 90000000, version: '1.0.0' },
-];
 
-const DEFAULT_LINUX: PackageData[] = [
-  { format: 'appimage', label: 'Balloo.AppImage', icon: '🐧', recommended: true, url: 'https://download.balloo.su/linux/Balloo.AppImage', size: 76000000, version: '1.0.0' },
-  { format: 'deb', label: 'balloo.deb', icon: ' Debian', url: 'https://download.balloo.su/linux/balloo.deb', size: 74000000, version: '1.0.0' },
-  { format: 'rpm', label: 'balloo.rpm', icon: '🎩', url: 'https://download.balloo.su/linux/balloo.rpm', size: 75000000, version: '1.0.0' },
-  { format: 'tar.gz', label: 'Balloo Portable.tar.gz', icon: '📦', url: 'https://download.balloo.su/linux/BallooPortable.tar.gz', size: 80000000, version: '1.0.0' },
-];
+/** downloadController пишет platform как `<os>-<format>[-<arch>]`. */
+const PLATFORM_RE = /^(win|linux|mac|android|ios)-(.+?)(-(universal|arm64-v8a|armeabi-v7a|x86_64))?$/;
 
-const DEFAULT_MAC: PackageData[] = [
-  { format: 'dmg', label: 'Balloo.dmg', icon: '🍎', recommended: true, url: 'https://download.balloo.su/mac/Balloo.dmg', size: 85000000, version: '1.0.0' },
-  { format: 'zip', label: 'Balloo.zip', icon: '📦', url: 'https://download.balloo.su/mac/Balloo.zip', size: 88000000, version: '1.0.0' },
-];
+/** Подпись и иконка формата в карточке платформы. */
+const FORMAT_META: Record<string, { label: string; icon: string }> = {
+  exe: { label: 'Balloo Setup.exe', icon: '⚙️' },
+  msi: { label: 'Balloo.msi', icon: '🏢' },
+  zip: { label: 'Balloo Portable.zip', icon: '📦' },
+  appimage: { label: 'Balloo.AppImage', icon: '🐧' },
+  deb: { label: 'balloo.deb', icon: '📦' },
+  rpm: { label: 'balloo.rpm', icon: '🎩' },
+  'tar.gz': { label: 'Balloo Portable.tar.gz', icon: '📦' },
+  dmg: { label: 'Balloo.dmg', icon: '🍎' },
+  apk: { label: 'Balloo.apk', icon: '📱' },
+  aab: { label: 'Balloo.aab (Google Play)', icon: '📦' },
+};
 
-const DEFAULT_ANDROID: PackageData[] = [
-  { format: 'apk', arch: 'universal', label: 'Balloo Universal.apk', icon: '🌍', recommended: true, url: 'https://download.balloo.su/downloads/android/balloo-v1.0.0-universal.apk', size: 50000000, version: '1.0.0' },
-  { format: 'apk', arch: 'arm64-v8a', label: 'Balloo ARM64.apk', icon: '📱', url: 'https://download.balloo.su/downloads/android/balloo-v1.0.0-arm64-v8a.apk', size: 35000000, version: '1.0.0' },
-  { format: 'apk', arch: 'armeabi-v7a', label: 'Balloo ARM32.apk', icon: '📲', url: 'https://download.balloo.su/downloads/android/balloo-v1.0.0-armeabi-v7a.apk', size: 30000000, version: '1.0.0' },
-  { format: 'apk', arch: 'x86_64', label: 'Balloo x86_64.apk', icon: '💻', url: 'https://download.balloo.su/downloads/android/balloo-v1.0.0-x86_64.apk', size: 38000000, version: '1.0.0' },
-  { format: 'aab', arch: 'universal', label: 'Balloo.aab (Google Play)', icon: '📦', url: 'https://download.balloo.su/downloads/android/balloo-v1.0.0-universal.aab', size: 45000000, version: '1.0.0' },
-];
+interface ApiPackage {
+  id?: string;
+  platform?: string;
+  version?: string;
+  url?: string;
+  size?: string;
+  checksum?: string;
+  createdAt?: number;
+}
+
+/** API-запись DownloadFile → PackageData для карточки платформы. */
+function toPackageData(api: ApiPackage, os: string): PackageData | null {
+  const m = String(api.platform || '').toLowerCase().match(PLATFORM_RE);
+  if (!m) return null;
+  const [, plat, format, , arch] = m;
+  if (plat !== os) return null;
+  const meta = FORMAT_META[format] ?? { label: `${format.toUpperCase()}`, icon: '📦' };
+  return {
+    id: api.id,
+    format,
+    arch,
+    label: arch ? `${meta.label.replace(/\.(apk|aab)$/, '')} ${arch}.apk` : meta.label,
+    icon: meta.icon,
+    url: api.url || '',
+    size: api.size,
+    version: api.version,
+    checksum: api.checksum,
+    createdAt: api.createdAt,
+    // Universal-сборка и первый формат платформы — рекомендуемые.
+    recommended: arch ? arch === 'universal' : true,
+  };
+}
+
+function toPackageList(apiPkgs: ApiPackage[] | undefined, os: string): PackageData[] {
+  if (!apiPkgs || apiPkgs.length === 0) return [];
+  return apiPkgs
+    .map((a) => toPackageData(a, os))
+    .filter((p): p is PackageData => p !== null);
+}
 
 const SYSTEM_REQUIREMENTS: SystemRequirement[] = [
   { platform: 'Windows', os: 'Windows 10/11 (x64)', ram: '4 ГБ', disk: '200 МБ' },
@@ -109,10 +148,10 @@ export function DownloadScreen() {
   const navigate = useNavigate();
   const detected = useMemo(() => detectPlatform(), []);
 
-  const [winPackages, setWinPackages] = useState<PackageData[]>(DEFAULT_WIN);
-  const [linuxPackages, setLinuxPackages] = useState<PackageData[]>(DEFAULT_LINUX);
-  const [macPackages, setMacPackages] = useState<PackageData[]>(DEFAULT_MAC);
-  const [androidPackages, setAndroidPackages] = useState<PackageData[]>(DEFAULT_ANDROID);
+  const [winPackages, setWinPackages] = useState<PackageData[]>([]);
+  const [linuxPackages, setLinuxPackages] = useState<PackageData[]>([]);
+  const [macPackages, setMacPackages] = useState<PackageData[]>([]);
+  const [androidPackages, setAndroidPackages] = useState<PackageData[]>([]);
   const [selectedAndroidArch, setSelectedAndroidArch] = useState('universal');
   const [loading, setLoading] = useState(true);
 
@@ -122,45 +161,14 @@ export function DownloadScreen() {
     (async () => {
       setLoading(true);
       try {
-        const data = await api.getDownloads();
-
-        // Маппинг API-данных на дефолтные пакеты (обогащаем url/size/checksum/version)
-        const enrich = (defaults: PackageData[], apiPkgs: any[]): PackageData[] => {
-          if (!apiPkgs || apiPkgs.length === 0) return defaults;
-          return defaults.map((d) => {
-            // Ищем совпадение по платформе-формату (platform: "win-exe", "linux-appimage" и т.д.)
-            const match = apiPkgs.find((a) => {
-              const plat = (a.platform || '').toLowerCase();
-              // Android: точное совпадение "android-<format>-<arch>" — как пишет
-              // upload-mobile-file (тикеты 1791927977). Иначе все APK матчились
-              // бы на первую запись со 'apk' в имени.
-              if (d.arch) return plat === `android-${d.format}-${d.arch}`;
-              return plat.includes(d.format);
-            }) || apiPkgs.find((a) => {
-              // Legacy-записи без arch в platform (uploadMobile) — прежнее правило
-              const plat = (a.platform || '').toLowerCase();
-              return plat.includes(d.format) || plat.includes(d.arch || '');
-            });
-            if (match) {
-              return {
-                ...d,
-                id: match.id,
-                url: match.url || d.url,
-                size: match.size || d.size,
-                checksum: match.checksum || d.checksum,
-                version: match.version || d.version,
-                createdAt: match.createdAt,
-              };
-            }
-            return d;
-          });
-        };
+        // Ответ может быть пустым (сервер недоступен / мок без тела) — не падаем.
+        const data = (await api.getDownloads()) || ({} as Awaited<ReturnType<typeof api.getDownloads>>);
 
         if (cancelled) return;
-        setWinPackages(enrich(DEFAULT_WIN, data.desktop?.win || []));
-        setLinuxPackages(enrich(DEFAULT_LINUX, data.desktop?.linux || []));
-        setMacPackages(enrich(DEFAULT_MAC, data.desktop?.mac || []));
-        setAndroidPackages(enrich(DEFAULT_ANDROID, data.mobile?.android || []));
+        setWinPackages(toPackageList(data.desktop?.win, 'win'));
+        setLinuxPackages(toPackageList(data.desktop?.linux, 'linux'));
+        setMacPackages(toPackageList(data.desktop?.mac, 'mac'));
+        setAndroidPackages(toPackageList(data.mobile?.android, 'android'));
       } catch (error) {
         console.error('Ошибка загрузки пакетов:', error);
       } finally {
@@ -206,7 +214,9 @@ export function DownloadScreen() {
         <div className="page-container">
           {/* Hero */}
           <h1 className="page-title">⬇️ Скачать Balloo</h1>
-          <p className="page-subtitle">Версия 1.0.0-beta · 30 июля 2026</p>
+          {/* Текущая версия — MVP0.5 (фиксация владельца, правило U6:
+              docs/05-frontend-spec.md §«Текущая версия — MVP0.5»). */}
+          <p className="page-subtitle">Версия {CURRENT_RELEASE} · установка как PWA</p>
 
           {/* Автоопределение */}
           {detected && (

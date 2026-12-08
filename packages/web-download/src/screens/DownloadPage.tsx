@@ -36,8 +36,7 @@ const BASE_TILES: Omit<PlatformTile, 'href'>[] = [
 
 interface DownloadsResponse {
   desktop?: { win?: unknown[]; linux?: unknown[]; mac?: unknown[] };
-  android?: unknown[];
-  ios?: unknown[];
+  mobile?: { android?: unknown[]; ios?: unknown[] };
 }
 
 function hasAny(list: unknown): boolean {
@@ -60,13 +59,16 @@ export function DownloadPage() {
         if (cancelled) return;
 
         // D1: ссылку даём только если артефакт реально опубликован.
+        // GET /api/downloads возвращает { desktop: {win,linux,mac}, mobile: {android,ios} }
+        // (downloadController.getDownloads). Важно: android/ios вложен в mobile,
+        // а не на верхнем уровне (ранее data.android/data.ios были undefined).
         const next = BASE_TILES.map<PlatformTile>((t) => {
           let available = false;
           if (t.key === 'win') available = hasAny(data.desktop?.win);
           else if (t.key === 'linux') available = hasAny(data.desktop?.linux);
           else if (t.key === 'mac') available = hasAny(data.desktop?.mac);
-          else if (t.key === 'android') available = hasAny(data.android);
-          else if (t.key === 'ios') available = hasAny(data.ios);
+          else if (t.key === 'android') available = hasAny(data.mobile?.android);
+          else if (t.key === 'ios') available = hasAny(data.mobile?.ios);
 
           return {
             ...t,

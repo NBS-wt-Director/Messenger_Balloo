@@ -9,6 +9,9 @@
  */
 
 import { PrismaClient } from '@prisma/client'
+import fs from 'fs'
+import path from 'path'
+import crypto from 'crypto'
 
 const prisma = new PrismaClient()
 
@@ -152,9 +155,16 @@ async function seedKnowledgePages() {
 }
 
 // ============================================
-// 4. ServiceVersion — история версий (узел 05)
-// Даты и хэши — реальные, из git log и CHANGELOG.md (тикет 1791912132-3).
+// 5. ServiceVersion — история версий (узел 📜History)
+//
+// Даты и хэши — реальные, из git log, CHANGELOG.md и деплой-тикетов
+// (тикет 1791912132-3, дополнено тикетом 1796688000).
 // Дата = полночь UTC указанного дня; publishedAt=0 — планируемые версии.
+//
+// Нумерация (правило U6, AGENTS.md): версии владельца — `MVP0` (первый деплой
+// на сервер) и `MVP0.5` (текущая). Полугодовые semver-вехи (v0.1.0…v2.0.0)
+// остались как фактические вехи репозитория: у них есть коммит и дата.
+// Новая версия добавляется ТОЛЬКО по фразе владельца «MVP1 — закончен».
 // ============================================
 
 async function seedServiceVersions() {
@@ -195,6 +205,32 @@ async function seedServiceVersions() {
             'CI/CD, httpOnly cookies, bcrypt, email (2544936)',
             'Docker-инфраструктура: web, server, postgres, redis',
             'API для desktop и Android',
+          ],
+        },
+      }),
+    },
+    {
+      // MVP0 — версия по классификации владельца (правило U6): «первый деплой на
+      // сервер». Точной записи «первый деплой = <коммит>» в репозитории нет;
+      // даты взяты по фактам: коммит инфраструктура прод-деплоя `0342381`
+      // (10.09.2026), прод-стек 5/5 Up — tickets/archive/Мультитикет_поддомены_C.md
+      // (12.09.2026), первый батч с выводом сервера — 14.09.2026
+      // (tickets/archive/prod-deploy-handoff-20260912.md).
+      version: 'MVP0',
+      date: '2026-09-10',
+      isLatest: false,
+      commits: ['0342381', '356df36'],
+      changelog: JSON.stringify({
+        title: 'MVP0 — первый деплой на сервер',
+        icon: '🟢',
+        type: 'minor',
+        status: 'released',
+        summary: 'Первый прод-контур: balloo.su + api.balloo.su · docker-compose на сервере · хостовый nginx + SSL · переписка доступна людям',
+        sections: {
+          new: [
+            'Инфраструктура прод-деплоя: локальная сборка образов, compose, хостовый nginx с SSL (0342381, 10.09)',
+            'Прод-стек поднят: server/web/postgres/redis/minio — 5/5 Up (12.09)',
+            'Первый батч проверки с выводом сервера и фикс WebSocket (14.09)',
           ],
         },
       }),
@@ -245,7 +281,7 @@ async function seedServiceVersions() {
     {
       version: 'v1.1.0',
       date: '2026-10-08',
-      isLatest: true,
+      isLatest: false,
       commits: ['ecda0a2', '9d59bdf'],
       changelog: JSON.stringify({
         title: 'REST API v1, безопасность, features-SPA',
@@ -266,6 +302,48 @@ async function seedServiceVersions() {
             'Docker-образы: web, server, postgres, redis',
           ],
         },
+      }),
+    },
+    {
+      // MVP0.5 — ТЕКУЩАЯ версия по классификации владельца (правило U6).
+      // Формулировка зафиксирована владельцем (решение Q20, тикет 1796458062)
+      // и продублирована в docs/05-frontend-spec.md и docs/15-domains.md.
+      // Дата = дата фиксации версии в репозитории (коммит 7925993, 08.12.2026).
+      version: 'MVP0.5',
+      date: '2026-12-08',
+      isLatest: true,
+      commits: ['7925993', 'bc76079', '13b521d'],
+      changelog: JSON.stringify({
+        title: 'MVP0.5 — переписка, вложения, поиск и аккаунт',
+        icon: '⭐',
+        type: 'minor',
+        status: 'released',
+        summary:
+          'Переписка realtime · вложения (файлы/фото/голос/видео, опросы, квизы, списки, персонали, карточка контакта) · пересылка · группы и каналы со ссылками-приглашениями и настройками · аккаунт (вход, 2FA, устройства, сессии, OAuth Яндекс/Mail.ru) · уведомления и mute · профиль с никнеймом · контакты и группы контактов · глобальный поиск · админ-панель · legal-страницы · установка как PWA',
+        sections: {
+          new: [
+            'Многотипные вложения в одном сообщении: файлы, фото, голос, видео, опросы, квизы, списки, персонали, карточка контакта (13b521d)',
+            'Пересылка 1..N сообщений в 1..N чатов с меткой «Переслано от …»',
+            'Группы и каналы: настройки, право писать/пересылать, ссылки-приглашения /join/:code',
+            'Уведомления: browser push (в т.ч. в фоне), экран настроек, mute-список чатов',
+            'Профиль: @username, статус, дата рождения, настоящая дата регистрации',
+            'Контакты: группы контактов, карточка контакта как вложение',
+            'Глобальный поиск: чаты, люди по @нику, публичные каналы, файлы, медиа, ссылки',
+            'Единые шапка/подвал и прокрутка на всех узлах, экраны /support, /join/:code',
+            'Установка как PWA: кнопка «Установить приложение», инструкция «На экран Домой» для iOS',
+          ],
+          improved: [
+            'Правая панель чата: участники, вложения, табы «Ссылки»/«Опросы» (bc76079)',
+            'Мобильный подвал в одну строку, панель ввода строкой, видимый рейл-меню 48px',
+            'VK отключена в сетке OAuth-входа как неактивная (9454504)',
+          ],
+          known_issues: [
+            'Установка нативных сборок (Windows/Linux/macOS/Android/iOS) пока недоступна — приложение устанавливается как PWA',
+            'Деплой MVP0.5 на прод отложен решением владельца: на сервере сейчас код bc76079 (04.12.2026)',
+            'Браузерная приёмка OAuth Mail.ru и чатов P0 на проде не пройдена (тик. 1796646000 A7/S13)',
+          ],
+        },
+        stats: { nodes: 12, platforms: 5, languages: 20 },
       }),
     },
     {
@@ -314,12 +392,18 @@ async function seedServiceVersions() {
     })
   }
 
-  // Устаревшие записи прежнего seed (v1.0.0-beta заменена на v1.0.0 с реальной датой).
+  // Устаревшие записи прежнего seed. Seed удаляет ТОЛЬКО свои id (`sv-`):
+  // версии, созданные админом через POST /api/admin/versions, имеют cuid-id и
+  // не попадают под условие (принцип замещения, тикет 1796688000 §0.5).
+  const seededVersions = versions.map((v) => v.version)
   const removed = await prisma.serviceVersion.deleteMany({
-    where: { version: { in: ['v1.0.0-beta'] } },
+    where: {
+      id: { startsWith: 'sv-' },
+      version: { notIn: seededVersions },
+    },
   })
   if (removed.count > 0) {
-    console.log(`🧹 ServiceVersion: удалено устаревших записей: ${removed.count} (v1.0.0-beta)`)
+    console.log(`🧹 ServiceVersion: удалено устаревших seed-записей: ${removed.count}`)
   }
 
   const released = versions.filter((v) => v.date).length
@@ -605,14 +689,20 @@ async function seedInterviewCriteria() {
 // ============================================
 
 async function seedFeatureCategories() {
+  // Словарь = API-справочник getCategories() (featureService.ts:289) и табы
+  // features.balloo.su (FeaturesListScreen.tsx CATEGORY_TABS). Прежний набор
+  // (messaging/ui) с ними не совпадал, поэтому фильтр по категории на узле
+  // не находил ни одной фичи (тикет 1796688000).
   const categories = [
-    { slug: 'messaging', name: 'Сообщения', icon: 'chat', order: 1 },
+    { slug: 'messenger', name: 'Мессенджер', icon: 'chat', order: 1 },
     { slug: 'calls', name: 'Звонки', icon: 'phone', order: 2 },
     { slug: 'groups', name: 'Группы', icon: 'users', order: 3 },
-    { slug: 'privacy', name: 'Приватность', icon: 'shield', order: 4 },
-    { slug: 'ui', name: 'Интерфейс', icon: 'layout', order: 5 },
-    { slug: 'bots', name: 'Боты', icon: 'bot', order: 6 },
-    { slug: 'other', name: 'Другое', icon: 'more', order: 7 },
+    { slug: 'uiux', name: 'UI/UX', icon: 'layout', order: 4 },
+    { slug: 'bots', name: 'Боты и API', icon: 'bot', order: 5 },
+    { slug: 'files', name: 'Файлы и медиа', icon: 'paperclip', order: 6 },
+    { slug: 'privacy', name: 'Приватность и безопасность', icon: 'shield', order: 7 },
+    { slug: 'integrations', name: 'Интеграции', icon: 'plug', order: 8 },
+    { slug: 'other', name: 'Другое', icon: 'more', order: 9 },
   ]
 
   for (const cat of categories) {
@@ -629,19 +719,40 @@ async function seedFeatureCategories() {
     })
   }
 
+  // Замещение (тикет 1796688000 §0.5): удаляем устаревшие слагамы прежнего
+  // словаря (fc-messaging, fc-ui). Трогаем только seed-owned id (`fc-`):
+  // словарь создаётся этим seed, но условие — страховка на случай, если
+  // категории начнёт создавать админка.
+  const existingSlugs = categories.map((c) => c.slug)
+  const legacy = await prisma.featureCategory.deleteMany({
+    where: { id: { startsWith: 'fc-' }, slug: { notIn: existingSlugs } },
+  })
+  if (legacy.count > 0) {
+    console.log(`🧹 FeatureCategory: удалено устаревших категорий: ${legacy.count}`)
+  }
+
   console.log(`✅ FeatureCategory: ${categories.length} категорий`)
 }
 
 // ============================================
-// 11. FeatureRequests — демо-данные для features.balloo.su
-// Источник: реальные фичи из закрытых тикетов (U4: статусы + волны).
+// 11. FeatureRequests — данные узла 💡Features (features.balloo.su)
+//
+// Правило U4 (AGENTS.md «Единые требования ко всем узлам»):
+//   done        — реализовано И принято на проде (есть браузерная приёмка);
+//   in_progress — реализовано, но приёмки на проде нет (деплой MVP0.5 отложен
+//                 решением владельца, тик. 1796646000 §0 п.5);
+//   planned     — запланировано, обязателен `wave`.
+//
+// `wave` = номер MVP из тикетов-решений владельца (1 → MVP1, 3 → MVP3, 4 → MVP4).
+// Источник статусов: tickets/Done/2026-12-07/1796458062-mvp0.5-closeout.md,
+// tickets/active/1796646000-mvp0.5-closeout-merged.md, tickets/deferred/.
 // ============================================
 
 async function seedFeatureRequests() {
   const now = BigInt(Math.floor(Date.now() / 1000))
 
   const features = [
-    // --- done (реализовано) ---
+    // --- done (реализовано и принято на проде) ---
     {
       id: 'fr-sd-online',
       title: 'Показывать онлайн-статус участников',
@@ -657,12 +768,16 @@ async function seedFeatureRequests() {
     {
       id: 'fr-sd-calls',
       title: 'Входящие вызовы и история звонков',
-      description: 'Отображение истории всех звонков с длительностью, датой и статусом (принят/отклонён/пропущен).',
+      description:
+        'История всех звонков с длительностью, датой и статусом (принят/отклонён/пропущен). ' +
+        'Кнопка «Позвонить», экран «Проверить оборудование» и выбор чата уже есть; медиаслой WebRTC — следующая версия.',
       category: 'calls',
       priority: 'high',
       motivation: 'Важно отслеживать звонки — кто, когда и сколько.',
-      status: 'done',
-      wave: null,
+      // Звонки не реализованы: WebRTC = 0 вхождений в код (тикет 1796458062 §13),
+      // «Звонки … следующие версии» (формулировка MVP0.5, Q20).
+      status: 'planned',
+      wave: 1,
       createdAt: now,
       updatedAt: now,
     },
@@ -774,11 +889,14 @@ async function seedFeatureRequests() {
       createdAt: now,
       updatedAt: now,
     },
-    // --- in_progress (в процессе) ---
+    // --- in_progress (реализовано, браузерной приёмки на проде нет) ---
+    // Деплой MVP0.5 отложен решением владельца (тикет 1796646000 §0 п.5),
+    // поэтому весь блок MVP0.5 по правилу U4 = «в процессе», хотя код в HEAD.
     {
       id: 'fr-sd-notify',
       title: 'Система уведомлений',
-      description: 'Колокольчик, WS-события, бейджи, чтение уведомлений. Подключение к реальному API.',
+      description:
+        'Колокольчик, WS-события, бейджи, browser push (в т.ч. в фоне), экран настроек: звук, вибрация, превью, mute-список чатов. Настройки сохраняются в NotificationPrefs.',
       category: 'uiux',
       priority: 'high',
       motivation: 'Важно знать о новых сообщениях и событиях.',
@@ -802,7 +920,8 @@ async function seedFeatureRequests() {
     {
       id: 'fr-sd-multiattach',
       title: 'Многотипные вложения в одном сообщении',
-      description: 'Один массив вложений для фото, опросов, квизов, списков, геолокации. Slash-команды /poll_ /quiz_ открывают форму, не отправляют текст.',
+      description:
+        'Один массив вложений: фото, видео, файлы, голосовые, опросы, квизы, списки, персонали, карточка контакта. Slash-команды /poll_ /quiz_ открывают форму, не отправляют текст. Геолокация — «скоро».',
       category: 'messenger',
       priority: 'high',
       motivation: 'Хочу отправить фото + опрос в одном сообщении.',
@@ -814,10 +933,112 @@ async function seedFeatureRequests() {
     {
       id: 'fr-sd-i18n',
       title: 'Полный перевод на 20 языков',
-      description: 'Убрать весь русский хардкод из UI, перевести все 133+ ключей на 20 языков, добавить защиту от регресса.',
+      description: 'Убрать весь русский хардкод из UI, перевести все ключи на 20 языков, добавить защиту от регресса (тикет 1795679146).',
       category: 'uiux',
       priority: 'high',
       motivation: 'Приложение должно быть на всех языках, которые заявлены.',
+      status: 'in_progress',
+      wave: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-forward',
+      title: 'Пересылка сообщений',
+      description:
+        'Пересылка 1..N сообщений в 1..N чатов, метка «Переслано от …» с подробностями, запрет пересылки в каналах с allowForward=false.',
+      category: 'messenger',
+      priority: 'high',
+      motivation: 'Переслать новость или скриншот коллегам, не перепечатывая.',
+      status: 'in_progress',
+      wave: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-search',
+      title: 'Глобальный поиск',
+      description:
+        'Один поиск по чатам, людям (в т.ч. по @нику), публичным каналам, файлам, медиа и ссылкам; переход по результату, «Открыть профиль» для человека.',
+      category: 'messenger',
+      priority: 'high',
+      motivation: 'Находить нужное в одном месте, а не в пяти разных полях.',
+      status: 'in_progress',
+      wave: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-contact-card',
+      title: 'Карточка контакта во вложении',
+      description: 'Отправить контакт в чат одним сообщением: имя, @username, аватар и кнопка «Написать». Открытие профиля из сообщения.',
+      category: 'messenger',
+      priority: 'medium',
+      motivation: 'Познакомить двух людей в чате без копирования никнеймов.',
+      status: 'in_progress',
+      wave: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-contact-groups',
+      title: 'Группы контактов',
+      description: 'Вкладка «Группы» в контактах: свои списки людей, быстрый выбор при создании чата.',
+      category: 'groups',
+      priority: 'medium',
+      motivation: 'Отдельные списки для работы, семьи и проектов.',
+      status: 'in_progress',
+      wave: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-group-settings',
+      title: 'Настройки группы и канала',
+      description:
+        'Название, описание, аватар, тип, право писать и пересылать, лимит участников, ссылка-приглашение; подроль «писатель». Сохраняются на сервере.',
+      category: 'groups',
+      priority: 'high',
+      motivation: 'Управлять группой без администратора в чате.',
+      status: 'in_progress',
+      wave: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-invites',
+      title: 'Ссылки-приглашения и экран /join',
+      description:
+        'Ссылка вида /join/:code с лимитом и сроком, экран входа в чат/группу по ссылке, приёмка приглашений, уведомление владельца группы.',
+      category: 'groups',
+      priority: 'high',
+      motivation: 'Пригласить человека одной ссылкой.',
+      status: 'in_progress',
+      wave: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-oauth',
+      title: 'Вход через Яндекс, VK и Mail.ru',
+      description:
+        'OAuth 2.0: Яндекс работает, Mail.ru — код готов, приёмка на проде не пройдена (тикет 1796646000 A7), VK отключена в сетке входа (тикет 1796286638).',
+      category: 'integrations',
+      priority: 'high',
+      motivation: 'Входить по уже существующему российскому аккаунту.',
+      status: 'in_progress',
+      wave: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-profile-fields',
+      title: 'Ник, статус и дата рождения в профиле',
+      description:
+        'Редактируемый @username, текст статуса (70 символов), дата рождения, настоящая дата регистрации в профиле.',
+      category: 'uiux',
+      priority: 'medium',
+      motivation: 'Показать себя, а не пустой аккаунт.',
       status: 'in_progress',
       wave: null,
       createdAt: now,
@@ -839,7 +1060,7 @@ async function seedFeatureRequests() {
     {
       id: 'fr-sd-csalerts',
       title: 'Экстренные оповещения о ЧС',
-      description: 'Красный морзе-тикер при ЧС в районе. Вычисление реального местоположения (MVP4).',
+      description: 'Красный морзе-тикер при ЧС в районе. Вычисление реального местоположения — волна 4 (MVP4).',
       category: 'uiux',
       priority: 'high',
       motivation: 'Безопасность — приоритет.',
@@ -849,9 +1070,58 @@ async function seedFeatureRequests() {
       updatedAt: now,
     },
     {
+      id: 'fr-sd-dnd',
+      title: 'Тихие часы и настройки звонков в уведомлениях',
+      description:
+        'DND/quiet-режим, рабочие часы, вкладки «Звонки» и «Отложенные» в экране уведомлений. Скрыты в интерфейсе до MVP1 (решение Q7, тикет 1796458062).',
+      category: 'uiux',
+      priority: 'medium',
+      motivation: 'Не получать уведомления ночью и настраивать звонки.',
+      status: 'planned',
+      wave: 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-geolocation',
+      title: 'Геолокация в сообщении',
+      description: 'Отправить точку на карте в чат. Сейчас в меню вложений показывается как «скоро» (решение Q11, тикет 1796458062).',
+      category: 'messenger',
+      priority: 'medium',
+      motivation: 'Показать место встречи вместо адреса текстом.',
+      status: 'planned',
+      wave: 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-bots',
+      title: 'Боты в чате',
+      description: 'Добавление ботов в чат, команды бота, маркетплейс ботов. Сущности бота в чате пока нет (тикет 1796458062 §5) → MVP3.',
+      category: 'bots',
+      priority: 'medium',
+      motivation: 'Автоматизировать рутину прямо в переписке.',
+      status: 'planned',
+      wave: 3,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'fr-sd-search-privacy',
+      title: 'Флаг «не показывать меня в поиске»',
+      description: 'Платная настройка приватности: скрыть аккаунт из глобального поиска. Отложено в MVP3 (tickets/deferred/1796458062-search-privacy-flag-paid.md).',
+      category: 'privacy',
+      priority: 'medium',
+      motivation: 'Не хотеть, чтобы меня находили незнакомые люди.',
+      status: 'planned',
+      wave: 3,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
       id: 'fr-sd-desktop',
       title: 'Нативный десктоп',
-      description: 'Electron-приложение с frameless окном, tray, deep links, компактный режим.',
+      description: 'Electron-приложение с frameless окном, tray, deep links, компактный режим. Сейчас установка доступна как PWA.',
       category: 'uiux',
       priority: 'medium',
       motivation: 'Хочу работать с Balloo на компьютере как с нативным приложением.',
@@ -863,7 +1133,7 @@ async function seedFeatureRequests() {
     {
       id: 'fr-sd-mobile',
       title: 'Полный мобильный клиент',
-      description: 'Все 5 вкладок (Чаты/Контакты/Сторис/Звонки/Настройки), все экраны по макетам.',
+      description: 'Все 5 вкладок (Чаты/Контакты/Сторис/Звонки/Настройки), все экраны по макетам. Сейчас — PWA.',
       category: 'messenger',
       priority: 'high',
       motivation: 'Хочу полный мессенджер на телефоне, а не заглушки.',
@@ -872,25 +1142,213 @@ async function seedFeatureRequests() {
       createdAt: now,
       updatedAt: now,
     },
+    {
+      id: 'fr-sd-photoalbum',
+      title: 'Фотоальбом чата',
+      description: 'Общая галерея фотографий чата/канала. Отложено в MVP4 (тикет 1796458062 §13).',
+      category: 'files',
+      priority: 'medium',
+      motivation: 'Смотреть все фото переписки, а не листать сообщения.',
+      status: 'planned',
+      wave: 4,
+      createdAt: now,
+      updatedAt: now,
+    },
   ]
 
+  // CategoryId — ссылка на словарь FeatureCategory (seed выше). Строка `category`
+  // остаётся как есть: по ней фильтруют табы узла и API getCategories().
+  const categories = await prisma.featureCategory.findMany({
+    select: { id: true, slug: true },
+  })
+  const categoryIdBySlug = new Map(categories.map((c) => [c.slug, c.id]))
+
+  // id всех записей в новом списке — для удаления устаревших (замещение, а не
+  // накопление, тикет 1796688000 §0.5). Удаляем ТОЛЬКО seed-owned `fr-sd-*`,
+  // cuid-записи пользователей остаются.
+  const keepIds = features.map((f) => f.id)
+
+  let linked = 0
   for (const f of features) {
+    const categoryId = categoryIdBySlug.get(f.category) ?? null
+    if (categoryId) linked++
     await prisma.featureRequest.upsert({
       where: { id: f.id },
       update: {
         title: f.title,
         description: f.description,
         category: f.category,
+        categoryId,
         priority: f.priority,
         motivation: f.motivation,
         status: f.status,
         wave: f.wave,
       },
-      create: f,
+      create: { ...f, categoryId },
     })
   }
 
-  console.log(`✅ FeatureRequest: ${features.length} фич`)
+  // Удаляем seed-записи, которых больше нет в актуальном списке.
+  // cascade удалит связанные votes/comments (осознанно: голоса за несуществующую
+  // фичу на витрине быть не должно).
+  let removed = 0
+  if (keepIds.length > 0) {
+    const stale = await prisma.featureRequest.deleteMany({
+      where: { id: { startsWith: 'fr-sd-' }, NOT: { id: { in: keepIds } } },
+    })
+    removed = stale.count
+  }
+  if (removed > 0) {
+    console.log(`🧹 FeatureRequest: снято устаревших seed-записей: ${removed}`)
+  }
+
+  const byStatus = features.reduce<Record<string, number>>((acc, f) => {
+    acc[f.status] = (acc[f.status] || 0) + 1
+    return acc
+  }, {})
+  console.log(
+    `✅ FeatureRequest: ${features.length} фич ` +
+      `(done=${byStatus.done || 0}, in_progress=${byStatus.in_progress || 0}, planned=${byStatus.planned || 0}), ` +
+      `categoryId проставлен у ${linked}`
+  )
+}
+
+// ============================================
+// 12. DownloadFile — данные узла ⬇️Download (download.balloo.su)
+//
+// Никаких вымышленных ссылок: записи создаются ТОЛЬКО по реально существующим
+// артефактам в каталоге раздач (DOWNLOADS_DIR, локально — packages/downloads).
+// Пока артефактов нет, таблица остаётся пустой, а узел по правилу U7 показывает
+// «приложение для этой платформы пока не собрано» вместо битой ссылки
+// (web/src/screens/download/DownloadScreen.tsx, web-download/DownloadPage.tsx).
+//
+// Формат имени — канонический, как пишет POST /api/downloads/upload-mobile-file:
+//   android/balloo-v<version>-<arch>.<apk|aab>
+// SHA-256 и размер считаются по фактическому файлу.
+// ============================================
+
+// Каталог раздач: тот же дефолт, что у сервера (packages/server/src/config/paths.ts),
+// либо DOWNLOADS_DIR из окружения (в контейнере — /app/downloads).
+function downloadsRoot(): string {
+  if (process.env.DOWNLOADS_DIR) return path.resolve(process.env.DOWNLOADS_DIR)
+  // packages/shared/prisma -> packages/downloads
+  return path.resolve(__dirname, '../../downloads')
+}
+
+// Каталог платформы → как назвать запись DownloadFile.platform.
+// Совпадает с тем, что читает downloadController: `android-apk-<arch>`,
+// `win-exe`, `linux-appimage`, `mac-dmg` (GET /api/downloads группирует по
+// первому сегменту до дефиса).
+const DOWNLOAD_PLATFORMS: { dir: string; formats: string[] }[] = [
+  { dir: 'android', formats: ['apk', 'aab'] },
+  { dir: 'win', formats: ['exe', 'msi', 'zip'] },
+  { dir: 'linux', formats: ['appimage', 'deb', 'rpm', 'tar.gz'] },
+  { dir: 'mac', formats: ['dmg', 'zip'] },
+]
+
+const ANDROID_ARCH_RE = /(universal|arm64-v8a|armeabi-v7a|x86_64)$/
+
+async function seedDownloadFiles() {
+  const root = downloadsRoot()
+  const baseUrl = (process.env.DOWNLOAD_BASE_URL || 'https://download.balloo.su').replace(/\/+$/, '')
+
+  // Детерминированный id: df- + sha1(platform|version|file) — идемпотентный
+  // upsert без зависимости от Date.now() (как в seedDonateTiers).
+  const fileId = (platform: string, version: string, fileName: string) =>
+    `df-${crypto.createHash('sha1').update(`${platform}|${version}|${fileName}`).digest('hex').slice(0, 20)}`
+
+  const sha256 = (file: string) =>
+    new Promise<string>((resolve, reject) => {
+      const hash = crypto.createHash('sha256')
+      fs.createReadStream(file)
+        .on('error', reject)
+        .on('data', (chunk) => hash.update(chunk))
+        .on('end', () => resolve(hash.digest('hex')))
+    })
+
+  const keepIds: string[] = []
+  let published = 0
+
+  for (const { dir, formats } of DOWNLOAD_PLATFORMS) {
+    const platformDir = path.join(root, dir)
+    if (!fs.existsSync(platformDir)) continue
+
+    for (const entry of fs.readdirSync(platformDir)) {
+      const format = formats.find((f) => entry.toLowerCase().endsWith(`.${f}`))
+      if (!format) continue
+
+      const filePath = path.join(platformDir, entry)
+      const stat = fs.statSync(filePath)
+      if (!stat.isFile()) continue
+
+      // Каноническое имя: android/balloo-v1.2.3-arm64-v8a.apk
+      // strip extension, strip arch suffix, extract semver.
+      const base = entry.slice(0, -(format.length + 1)) // "balloo-v1.2.3-arm64-v8a"
+      let arch: string | null = null
+      let rest = base
+
+      if (dir === 'android') {
+        const am = base.match(ANDROID_ARCH_RE)
+        if (am) { arch = am[1]; rest = base.slice(0, base.length - am[1].length - 1) }
+      }
+
+      // "balloo-v1.2.3" → 1.2.3  или fallback: первое semver в строке
+      const vm = rest.match(/v?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)/)
+      const version = vm ? vm[1] : '0.0.0'
+      const platform = arch ? `${dir}-${format}-${arch}` : `${dir}-${format}`
+
+      const id = fileId(platform, version, entry)
+      keepIds.push(id)
+      published++
+
+      await prisma.downloadFile.upsert({
+        where: { id },
+        update: {
+          platform,
+          version,
+          url: `${baseUrl}/downloads/${dir}/${encodeURIComponent(entry)}`,
+          size: BigInt(stat.size),
+          checksum: await sha256(filePath),
+          createdAt: BigInt(Math.floor(stat.mtimeMs / 1000)),
+        },
+        create: {
+          id,
+          platform,
+          version,
+          url: `${baseUrl}/downloads/${dir}/${encodeURIComponent(entry)}`,
+          size: BigInt(stat.size),
+          checksum: await sha256(filePath),
+          createdAt: BigInt(Math.floor(stat.mtimeMs / 1000)),
+        },
+      })
+    }
+  }
+
+  // Записи, которые публикация больше не находит (файл удалён из каталога) —
+  // снимаются, чтобы узел не отдавал битую ссылку. Удаляются только seed-записи
+  // (`df-`): загруженные админом через /api/downloads/upload-* не трогаются.
+  let removed = 0
+  if (keepIds.length > 0) {
+    const stale = await prisma.downloadFile.deleteMany({
+      where: { id: { startsWith: 'df-' }, NOT: { id: { in: keepIds } } },
+    })
+    removed = stale.count
+  } else if (fs.existsSync(root)) {
+    const stale = await prisma.downloadFile.deleteMany({ where: { id: { startsWith: 'df-' } } })
+    removed = stale.count
+  }
+  if (removed > 0) {
+    console.log(`🧹 DownloadFile: снято опубликованных записей без файла: ${removed}`)
+  }
+
+  if (published === 0) {
+    console.log(
+      `✅ DownloadFile: артефактов в ${root} нет — узел ⬇️Download показывает ` +
+        `состояние «пока не собрано» (PWA-установка доступна)`
+    )
+  } else {
+    console.log(`✅ DownloadFile: опубликовано сборок: ${published} (каталог ${root})`)
+  }
 }
 
 // ============================================
@@ -913,6 +1371,7 @@ async function main() {
   await seedInterviewCriteria()
   await seedFeatureCategories()
   await seedFeatureRequests()
+  await seedDownloadFiles()
 
   console.log()
   console.log('🎉 Seed completed successfully!')
