@@ -169,6 +169,15 @@ services:
       # Новостной канал (тик. 1795270823): id чата, в который автоматически
       # вступают новые пользователи при регистрации/OAuth. Пусто = выключено.
       NEWS_CHAT_ID: ${NEWS_CHAT_ID:-}
+      # Канал «Сообщить о баге» (тик. 1796805236). У сервиса server НЕТ env_file:
+      # в контейнер попадают только перечисленные здесь переменные, поэтому
+      # BUG_REPORT_* в .env.production без этих строк не доходят, и в приложении
+      # молча работает zod-дефолт config/env.ts:127 (два адреса) — инцидент
+      # 10.12.2026, тик. 1796909129.
+      BUG_REPORT_EMAILS: ${BUG_REPORT_EMAILS:-}
+      BUG_REPORT_BOT_USERNAME: ${BUG_REPORT_BOT_USERNAME:-}
+      BUG_REPORT_WEBHOOK_URL: ${BUG_REPORT_WEBHOOK_URL:-}
+      BUG_REPORT_SALT: ${BUG_REPORT_SALT:-}
       # Раздача сборок APK/AAB (тикет 1791927977): express раздаёт DOWNLOADS_DIR
       # на /downloads, nginx проксирует download.balloo.su/downloads/ на server.
       # КАТАЛОГ НА ХОСТЕ ДОЛЖЕН БЫТЬ ЗАПИСЫВАЕМЫМ из контейнера (USER app, не root):

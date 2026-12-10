@@ -154,6 +154,13 @@ services:
       # Новостной канал (тик. 1795270823): id чата для авто-вступления
       # новых пользователей. Пусто = выключено.
       NEWS_CHAT_ID: ${NEWS_CHAT_ID:-}
+      # Канал «Сообщить о баге» (тик. 1796805236). Без этих строк переменные из
+      # .env.production не попадают в контейнер (у server нет env_file), и
+      # работает zod-дефолт config/env.ts:127 — тик. 1796909129.
+      BUG_REPORT_EMAILS: ${BUG_REPORT_EMAILS:-}
+      BUG_REPORT_BOT_USERNAME: ${BUG_REPORT_BOT_USERNAME:-}
+      BUG_REPORT_WEBHOOK_URL: ${BUG_REPORT_WEBHOOK_URL:-}
+      BUG_REPORT_SALT: ${BUG_REPORT_SALT:-}
     depends_on:
       postgres:
         condition: service_healthy
