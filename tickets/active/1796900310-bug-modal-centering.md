@@ -92,7 +92,23 @@ pnpm --filter @balloo/web-admin test               → Test Files 4 passed, Test
   `localStorage`-очередь там не работают, канал в них не подключён.
 - `web-admin` в гостевом предпросмотре не проверялся: `AdminGuard` не пускает к
   `AdminLayout`, поэтому шапки нет. Чанк формы в бандле админки есть (см. выше).
-- Деплой не выполнялся — статус «ждёт батча».
+
+## Деплой — один батч
+
+Диапазон `405fc3e..HEAD`: только `@balloo/ui`, `@balloo/web`, узлы и desktop.
+**Миграций нет, `packages/server` не тронут, `docker/prod/.env.production` не
+тронут** → `balloo-server` не пересобирается и не пересоздаётся.
+
+Пересобираются и пересоздаются пять web-образов: `web`, `features`,
+`web-admin`, `web-history`, `web-download` (Dockerfile.web собирает все стадии
+из одних и тех же исходников `packages/ui`).
+
+**Маркер нового кода:** `bug-modal__backdrop` в CSS каждого узла. До деплоя он
+есть только в `balloo-web`, в остальных четырёх — нет. После — во всех пяти.
+
+**Откат:** теги `rollback-<TS>` снимаются до сборки (batch E внутри),
+`docker tag balloo/<svc>:rollback-<TS> balloo/<svc>:local` +
+`up -d --no-deps --force-recreate <svc>`.
 
 ## Что НЕ делаем
 
