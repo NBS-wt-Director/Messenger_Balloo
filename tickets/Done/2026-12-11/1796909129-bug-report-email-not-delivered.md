@@ -33,8 +33,9 @@
 - [x] 1. Батч A (read-only): env получателей, статусы последних отчётов, логи
       `[EMAIL]`/`[BUG_REPORT]`, `mailq`, `mail.log`, доступность `172.19.0.1:25`.
 - [x] 2. По результату — точечная починка (список адресов / relay / DNS).
-- [ ] 3. Добавить `i@o8eryuhtin.ru` в `BUG_REPORT_EMAILS` (решение владельца).
-- [ ] 4. Контрольный отчёт с прода → `emailStatus='sent'` + письмо в ящике.
+- [x] 3. Добавить `i@o8eryuhtin.ru` в `BUG_REPORT_EMAILS` (решение владельца).
+- [x] 4. Контрольный отчёт с прода → `emailStatus='sent'` + письмо в ящике.
+
 
 ## Результат батча A (10.12.2026)
 
@@ -134,6 +135,47 @@ docker logs --since 10m balloo-server 2>&1 | grep '\[EMAIL\]'
 
 Ожидание: новый `publicId` с `emailStatus='sent'`, в `[EMAIL] Sent to` — три
 адреса, в `mail.log` строка `to=<i@o8eryuhtin.ru> … status=sent`.
+
+## Итог на проде (11.12.2026, BUILD_TAG 946e079)
+
+Выполнено владельцем; вывод сервера:
+
+```text
+$DC config | grep BUG_REPORT
+BUG_REPORT_EMAILS: i@o8eryuhtin.ru,o8eryuhtin@yandex.ru,balloo.Messenger@yandex.ru
+docker exec balloo-server sh -c 'env | grep -c "^BUG_REPORT_EMAILS="'  → 1
+docker exec balloo-server sh -c 'printenv BUG_REPORT_EMAILS'           → три адреса
+server: now_started=2026-12-10T19:36:55Z health=healthy  (был 16:56:55Z)
+
+[EMAIL] Sent to i@o8eryuhtin.ru,o8eryuhtin@yandex.ru,balloo.Messenger@yandex.ru
+        messageId: <6899fc92-2002-3c97-68e2-74ea79918f43@balloo.su>
+CC45B10033B: to=<i@o8eryuhtin.ru>, relay=mx.yandex.ru[77.88.21.249]:25,
+             dsn=2.0.0, status=sent (250 2.0.0 Ok: queued on mail-nwsmtp-mxfront-production-main-63)
+
+BR-FJ7FEM | 2026-12-10 19:48:08 | emailStatus=sent | botStatus=skipped
+```
+
+Контрольный отчёт `BR-FJ7FEM` дошёл: приложение отправило на все три адреса,
+postfix передал в `mx.yandex.ru` с `250 Ok`, в БД `emailStatus='sent'`.
+
+### Осталось на стороне владельца
+
+Открыть письмо в `i@o8eryuhtin.ru` (или проверить спам). Доставка подтверждена
+до шлюза Яндекса; если письма нет в ящике — это уже фильтрация Яндекса
+(DKIM/SPF домена `balloo.su`), отдельная задача.
+
+### Побочный эффект: bot-канал теперь выключен явно
+
+`BUG_REPORT_BOT_USERNAME` в compose проброшен как `${…:-}`. В `.env.production`
+он не задан → в контейнер пришла **пустая строка**, и `resolveBugBotId()`
+(`bugReportService.ts:244`) возвращает `null` → `botStatus='skipped'`
+(`deliverBot`, строка 305). Раньше переменной не было вовсе и работал дефолт
+`bugbot` (`config/env.ts:129`) — но в БД такой учётки нет, поэтому статус был
+`skipped` и до правки: поведение не изменилось.
+
+Если бот-копия нужна: создать учётку `bugbot` сидом (`seedBugBot`) и прописать
+`BUG_REPORT_BOT_USERNAME=bugbot` в `.env.production`, затем пересоздать `server`.
+
 
 ## Побочная находка
 

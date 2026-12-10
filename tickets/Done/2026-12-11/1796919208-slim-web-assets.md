@@ -49,8 +49,10 @@ RUN rm -rf /app/node_modules packages/*/node_modules   # ← отдельный 
 - [x] 1. `Dockerfile.web`: `build_web` → `assets_web`, `build_nodes` →
       `assets_nodes` (alpine + `COPY --from`).
 - [x] 2. Локальная проверка: размер образов, содержимое, `STALE_ASSETS`.
-- [ ] 3. Прод: повторный прогон батча 2 → `web-assets`/`web-nodes` ~30 MB,
+- [x] 3. Прод: повторный прогон батча 2 → `web-assets`/`web-nodes` ~30 MB,
       шаг 1 ≈ 120 с, шаг 2 единицы секунд.
+      Применено 11.12.2026 на `946e079`: 24.4 MB / 23.4 MB, 122 с / 108 с.
+      «Шаг 2 = единицы секунд» не подтвердилось — см. «Где осталось время».
 
 ## Доказательства (локально, docker 29.1.3)
 
@@ -119,15 +121,32 @@ BUILD_TAG=abc1234 docker compose --profile build -f docker/prod/docker-compose.l
 | шаг 1, тёплый | 29 с | ~20 с |
 | шаг 2 (5 nginx-образов) | 235 с | единицы секунд |
 
-## Статус на проде: не применено
+## Статус на проде: применено (11.12.2026, BUILD_TAG 946e079)
 
-Прогон батча 22:02–22:03 10.12.2026 выполнен **на старом Dockerfile**: прод
-собирает из `/data/balloo/repo` на `c41cd1a`, правка лежит в рабочем дереве
-локального репозитория и в `origin/main` не попала. Это видно по логам сборки —
-стадия всё ещё называется `[web-assets assets_web 3/3] RUN rm -rf /app/node_modules`,
-а `docker images` показывает `1.42GB`. Замеры 22 с / 57 с — эффект кэша, а не
-правки.
+Первый прогон 22:02–22:03 10.12.2026 шёл **на старом Dockerfile** (прод собирал
+`c41cd1a`, правка была только в рабочем дереве) — тогда `1.42GB` и 22 с / 57 с
+(эффект кэша). После пуша `946e079` и `git checkout -B main origin/main`:
 
-После коммита и `git checkout -B main origin/main` на сервере ожидаем в логе
-другие стадии: `[assets_web 2/2] COPY --from=build_web …` и
-`[assets_web 3/3] COPY --from=build_web …/dist …`, а `docker images` — ~24 MB.
+| Метрика | До | После |
+|---|---|---|
+| `web-assets` / `web-nodes` | 1.42 GB / 1.42 GB | **24.4 MB / 23.4 MB** |
+| шаг 3 (assets), холодный с новыми стадиями | 372 с | **122 с** |
+| шаг 4 (5 nginx-образов) | 235 с | **108 с** |
+| `/app` внутри assets | — | 8.1M / 8.5M, `BUILD_TAG=946e079` |
+
+Лог подтверждает новые стадии: `[web-assets build_web 1/2] … vite build`,
+`[web-assets assets_web 2/3] COPY --from=build_web /app/BUILD_TAG`,
+`[web-assets assets_web 3/3] COPY --from=build_web …/web/dist`. Старого
+`RUN rm -rf /app/node_modules` больше нет.
+
+### Где осталось время (честно)
+
+Ожидание «шаг 4 = единицы секунд» **не подтвердилось**: 108 с. Причина не в
+размере assets-образов, а в фиксированных накладных расходах на каждый из пяти
+образов: `COPY dist` 7–10 с, `exporting layers` ~20 с, `unpacking` ~9 с,
+`resolving provenance` 5–17 с. Плюс первая выгрузка `alpine:3.20` — 55 с
+(разово). Это уже не гигабайты и не `vite build`; дальнейшее ускорение
+потребовало бы `--provenance=false`/`COMPOSE_BAKE` и выходит за рамки тикета.
+
+Шаг 3 = 122 с: `vite build` взят из кэша (все четыре `CACHED`), время ушло на
+`COPY dist` (5 с × 5) и экспорт двух тонких образов (20 + 25 с).
