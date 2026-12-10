@@ -78,8 +78,14 @@ RUN cd packages/shared && ./node_modules/.bin/tsc
 # идентичны для обеих assets-стадий, поэтому они строятся ОДИН раз.
 
 # ---------- Assets stage 1 — бандль основного web ----------
-# Отдельный образ (`balloo/web-assets:local`): содержит dist packages/web.
-FROM builder AS assets_web
+# Пара стадий на узел: `build_web` делает vite build внутри builder'а,
+# `assets_web` — лёгкий образ только с dist, его и копируют финальные стадии.
+# Почему не `FROM builder` + `rm -rf node_modules` (тик. 1796919208): удаление
+# выполняется отдельным слоем, а сами ~1.4 GB зависимостей остаются в
+# унаследованных слоях builder'а. Образ весил 1.42 GB вместо ~30 MB, и каждая
+# сборка тратила ~230 с на его export/unpack. `du -sh /app` при этом показывал
+# 17 MB (merged-вид), что и маскировало проблему при приёмке 1796910500.
+FROM builder AS build_web
 
 # API base URL baked into the bundle at build time (Vite inlines VITE_* vars only)
 # Must be a bare origin without trailing slash: code does `${API_BASE}/api/...`
@@ -107,15 +113,18 @@ RUN cd packages/web && ./node_modules/.bin/vite build
 ARG BUILD_TAG=unknown
 RUN printf '%s' "$BUILD_TAG" > /app/BUILD_TAG
 
-# node_modules потребителям dist не нужен — удаляем, иначе в assets-образ
-# попадут ~1.5 GB зависимостей вместо ~40 MB бандля.
-RUN rm -rf /app/node_modules packages/*/node_modules
+# Упаковка: чистый alpine + dist. Пути те же, что читают web_dist/nodes_dist
+# ниже, поэтому финальные стадии и compose не меняются.
+FROM alpine:3.20 AS assets_web
+
+COPY --from=build_web /app/BUILD_TAG /app/BUILD_TAG
+COPY --from=build_web /app/packages/web/dist /app/packages/web/dist
 
 # ---------- Assets stage 2 — бандли остальных узлов ----------
 # Отдельный образ (`balloo/web-nodes:local`): dist features, web-admin,
 # web-history, web-download. VITE_API_URL общий, Метрики/VAPID нет — как и
 # раньше в отдельных target'ах.
-FROM builder AS assets_nodes
+FROM builder AS build_nodes
 
 ARG VITE_API_URL=https://api.balloo.su
 ENV VITE_API_URL=${VITE_API_URL}
@@ -137,7 +146,13 @@ RUN cd packages/web-download && ./node_modules/.bin/vite build
 ARG BUILD_TAG=unknown
 RUN printf '%s' "$BUILD_TAG" > /app/BUILD_TAG
 
-RUN rm -rf /app/node_modules packages/*/node_modules
+FROM alpine:3.20 AS assets_nodes
+
+COPY --from=build_nodes /app/BUILD_TAG /app/BUILD_TAG
+COPY --from=build_nodes /app/packages/web-features/dist /app/packages/web-features/dist
+COPY --from=build_nodes /app/packages/web-admin/dist /app/packages/web-admin/dist
+COPY --from=build_nodes /app/packages/web-history/dist /app/packages/web-history/dist
+COPY --from=build_nodes /app/packages/web-download/dist /app/packages/web-download/dist
 
 # ---------- Готовые бандли для финальных стадий ----------
 # Ссылаются на образы, собранные стадиями выше (см. docker/prod/README-порядок

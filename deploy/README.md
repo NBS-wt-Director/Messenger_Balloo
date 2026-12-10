@@ -1,17 +1,25 @@
 # deploy/ — автозапуск прод-стека
 
-## Сборка web-образов (тик. 1796900310)
+## Сборка web-образов (тик. 1796900310, 1796919208)
 
-Бандли собираются **один раз**, а не на каждый target. В `Dockerfile.web` две
-assets-стадии:
+Бандли собираются **один раз**, а не на каждый target. В `Dockerfile.web` на
+каждый узел по две стадии: сборка внутри `builder` и упаковка в чистый alpine.
 
-| Стадия | Образ | Что собирает |
+| Стадия | Образ | Что содержит |
 |---|---|---|
-| `assets_web` | `balloo/web-assets:local` | `packages/web` (с Метрикой и VAPID) |
-| `assets_nodes` | `balloo/web-nodes:local` | features, web-admin, web-history, web-download |
+| `build_web` | — | `vite build` для `packages/web` (с Метрикой и VAPID) |
+| `assets_web` | `balloo/web-assets:local` | `alpine:3.20` + `BUILD_TAG` + `packages/web/dist` (~24 MB) |
+| `build_nodes` | — | `vite build` для features, web-admin, web-history, web-download |
+| `assets_nodes` | `balloo/web-nodes:local` | `alpine:3.20` + `BUILD_TAG` + четыре `dist` (~23 MB) |
 
 Финальные стадии `web`/`features`/`web_admin`/`web_history`/`web_download` — это
-`nginx:alpine` + копирование готового `dist`, поэтому собираются за ~1 с.
+`nginx:alpine` + копирование готового `dist`, поэтому собираются за ~1–3 с.
+
+> Разделение «сборка / упаковка» обязательно: `FROM builder` + `rm -rf
+> node_modules` **не** уменьшает образ (удаление — отдельный слой, ~1.4 GB
+> зависимостей остаются в унаследованных слоях). Так `assets_*` весили 1.42 GB,
+> а их export/unpack занимал ~230 с на образ. `du -sh /app` этого не показывает —
+> он видит merged-вид без удалённых файлов.
 
 ```bash
 cd /data/balloo/repo/docker/prod
@@ -31,7 +39,10 @@ $DC build web features web-admin web-history web-download
 проверка проходит, но и не защищает: в деплой-батче задавайте его всегда.
 
 Старый способ (полный builder на каждый target) давал 20 прогонов `vite build`
-и 313 с; новый — 5 прогонов и ~150 с, а при неизменном коде всё берётся из кэша.
+и 313 с; текущий — 5 прогонов. Замеры на проде 10.12.2026: холодная сборка
+assets 372 с (из них ~370 с — export/unpack старых тяжёлых образов), тёплая — 29 с;
+пять nginx-образов после этого — 55 с. С лёгкими `assets_*` (24 + 23 MB)
+export/unpack занимает секунды, и шаг 2 укладывается в единицы секунд.
 
 ## Первый запуск: схема и сиды
 
