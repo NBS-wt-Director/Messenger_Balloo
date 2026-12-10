@@ -196,6 +196,37 @@ services:
       - balloo-net
 
   # ─── Frontend (сборка локально, web на 127.0.0.1:8080) ───
+  # Два служебных сервиса собирают бандли ОДИН раз, а не на каждый target:
+  #   web-assets — dist основного SPA (с Метрикой и VAPID);
+  #   web-nodes  — dist features/web-admin/web-history/web-download.
+  # Пять боевых web-сервисов ниже только копируют готовые dist из этих образов
+  # (тик. 1796900310: было 20 прогонов vite build и 313 s на сборку).
+  # Собираются явно и не поднимаются:
+  #   docker compose --profile build build web-assets web-nodes
+  web-assets:
+    profiles: ["build"]
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.web
+      target: assets_web
+      args:
+        VITE_API_URL: ${VITE_API_URL:-https://api.balloo.su}
+        VITE_YM_METRIKA_ID: ${VITE_YM_METRIKA_ID:-}
+        VITE_VAPID_PUBLIC_KEY: ${VITE_VAPID_PUBLIC_KEY:-}
+        BUILD_TAG: ${BUILD_TAG:-unknown}
+    image: balloo/web-assets:local
+
+  web-nodes:
+    profiles: ["build"]
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.web
+      target: assets_nodes
+      args:
+        VITE_API_URL: ${VITE_API_URL:-https://api.balloo.su}
+        BUILD_TAG: ${BUILD_TAG:-unknown}
+    image: balloo/web-nodes:local
+
   # target: web — в Dockerfile.web две финальные стадии (web, features).
   # Без target собиралась бы ПОСЛЕДНЯЯ (features) — сломало бы main SPA.
   web:
@@ -213,7 +244,11 @@ services:
         VITE_YM_METRIKA_ID: ${VITE_YM_METRIKA_ID:-}
         # VAPID public key — PushManager.subscribe (тик. 1794474255). Пустой ключ
         # в бандле = подписка на push падает; значение берётся из .env.production.
+        # ВНИМАНИЕ (тик. 1796900310): с разделением сборки VITE_* применяются в
+        # стадии assets_web (сервис web-assets). Здесь они остаются для совместимости
+        # и не влияют на образ — финальная стадия только копирует готовый dist.
         VITE_VAPID_PUBLIC_KEY: ${VITE_VAPID_PUBLIC_KEY:-}
+        BUILD_TAG: ${BUILD_TAG:-unknown}
     image: balloo/web:local
     container_name: balloo-web
     restart: always
@@ -234,6 +269,7 @@ services:
       target: features
       args:
         VITE_API_URL: ${VITE_API_URL:-https://api.balloo.su}
+        BUILD_TAG: ${BUILD_TAG:-unknown}
     image: balloo/features:local
     container_name: balloo-features
     restart: always
@@ -255,6 +291,7 @@ services:
       target: web_admin
       args:
         VITE_API_URL: ${VITE_API_URL:-https://api.balloo.su}
+        BUILD_TAG: ${BUILD_TAG:-unknown}
     image: balloo/web-admin:local
     container_name: balloo-web-admin
     restart: always
@@ -274,6 +311,7 @@ services:
       target: web_history
       args:
         VITE_API_URL: ${VITE_API_URL:-https://api.balloo.su}
+        BUILD_TAG: ${BUILD_TAG:-unknown}
     image: balloo/web-history:local
     container_name: balloo-web-history
     restart: always
@@ -293,6 +331,7 @@ services:
       target: web_download
       args:
         VITE_API_URL: ${VITE_API_URL:-https://api.balloo.su}
+        BUILD_TAG: ${BUILD_TAG:-unknown}
     image: balloo/web-download:local
     container_name: balloo-web-download
     restart: always

@@ -3,6 +3,20 @@
 # post-quantum key exchange (X25519MLKEM768) fails to complete the TLS
 # handshake with Cloudflare hosts — `npx prisma generate` hangs with
 # ETIMEDOUT. 22.19 is the last image with OpenSSL 3.0.x.
+
+# Образ со всеми собранными SPA (стадия `assets` ниже). Финальные стадии
+# копируют dist из него, поэтому полный builder выполняется ОДИН раз, а не на
+# каждый target: `docker compose build web features web-admin ...` строил пять
+# независимых графов и прогонял `vite build` 20 раз вместо 5 (313 s, тик.
+# 1796900310). Собирается отдельно:
+#   docker compose --profile build build web-assets web-nodes
+ARG WEB_ASSETS_IMAGE=balloo/web-assets:local
+ARG WEB_NODES_IMAGE=balloo/web-nodes:local
+# Метка исходников. Записывается в assets-образ и сверяется финальными
+# стадиями: защита от «свежий nginx + старый dist» (assets собраны из другого
+# коммита, чем nginx-образ). Пустое значение проверку пропускает.
+ARG BUILD_TAG=unknown
+
 FROM node:22.19-slim AS builder
 
 WORKDIR /app
@@ -52,6 +66,21 @@ COPY packages/web-download/ packages/web-download/
 # Build shared (local tsc from node_modules, no global install needed)
 RUN cd packages/shared && ./node_modules/.bin/tsc
 
+# ВАЖНО: здесь заканчивается общий префикс. `vite build` и запекаемые VITE_*
+# вынесены в стадии assets_web / assets_nodes ниже, а не в этот stage:
+#   1) набор VITE_* у узлов разный (Метрика и VAPID — только web, тик. 1793270207
+#      и 1794474255), а ENV входит в digest слоя — при разных ENV слои не
+#      переиспользуются;
+#   2) `docker compose build web features web-admin web-history web-download`
+#      строит пять независимых графов, и в каждом выполнялись все пять
+#      `vite build` → 20 сборок и 313 с (тик. 1796900310).
+# Слои этого stage (install, prisma generate, COPY исходников, tsc shared)
+# идентичны для обеих assets-стадий, поэтому они строятся ОДИН раз.
+
+# ---------- Assets stage 1 — бандль основного web ----------
+# Отдельный образ (`balloo/web-assets:local`): содержит dist packages/web.
+FROM builder AS assets_web
+
 # API base URL baked into the bundle at build time (Vite inlines VITE_* vars only)
 # Must be a bare origin without trailing slash: code does `${API_BASE}/api/...`
 # Ticket #0 (subdomains multitticket, 2026-09-20): all API served from the
@@ -61,6 +90,7 @@ ENV VITE_API_URL=${VITE_API_URL}
 
 # Yandex Metrika counter ID — lazy-load по consent (тикет 1793270207).
 # Пусто или не задано — Метрика не подключается (безопасно по 152-ФЗ).
+# ТОЛЬКО web: в админку, витрину, историю и загрузки счётчик не попадает.
 ARG VITE_YM_METRIKA_ID=
 ENV VITE_YM_METRIKA_ID=${VITE_YM_METRIKA_ID}
 
@@ -72,6 +102,23 @@ ENV VITE_VAPID_PUBLIC_KEY=${VITE_VAPID_PUBLIC_KEY}
 
 # Build web (vite build — no type-check, faster; local vite from node_modules)
 RUN cd packages/web && ./node_modules/.bin/vite build
+
+# Метка исходников для сверки финальной стадией (см. BUILD_TAG выше).
+ARG BUILD_TAG=unknown
+RUN printf '%s' "$BUILD_TAG" > /app/BUILD_TAG
+
+# node_modules потребителям dist не нужен — удаляем, иначе в assets-образ
+# попадут ~1.5 GB зависимостей вместо ~40 MB бандля.
+RUN rm -rf /app/node_modules packages/*/node_modules
+
+# ---------- Assets stage 2 — бандли остальных узлов ----------
+# Отдельный образ (`balloo/web-nodes:local`): dist features, web-admin,
+# web-history, web-download. VITE_API_URL общий, Метрики/VAPID нет — как и
+# раньше в отдельных target'ах.
+FROM builder AS assets_nodes
+
+ARG VITE_API_URL=https://api.balloo.su
+ENV VITE_API_URL=${VITE_API_URL}
 
 # Build features (features.balloo.su — публичная витрина фич)
 RUN cd packages/web-features && ./node_modules/.bin/vite build
@@ -86,59 +133,63 @@ RUN cd packages/web-history && ./node_modules/.bin/vite build
 
 RUN cd packages/web-download && ./node_modules/.bin/vite build
 
+# Метка исходников для сверки финальной стадией (см. BUILD_TAG выше).
+ARG BUILD_TAG=unknown
+RUN printf '%s' "$BUILD_TAG" > /app/BUILD_TAG
+
+RUN rm -rf /app/node_modules packages/*/node_modules
+
+# ---------- Готовые бандли для финальных стадий ----------
+# Ссылаются на образы, собранные стадиями выше (см. docker/prod/README-порядок
+# в deploy/README.md): сначала `--profile build build web-assets web-nodes`,
+# затем пять лёгких nginx-образов.
+FROM ${WEB_ASSETS_IMAGE} AS web_dist
+FROM ${WEB_NODES_IMAGE} AS nodes_dist
+
+# ---------- Общая база финальных стадий ----------
+# nginx + конфиг + сверка метки исходников. Проверка защищает от рассинхрона:
+# assets-образ собран из одного коммита, а nginx-образ — из другого.
+FROM nginx:alpine AS nginx_base
+
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+
+ARG BUILD_TAG=unknown
+COPY --from=web_dist /app/BUILD_TAG /tmp/BUILD_TAG
+RUN test "$(cat /tmp/BUILD_TAG)" = "$BUILD_TAG" || { \
+      echo "STALE_ASSETS: dist собран из '$(cat /tmp/BUILD_TAG)', а образ из '$BUILD_TAG'."; \
+      echo "Пересоберите: docker compose --profile build build web-assets web-nodes"; \
+      exit 1; }
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]
+
 # ---------- Production stage — web SPA served with nginx ----------
-FROM nginx:alpine AS web
+FROM nginx_base AS web
 
 # Copy built files
-COPY --from=builder /app/packages/web/dist /usr/share/nginx/html
-
-# Copy nginx config
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+COPY --from=web_dist /app/packages/web/dist /usr/share/nginx/html
 
 # ---------- Production stage — features SPA served with nginx ----------
-FROM nginx:alpine AS features
+FROM nginx_base AS features
 
-COPY --from=builder /app/packages/web-features/dist /usr/share/nginx/html
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+COPY --from=nodes_dist /app/packages/web-features/dist /usr/share/nginx/html
 
 # ---------- Production stage — web-admin SPA served with nginx ----------
 # admin.balloo.su (тикеты 1792395490-05, 1792812416). Хостовый nginx
 # (docker/prod/nginx/balloo-docker.conf) проксирует на порт этого контейнера.
-FROM nginx:alpine AS web_admin
+FROM nginx_base AS web_admin
 
-COPY --from=builder /app/packages/web-admin/dist /usr/share/nginx/html
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+COPY --from=nodes_dist /app/packages/web-admin/dist /usr/share/nginx/html
 
 # ---------- Production stage — web-history SPA served with nginx ----------
 # history.balloo.su (тик. 1792061164, задел варианта А).
-FROM nginx:alpine AS web_history
+FROM nginx_base AS web_history
 
-COPY --from=builder /app/packages/web-history/dist /usr/share/nginx/html
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+COPY --from=nodes_dist /app/packages/web-history/dist /usr/share/nginx/html
 
 # ---------- Production stage — web-download SPA served with nginx ----------
 # download.balloo.su (тик. 1792061164, задел варианта А).
-FROM nginx:alpine AS web_download
+FROM nginx_base AS web_download
 
-COPY --from=builder /app/packages/web-download/dist /usr/share/nginx/html
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+COPY --from=nodes_dist /app/packages/web-download/dist /usr/share/nginx/html

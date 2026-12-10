@@ -1,5 +1,38 @@
 # deploy/ — автозапуск прод-стека
 
+## Сборка web-образов (тик. 1796900310)
+
+Бандли собираются **один раз**, а не на каждый target. В `Dockerfile.web` две
+assets-стадии:
+
+| Стадия | Образ | Что собирает |
+|---|---|---|
+| `assets_web` | `balloo/web-assets:local` | `packages/web` (с Метрикой и VAPID) |
+| `assets_nodes` | `balloo/web-nodes:local` | features, web-admin, web-history, web-download |
+
+Финальные стадии `web`/`features`/`web_admin`/`web_history`/`web_download` — это
+`nginx:alpine` + копирование готового `dist`, поэтому собираются за ~1 с.
+
+```bash
+cd /data/balloo/repo/docker/prod
+DC="docker compose -f docker-compose.local.yml --env-file .env.production"
+export BUILD_TAG=$(cd /data/balloo/repo && git rev-parse --short HEAD)
+
+# 1. Один раз: оба assets-образа (pnpm install + 5 vite build)
+$DC --profile build build web-assets web-nodes
+
+# 2. Пять лёгких nginx-образов
+$DC build web features web-admin web-history web-download
+```
+
+`BUILD_TAG` пишется в assets-образ и сверяется финальной стадией: если `dist`
+собран из другого коммита, сборка падает с `STALE_ASSETS` и подсказкой
+пересобрать assets. Без явного `BUILD_TAG` обе стороны получают `unknown` —
+проверка проходит, но и не защищает: в деплой-батче задавайте его всегда.
+
+Старый способ (полный builder на каждый target) давал 20 прогонов `vite build`
+и 313 с; новый — 5 прогонов и ~150 с, а при неизменном коде всё берётся из кэша.
+
 ## Первый запуск: схема и сиды
 
 При старте `prod-compose.yml` контейнер `server` сам применяет схему:
