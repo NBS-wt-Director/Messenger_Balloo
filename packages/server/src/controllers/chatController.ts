@@ -18,6 +18,7 @@ import {
 } from '../services/chatService';
 import { getChatAttachments as getChatAttachmentsService } from '../services/messageService';
 import { ensureMutualContacts } from '../services/userService';
+import { notifyInviteAccepted } from '../services/notificationService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { internalError } from '../middleware/errorHandler';
 
@@ -271,6 +272,19 @@ export const joinByInvite = async (req: AuthenticatedRequest, res: Response, nex
     // как это делает processAcceptance в inviteService.
     if (inviteLinkData.addToContacts) {
       ensureMutualContacts(inviteLinkData.creatorId, userId);
+    }
+    // Тик. 1796817226 B1: создатель ссылки узнаёт о вступлении (вкладка
+    // «Приглашения» + колокольчик + морзе-тикер подвала).
+    if (result.needsApproval !== true) {
+      const chat = await prisma.chat.findUnique({
+        where: { id: inviteLinkData.chatId },
+        select: { name: true, type: true },
+      });
+      await notifyInviteAccepted(
+        inviteLinkData.creatorId,
+        userId,
+        chat?.name || (chat?.type === 'channel' ? 'Канал' : 'Группа')
+      ).catch((err) => console.warn('[chats] notifyInviteAccepted failed:', err));
     }
     res.json(result);
   } catch (error: any) {

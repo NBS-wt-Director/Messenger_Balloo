@@ -24,6 +24,11 @@ import {
   replyCtrl,
 } from '../controllers/supportController';
 import {
+  bugReportListCtrl,
+  bugReportGetCtrl,
+  bugReportStatusCtrl,
+} from '../controllers/bugReportController';
+import {
   listTeamApplicationsCtrl,
   acceptTeamApplicationCtrl,
   rejectTeamApplicationCtrl,
@@ -151,6 +156,19 @@ router.get('/support/tickets/:id', authRequired, adminOnly, getTicketCtrl);
 
 // POST /api/admin/support/tickets/:id/reply — ответ администратора
 router.post('/support/tickets/:id/reply', authRequired, adminOnly, replyCtrl);
+
+// ----------------------------------------------------------
+// Отчёты о багах «Сообщить о баге» (тик. 1796805236)
+// ----------------------------------------------------------
+
+// GET /api/admin/bug-reports — список отчётов
+router.get('/bug-reports', authRequired, adminOnly, bugReportListCtrl);
+
+// GET /api/admin/bug-reports/:id — отчёт целиком
+router.get('/bug-reports/:id', authRequired, adminOnly, bugReportGetCtrl);
+
+// PATCH /api/admin/bug-reports/:id — смена статуса разбора
+router.patch('/bug-reports/:id', authRequired, adminOnly, bugReportStatusCtrl);
 
 // ----------------------------------------------------------
 // Заявки СМИ (тик. 1792137292)

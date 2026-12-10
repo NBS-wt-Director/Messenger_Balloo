@@ -1,8 +1,8 @@
 // Theme definitions for Balloo Messenger
 
-// 3 themes: dark (default), light, russian
+// 4 themes: dark (default), light, russian, ural
 
-export type ThemeId = 'dark' | 'light' | 'russian';
+export type ThemeId = 'dark' | 'light' | 'russian' | 'ural';
 
 export interface Theme {
   id: ThemeId;
@@ -30,6 +30,12 @@ export const THEMES: Record<ThemeId, Theme> = {
     description: 'Тема с флагом РФ и драгметаллами',
     isDark: true,
   },
+  ural: {
+    id: 'ural',
+    name: 'Уральская',
+    description: 'Малахит, медь и белый мрамор',
+    isDark: true,
+  },
 };
 
 /**
@@ -40,7 +46,7 @@ export const DEFAULT_THEME: ThemeId = 'dark';
 /**
  * All theme IDs
  */
-export const THEME_IDS: ThemeId[] = ['dark', 'light', 'russian'];
+export const THEME_IDS: ThemeId[] = ['dark', 'light', 'russian', 'ural'];
 
 /**
  * Get theme by ID

@@ -1,4 +1,4 @@
-// Theme Provider — переключение тем (dark / light / russian)
+// Theme Provider — переключение тем (dark / light / russian / ural)
 // Uses CSS data-theme attribute and CSS custom properties
 // Вынесено из packages/web в @balloo/ui (тик. №1) — общий контракт всех сайтов.
 
@@ -14,7 +14,7 @@ interface ThemeContextValue {
 export const ThemeContext = createContext<ThemeContextValue>({
   theme: 'dark',
   setTheme: () => {},
-  themes: ['dark', 'light', 'russian'],
+  themes: ['dark', 'light', 'russian', 'ural'],
 });
 
 export function useTheme() {
@@ -25,7 +25,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = useUIStore((s) => s.theme);
   const setTheme = useUIStore((s) => s.setTheme);
 
-  const themes: Theme[] = ['dark', 'light', 'russian'];
+  const themes: Theme[] = ['dark', 'light', 'russian', 'ural'];
 
   const value = useCallback(
     () => ({ theme, setTheme, themes }),

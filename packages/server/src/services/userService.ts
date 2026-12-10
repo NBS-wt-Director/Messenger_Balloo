@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { roomManager } from '../ws/room-manager';
+import { notifyContactAdded } from './notificationService';
 
 const prisma = new PrismaClient();
 
@@ -1014,6 +1015,12 @@ export const addContact = async (userId: string, contactId: string) => {
       createdAt: BigInt(Math.floor(Date.now() / 1000)),
     },
   });
+
+  // Тик. 1796817226 B1: того, кого добавили, уведомляем (kind=contact).
+  // Ошибка уведомления не отменяет добавление контакта.
+  await notifyContactAdded(userId, contactId).catch((err) =>
+    console.warn('[contacts] notifyContactAdded failed:', err)
+  );
 
   return { message: 'Контакт добавлен' };
 };

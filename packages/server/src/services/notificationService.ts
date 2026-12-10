@@ -104,6 +104,79 @@ export const markNotificationRead = async (userId: string, notificationId: strin
   return result.count > 0;
 };
 
+/** Имя пользователя для текста уведомления. */
+const displayNameOf = async (userId: string): Promise<string> => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { username: true, displayName: true },
+  });
+  return user?.displayName || user?.username || 'Пользователь';
+};
+
+/**
+ * Приглашение принято (тик. 1796817226 B1): уведомляем пригласившего.
+ * Вызывается после успешного вступления по ссылке.
+ */
+export const notifyInviteAccepted = async (
+  inviterId: string,
+  inviteeId: string,
+  chatName?: string | null
+) => {
+  if (!inviterId || inviterId === inviteeId) return;
+  const name = await displayNameOf(inviteeId);
+  const body = chatName
+    ? `${name} присоединился в «${chatName}»`
+    : `${name} принял ваше приглашение`;
+
+  await notifyUser({
+    userId: inviterId,
+    kind: 'invite',
+    source: 'Приглашение',
+    body,
+    payload: { inviteeId, chatName: chatName ?? null },
+  });
+};
+
+/**
+ * Входящий звонок (тик. 1796817226 B1): уведомляем вызываемого.
+ * WS-кадр `call.incoming` шлёт контроллер; здесь — запись в колокольчик
+ * и морзе-тикер подвала.
+ */
+export const notifyIncomingCall = async (
+  callerId: string,
+  calleeId: string,
+  type: 'audio' | 'video'
+) => {
+  if (!callerId || callerId === calleeId) return;
+  const name = await displayNameOf(callerId);
+
+  await notifyUser({
+    userId: calleeId,
+    kind: 'call',
+    source: name,
+    body: type === 'video' ? 'Входящий видеозвонок' : 'Входящий звонок',
+    payload: { callerId, callType: type },
+  });
+};
+
+/**
+ * Заявка в контакт (тик. 1796817226 B1). В модели Contact нет статуса заявки —
+ * `addContact` добавляет пользователя сразу, поэтому уведомляем добавленного:
+ * «X добавил вас в контакты». kind=contact — левый тикер подвала «Контакт».
+ */
+export const notifyContactAdded = async (adderId: string, addedId: string) => {
+  if (!adderId || adderId === addedId) return;
+  const name = await displayNameOf(adderId);
+
+  await notifyUser({
+    userId: addedId,
+    kind: 'contact',
+    source: 'Контакт',
+    body: `${name} добавил вас в контакты`,
+    payload: { addedById: adderId },
+  });
+};
+
 /** Разослать обновление всем онлайн (service API, тик. 1795677854 шаг 7). */
 export const announceUpdate = async (text: string) => {
   const online = Array.from(roomManager.getOnlineUsers().keys());

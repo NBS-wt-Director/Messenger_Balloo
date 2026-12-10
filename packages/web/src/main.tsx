@@ -11,10 +11,16 @@ import './styles/chat.css';
 import '@balloo/ui/styles/chrome.css';
 import { installPreloadErrorGuard } from './utils/preloadErrorGuard';
 import { rescueJoinPath } from './utils/joinPathRescue';
+import { installBugContext } from './utils/bugContext';
 
 // Самовосстановление после деплоя в открытой вкладке (тик. 1795292000):
 // упавший динамический импорт чанка → перезагрузка со свежим index.html.
 installPreloadErrorGuard();
+
+// Канал «Сообщить о баге» (тик. 1796805236): перехват ошибок и запросов
+// включаем до монтирования — снимок должен включать то, что случилось раньше
+// клика по кнопке.
+installBugContext();
 
 // Уже разосланные ссылки приглашения без «#» (тик. 1795369071):
 // /join/CODE → #/join/CODE до монтирования роутера.

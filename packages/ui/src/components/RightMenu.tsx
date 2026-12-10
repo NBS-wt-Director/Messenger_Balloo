@@ -103,11 +103,12 @@ export interface PrivateRightMenuProps {
   isAdmin?: boolean;
 }
 
-// Темы ровно 3, лейблы — BALLOO_THEMES из common.js:7–11
+// Темы ровно 4, лейблы — BALLOO_THEMES из common.js:7–11 + «Уральская» (тик. 1796742000)
 const THEMES: { id: Theme; icon: string; labelKey: TranslationKey }[] = [
   { id: 'dark', icon: '🌙', labelKey: 'menu.themeDark' },
   { id: 'light', icon: '☀️', labelKey: 'menu.themeLight' },
   { id: 'russian', icon: '🇷🇺', labelKey: 'menu.themeRussian' },
+  { id: 'ural', icon: '⛰️', labelKey: 'menu.themeUral' },
 ];
 
 // Дефолтные списки — внутренние маршруты главного SPA (экспортированы как

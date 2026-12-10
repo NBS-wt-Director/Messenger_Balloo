@@ -123,6 +123,7 @@ export type TranslationKey =
   | 'menu.themeDark'
   | 'menu.themeLight'
   | 'menu.themeRussian'
+  | 'menu.themeUral'
   | 'menu.profile'
   | 'menu.settings'
   | 'menu.accounts'
@@ -271,7 +272,7 @@ export const translations: Translations = {
     hi: 'Balloo — रूसी मैसेंजर',
     be: 'Balloo — расійскі месенджар',
     fr: 'Balloo — messagerie russe',
-  
+
   },
 
   // Auth
@@ -3489,7 +3490,7 @@ export const translations: Translations = {
     hi: 'डार्क',
     be: 'Цёмная',
     fr: 'Sombre',
-  
+
   },
   'menu.themeLight': {
     ru: 'Светлая',
@@ -3510,7 +3511,7 @@ export const translations: Translations = {
     hi: 'लाइट',
     be: 'Светлая',
     fr: 'Clair',
-  
+
   },
   'menu.themeRussian': {
     ru: 'Наша',
@@ -3531,7 +3532,29 @@ export const translations: Translations = {
     hi: 'रूसी',
     be: 'Расійская',
     fr: 'Russe',
-  
+
+  },
+  // 4-я бесплатная тема «Уральская» (тик. 1796742000). Набор локалей — как
+  // у menu.themeRussian; для отсутствующих языков t() отдаёт en/ru.
+  'menu.themeUral': {
+    ru: 'Уральская',
+    en: 'Ural',
+    // Машинные переводы: носителем не вычитаны.
+    tt: 'Урал',
+    ba: 'Урал',
+    cv: 'Урал',
+    udm: 'Урал',
+    kbd: 'Урал',
+    chm: 'Урал',
+    os: 'Урал',
+    sah: 'Урал',
+    bua: 'Урал',
+    uk: 'Уральська',
+    zh: '乌拉尔',
+    hi: 'यूराल',
+    be: 'Уральская',
+    fr: 'Oural',
+
   },
   // Пункты секции «Аккаунт» в правом меню (RightMenu). Русские формы — по эталону
   // макета (common.js «Профиль»/«Настройки»; accounts.md §3 «Аккаунты»).
@@ -3556,7 +3579,7 @@ export const translations: Translations = {
     hi: 'प्रोफ़ाइल',
     be: 'Профіль',
     fr: 'Profil',
-  
+
   },
   'menu.settings': {
     ru: 'Настройки',
@@ -3577,7 +3600,7 @@ export const translations: Translations = {
     hi: 'सेटिंग्स',
     be: 'Налады',
     fr: 'Paramètres',
-  
+
   },
   'menu.accounts': {
     ru: 'Аккаунты',
@@ -3598,7 +3621,7 @@ export const translations: Translations = {
     hi: 'खाते',
     be: 'Акаўнты',
     fr: 'Comptes',
-  
+
   },
   'menu.support': {
     // Техподдержка (тикет 1790572800-01, пункт RightMenu по эталону common.js:496)

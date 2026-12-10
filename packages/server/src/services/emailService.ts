@@ -250,6 +250,134 @@ const getLoginCodeEmailHtml = (code: string): string => `
 `;
 
 // ============================================================
+// Отчёт «Сообщить о баге» (тик. 1796805236)
+// ============================================================
+
+/** Данные отчёта в объёме, нужном письму (без userId/ipHash — их тут нет). */
+export interface BugReportEmailData {
+  publicId: string;
+  kind: string;
+  severity: string;
+  summary: string;
+  expected: string | null;
+  steps: string | null;
+  route: string;
+  appVersion: string | null;
+  isAuthenticated: boolean;
+  clientMeta: unknown;
+  techInfo: unknown;
+  createdAt: bigint | number;
+}
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const getBugReportEmailHtml = (r: BugReportEmailData): string => {
+  const when = new Date(Number(r.createdAt) * 1000).toISOString();
+  const meta = JSON.stringify(r.clientMeta ?? {}, null, 2);
+  const tech = JSON.stringify(r.techInfo ?? {}, null, 2);
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:6px 10px;color:#888;vertical-align:top;white-space:nowrap;">${escapeHtml(
+      label
+    )}</td><td style="padding:6px 10px;color:#e0e0e0;">${escapeHtml(value)}</td></tr>`;
+
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"><title>найден баг ${escapeHtml(r.publicId)}</title></head>
+    <body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#1a1a2e;color:#e0e0e0;">
+      <table align="center" width="680" cellpadding="0" cellspacing="0" style="margin:24px auto;background:#16213e;border-radius:12px;overflow:hidden;">
+        <tr>
+          <td style="background:linear-gradient(135deg,#2db84d 0%,#1a8a3a 100%);padding:24px 30px;">
+            <h1 style="margin:0;font-size:22px;color:#fff;">🐞 найден баг · ${escapeHtml(
+              r.publicId
+            )}</h1>
+            <div style="margin-top:6px;font-size:13px;color:#d9f5e0;">${escapeHtml(
+              r.kind
+            )} · ${escapeHtml(r.severity)} · ${escapeHtml(when)}</div>
+          </td>
+        </tr>
+        <tr><td style="padding:20px 30px;">
+          <table cellpadding="0" cellspacing="0" style="width:100%;font-size:14px;">
+            ${row('Маршрут', r.route)}
+            ${row('Клиент', r.appVersion ?? '—')}
+            ${row('Автор', r.isAuthenticated ? 'авторизован' : 'гость')}
+          </table>
+          <h2 style="font-size:16px;color:#2db84d;margin:20px 0 8px;">Что случилось</h2>
+          <p style="margin:0;font-size:14px;line-height:1.6;color:#e0e0e0;white-space:pre-wrap;">${escapeHtml(
+            r.summary
+          )}</p>
+          ${
+            r.expected
+              ? `<h2 style="font-size:16px;color:#2db84d;margin:20px 0 8px;">Ожидали</h2>
+                 <p style="margin:0;font-size:14px;line-height:1.6;color:#e0e0e0;white-space:pre-wrap;">${escapeHtml(
+                   r.expected
+                 )}</p>`
+              : ''
+          }
+          ${
+            r.steps
+              ? `<h2 style="font-size:16px;color:#2db84d;margin:20px 0 8px;">Шаги</h2>
+                 <p style="margin:0;font-size:14px;line-height:1.6;color:#e0e0e0;white-space:pre-wrap;">${escapeHtml(
+                   r.steps
+                 )}</p>`
+              : ''
+          }
+          <h2 style="font-size:16px;color:#2db84d;margin:20px 0 8px;">Окружение</h2>
+          <pre style="margin:0;padding:12px;background:#0f0f23;border-radius:8px;font-size:12px;color:#b0b0c0;overflow:auto;">${escapeHtml(
+            meta
+          )}</pre>
+          <h2 style="font-size:16px;color:#2db84d;margin:20px 0 8px;">Технический снимок</h2>
+          <pre style="margin:0;padding:12px;background:#0f0f23;border-radius:8px;font-size:12px;color:#b0b0c0;overflow:auto;">${escapeHtml(
+            tech
+          )}</pre>
+          <p style="margin-top:20px;font-size:12px;color:#666;">
+            Отчёт обезличен: email, телефон, @username и id сущностей заменены масками.
+            Автор не идентифицируется по этому письму.
+          </p>
+        </td></tr>
+      </table>
+    </body>
+    </html>
+  `;
+};
+
+/**
+ * Отправить отчёт о баге на список адресов.
+ * Тема начинается ровно с «найден баг» (требование владельца) — фильтры почты
+ * и поиск по этой фразе работают, а publicId в суффиксе не склеивает отчёты.
+ */
+export const sendBugReportEmail = async (
+  recipients: string[],
+  report: BugReportEmailData
+): Promise<boolean> => {
+  if (recipients.length === 0) return false;
+  const result = await sendEmail({
+    to: recipients.join(','),
+    subject: `найден баг · ${report.publicId} · ${report.severity}`,
+    html: getBugReportEmailHtml(report),
+    text: [
+      `найден баг ${report.publicId}`,
+      `Тип: ${report.kind} · Серьёзность: ${report.severity}`,
+      `Маршрут: ${report.route}`,
+      `Клиент: ${report.appVersion ?? '—'}`,
+      '',
+      'Что случилось:',
+      report.summary,
+      report.expected ? `\nОжидали:\n${report.expected}` : '',
+      report.steps ? `\nШаги:\n${report.steps}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  });
+  return result.success;
+};
+
+// ============================================================
 // Публичные функции
 // ============================================================
 /**

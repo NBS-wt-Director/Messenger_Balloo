@@ -12,6 +12,7 @@ export * from './utils/date';
 export * from './utils/validation';
 export * from './utils/strings';
 export * from './utils/morse';
+export * from './utils/bugSanitize';
 
 // Constants
 export * from './constants/languages';

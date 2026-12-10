@@ -62,18 +62,25 @@ describe('languages constants', () => {
 });
 
 describe('themes constants', () => {
-  it('has exactly 3 themes', () => {
-    expect(THEME_IDS).toHaveLength(3);
+  it('has exactly 4 themes', () => {
+    expect(THEME_IDS).toHaveLength(4);
   });
 
-  it('has dark, light, russian themes', () => {
+  it('has dark, light, russian, ural themes', () => {
     expect(THEME_IDS).toContain('dark');
     expect(THEME_IDS).toContain('light');
     expect(THEME_IDS).toContain('russian');
+    expect(THEME_IDS).toContain('ural');
   });
 
-  it('getAllThemes returns array of 3 themes', () => {
+  it('ural is the 4th (free) theme', () => {
+    expect(THEME_IDS[3]).toBe('ural');
+    expect(THEMES.ural.name).toBe('Уральская');
+    expect(THEMES.ural.isDark).toBe(true);
+  });
+
+  it('getAllThemes returns array of 4 themes', () => {
     const all = getAllThemes();
-    expect(all).toHaveLength(3);
+    expect(all).toHaveLength(4);
   });
 });

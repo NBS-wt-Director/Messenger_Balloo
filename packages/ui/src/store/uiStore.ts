@@ -15,7 +15,7 @@ import {
   LANGUAGE_COOKIE,
 } from '../utils/cookieUtils';
 
-export type Theme = 'dark' | 'light' | 'russian';
+export type Theme = 'dark' | 'light' | 'russian' | 'ural';
 export type Language =
   | 'ru' | 'en' | 'zh' | 'fr' | 'be' | 'hi'
   | 'tt' | 'ba' | 'ce' | 'cv' | 'av' | 'dar' | 'udm' | 'lez' | 'kbd' | 'chm' | 'os' | 'sah' | 'bua' | 'uk';
@@ -62,7 +62,7 @@ const DEFAULT_THEME: Theme = 'russian';
 // Load saved theme from cookie or use default
 function getInitialTheme(): Theme {
   const saved = getCookie(THEME_COOKIE);
-  if (saved && ['dark', 'light', 'russian'].includes(saved)) {
+  if (saved && ['dark', 'light', 'russian', 'ural'].includes(saved)) {
     return saved as Theme;
   }
   return DEFAULT_THEME;

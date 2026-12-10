@@ -126,10 +126,10 @@ describe('RightMenu (общее) — состав панели', () => {
     renderCommon({ auth: 'user' });
 
     // Подпункт темы — «🌙 Тёмная» одним текстом, поэтому поиск по подстроке.
-    for (const label of ['Тёмная', 'Светлая', 'Наша']) {
+    for (const label of ['Тёмная', 'Светлая', 'Наша', 'Уральская']) {
       expect(screen.getAllByText(new RegExp(label)).length).toBeGreaterThan(0);
     }
-    for (const raw of ['menu.themeDark', 'menu.themeLight', 'menu.themeRussian']) {
+    for (const raw of ['menu.themeDark', 'menu.themeLight', 'menu.themeRussian', 'menu.themeUral']) {
       expect(screen.queryByText(raw)).toBeNull();
     }
   });

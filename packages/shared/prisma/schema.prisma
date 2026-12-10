@@ -1422,6 +1422,40 @@ model SupportMessage {
 }
 
 // ============================================================
+// BugReport — канал «Сообщить о баге» (тик. 1796805236)
+// Кнопка 🐞 в шапке → форма → письмо + бот + запись здесь.
+// Персональные данные не хранятся: только техснимок и текст пользователя.
+// userId — внутренний канал ответа (чат поддержки), в письма/бота не уходит.
+// ============================================================
+
+model BugReport {
+  id              String   @id @default(cuid()) @db.VarChar(25)
+  publicId        String   @unique @db.VarChar(20) // BR-XXXXXX — номер для пользователя
+  kind            String   @default("bug") @db.VarChar(20) // bug | ux | idea
+  severity        String   @default("major") @db.VarChar(20) // blocker | major | minor
+  summary         String   @db.Text
+  expected        String?  @db.Text
+  steps           String?  @db.Text
+  route           String   @default("/") @db.VarChar(255)
+  appVersion      String?  @db.VarChar(64)
+  clientMeta      Json?
+  techInfo        Json?
+  fingerprint     String   @default("") @db.VarChar(64)
+  isAuthenticated Boolean  @default(false)
+  userId          String?  @db.VarChar(25)
+  status          String   @default("new") @db.VarChar(20) // new | triaged | duplicate | fixed | wontfix
+  emailStatus     String   @default("pending") @db.VarChar(20) // pending | sent | failed | skipped
+  botStatus       String   @default("pending") @db.VarChar(20)
+  ipHash          String?  @db.VarChar(64)
+  createdAt       BigInt   @default(0)
+
+  @@index([createdAt])
+  @@index([status])
+  @@index([fingerprint])
+  @@map("bug_reports")
+}
+
+// ============================================================
 // Тикет В-112: REST-задачи + sprint-планирование (command.balloo.su)
 // ============================================================
 

@@ -404,6 +404,7 @@ export default function ProfileScreen() {
             <button className="btn btn--secondary btn--sm" onClick={() => setTheme('dark')}>🌙 Тёмная</button>
             <button className="btn btn--secondary btn--sm" onClick={() => setTheme('light')}>☀️ Светлая</button>
             <button className="btn btn--secondary btn--sm" onClick={() => setTheme('russian')}>🇷🇺 Наша</button>
+            <button className="btn btn--secondary btn--sm" onClick={() => setTheme('ural')}>⛰️ Уральская</button>
           </div>
           <p className="form-hint text-muted text-xs" style={{ marginTop: '4px', fontSize: '12px', color: 'var(--text-muted)' }}>
             Выбор синхронизируется между устройствами

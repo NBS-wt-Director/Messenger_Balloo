@@ -27,6 +27,7 @@ import { router as invitesRouter } from './invites';
 import { router as supportRouter } from './support';
 import { router as tasksRouter } from './tasks';
 import { router as clientErrorsRouter } from './client-errors';
+import { router as bugReportsRouter } from './bugReports';
 import { router as botsRouter } from './bots';
 import { router as contactGroupsRouter } from './contactGroups';
 import { router as onboardingRouter } from './onboarding';
@@ -90,6 +91,8 @@ router.use('/api/tasks', tasksRouter);
 router.use('/api/bots', botsRouter);
 router.use('/api/onboarding', onboardingRouter);
 router.use('/api', clientErrorsRouter);
+// Канал «Сообщить о баге» (тик. 1796805236): публичный приём + админка.
+router.use('/api/bug-reports', bugReportsRouter);
 router.use('/api/search', searchRouter);
 router.use('/api/blocked/channels', blockedChannelRouter);
 // Уведомления (тик. 1795677854) — список, прочтение, источник морзе-тикера

@@ -1275,6 +1275,32 @@ async function seedDownloadFiles() {
     }
 }
 // ============================================
+// Пользователь-бот «bugbot» — получатель отчётов «Сообщить о баге»
+// (тик. 1796805236). Идемпотентно: создаётся только если его нет.
+// Пароля и email нет — войти в такую учётку нельзя, она только пишет сообщения.
+// ============================================
+async function seedBugBot() {
+    const username = process.env.BUG_REPORT_BOT_USERNAME || 'bugbot';
+    const existing = await prisma.user.findFirst({ where: { username }, select: { id: true } });
+    if (existing) {
+        console.log(`✅ BugBot: @${username} уже существует`);
+        return;
+    }
+    const now = Math.floor(Date.now() / 1000);
+    await prisma.user.create({
+        data: {
+            username,
+            displayName: 'Бот багов',
+            role: 'user',
+            language: 'ru',
+            createdAt: now,
+            updatedAt: now,
+        },
+    });
+    console.log(`✅ BugBot: создан @${username}`);
+}
+
+// ============================================
 // Main seed function
 // ============================================
 async function main() {
@@ -1293,6 +1319,7 @@ async function main() {
     await seedFeatureCategories();
     await seedFeatureRequests();
     await seedDownloadFiles();
+    await seedBugBot();
     console.log();
     console.log('🎉 Seed completed successfully!');
 }

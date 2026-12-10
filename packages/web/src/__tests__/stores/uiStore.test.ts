@@ -28,6 +28,11 @@ describe('uiStore (@balloo/ui): theme + language', () => {
     expect(useThemeLangStore.getState().theme).toBe('russian');
   });
 
+  it('setTheme to ural works (4-я тема, тик. 1796742000)', () => {
+    useThemeLangStore.getState().setTheme('ural');
+    expect(useThemeLangStore.getState().theme).toBe('ural');
+  });
+
   it('setLanguage changes language', () => {
     useThemeLangStore.getState().setLanguage('en');
     expect(useThemeLangStore.getState().language).toBe('en');

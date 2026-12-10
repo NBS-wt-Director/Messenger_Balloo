@@ -135,7 +135,8 @@ export async function getFeature(id: string, userId?: string) {
         select: { userId: true },
       },
       comments: {
-        orderBy: { createdAt: 'desc' },
+        // Тик. 1796817226 A2: детерминированный порядок (см. getFeatureComments).
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         include: {
           author: {
             select: { id: true, username: true, displayName: true, avatarUrl: true },
@@ -392,7 +393,10 @@ export async function getFeatureComments(
 
   const comments = await prisma.featureComment.findMany({
     where: { featureId },
-    orderBy: { createdAt: 'desc' },
+    // Тик. 1796817226 A2: `createdAt` пишется в секундах, поэтому два
+    // комментария часто делят ключ и порядок в Postgres не определён.
+    // Вторичный ключ `id` (cuid, монотонный) делает выдачу детерминированной.
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     skip: (page - 1) * limit,
     take: limit,
     include: {

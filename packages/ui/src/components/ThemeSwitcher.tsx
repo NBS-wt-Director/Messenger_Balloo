@@ -1,4 +1,4 @@
-// ThemeSwitcher — переключатель тем (dark / light / russian)
+// ThemeSwitcher — переключатель тем (dark / light / russian / ural)
 // Вынесено из packages/web в @balloo/ui (тик. №1) — визуал тот же (инлайн-стили).
 
 import React from 'react';
@@ -8,6 +8,7 @@ const THEMES: { value: Theme; label: string; icon: string }[] = [
   { value: 'dark', label: 'Тёмная', icon: '🌙' },
   { value: 'light', label: 'Светлая', icon: '☀️' },
   { value: 'russian', label: 'Российская', icon: '🇷🇺' },
+  { value: 'ural', label: 'Уральская', icon: '⛰️' },
 ];
 
 export function ThemeSwitcher() {

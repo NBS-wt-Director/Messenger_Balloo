@@ -60,6 +60,9 @@ const AdminDonationsScreen = lazy(() =>
 const AdminSupportScreen = lazy(() =>
   import('./screens/AdminSupportScreen').then((m) => ({ default: m.AdminSupportScreen }))
 );
+const AdminBugReportsScreen = lazy(() =>
+  import('./screens/AdminBugReportsScreen').then((m) => ({ default: m.AdminBugReportsScreen }))
+);
 const DepartmentsScreen = lazy(() =>
   import('./screens/DepartmentsScreen').then((m) => ({ default: m.DepartmentsScreen }))
 );
@@ -154,6 +157,7 @@ export default function App() {
               <Route path="features" element={<FeaturesMgmtScreen />} />
               <Route path="donations" element={<AdminDonationsScreen />} />
               <Route path="support" element={<AdminSupportScreen />} />
+              <Route path="bug-reports" element={<AdminBugReportsScreen />} />
               <Route path="blog/queue" element={<BlogQueueScreen />} />
               <Route path="blog/channels" element={<BlogChannelsScreen />} />
               <Route path="blog/categories" element={<BlogCategoriesScreen />} />

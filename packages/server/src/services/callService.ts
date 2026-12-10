@@ -2,6 +2,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { ensureMutualContacts } from './userService';
+import { notifyIncomingCall } from './notificationService';
 
 const prisma = new PrismaClient();
 
@@ -142,6 +143,13 @@ export const createCall = async (
       },
     },
   });
+
+  // Тик. 1796817226 B1: входящий звонок в колокольчик и морзе-тикер подвала.
+  // WS-сигнализации `call.start` клиенты не шлют (только POST /api/calls),
+  // поэтому источник уведомления — здесь. Ошибка не отменяет звонок.
+  await notifyIncomingCall(callerId, calleeId, type).catch((err) =>
+    console.warn('[calls] notifyIncomingCall failed:', err)
+  );
 
   return { id: call.id, chatId: call.chatId, status: call.status, startedAt: Number(call.startedAt) };
 };

@@ -42,6 +42,8 @@ GET /api/accounts
 GET /api/admin/announcements
 GET /api/admin/audit-logs
 GET /api/admin/bans
+GET /api/admin/bug-reports
+GET /api/admin/bug-reports/:id
 GET /api/admin/employees
 GET /api/admin/feature-flags
 GET /api/admin/groups/media-requests
@@ -173,6 +175,7 @@ GET /docs
 GET /health
 GET /health/ready
 PATCH /api/accounts/:userId/notifications
+PATCH /api/admin/bug-reports/:id
 PATCH /api/admin/users/:id/role
 PATCH /api/chats/:id/mute
 PATCH /api/chats/:id/settings
@@ -218,6 +221,7 @@ POST /api/blog/channels/:id/follow
 POST /api/blog/posts
 POST /api/blog/posts/:id/publish
 POST /api/bots
+POST /api/bug-reports
 POST /api/calls
 POST /api/calls/:id/end
 POST /api/channels/:id/subscribe

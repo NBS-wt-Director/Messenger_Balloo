@@ -331,7 +331,11 @@ describe('Features API (фич-реквесты)', () => {
       const listRes = await request(app).get(`/api/features/${featureId}/comments`);
       expect(listRes.status).toBe(200);
       expect(listRes.body.total).toBe(2);
-      expect(listRes.body.comments[0]._count.replies).toBe(1);
+      // Тик. 1796817226 A1: не полагаться на индекс `[0]` — родитель и ответ
+      // могут попасть в одну секунду `createdAt`. Ищем по id.
+      const parent = listRes.body.comments.find((c: any) => c.id === parentId);
+      expect(parent).toBeDefined();
+      expect(parent._count.replies).toBe(1);
     });
 
     it('rejects empty comment', async () => {

@@ -21,6 +21,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
 import { useStoriesStore } from '@/store/storiesStore';
 import { NotificationsBell } from '@/components/topbar/NotificationsBell';
+import { BugReportButton } from '@/components/bug/BugReportButton';
 import { LearningHelp } from './LearningHelp';
 
 interface AppTopbarProps {
@@ -108,19 +109,27 @@ export function AppTopbar({
   // Контент правого блока ПЕРЕД правыми меню: явный `right` побеждает; иначе —
   // колокольчик (авторизован) или кнопка «Войти» (гость). Два правых меню
   // (частное с аватаркой и общее с маскотом) рисует Topbar (тик. 1795292000).
+  //
+  // Тик. 1796805236: кнопка 🐞 «Сообщить о баге» — в этом же блоке, доступна
+  // и гостю (баги онбординга/логина иначе не долетают).
   const rightBlock =
     right !== undefined ? (
       right
-    ) : authed ? (
-      <NotificationsBell />
     ) : (
-      <button
-        type="button"
-        className="topbar__login-btn btn btn--primary btn--sm"
-        onClick={() => navigate('/login')}
-      >
-        Войти
-      </button>
+      <>
+        <BugReportButton />
+        {authed ? (
+          <NotificationsBell />
+        ) : (
+          <button
+            type="button"
+            className="topbar__login-btn btn btn--primary btn--sm"
+            onClick={() => navigate('/login')}
+          >
+            Войти
+          </button>
+        )}
+      </>
     );
 
   // Клик по заголовку: режим обучения + бегущая строка уведомления,

@@ -121,6 +121,16 @@ export const envSchema = z.object({
   // Новостной канал (авто-вступление новых пользователей при регистрации/OAuth).
   // Пусто или не задан — авто-вступление отключено.
   NEWS_CHAT_ID: z.string().optional(),
+
+  // --- Канал «Сообщить о баге» (тик. 1796805236) ---
+  // Адреса получателей отчётов (через запятую). Пусто — почтовый канал выключен.
+  BUG_REPORT_EMAILS: z.string().default('o8eryuhtin@yandex.ru,balloo.Messenger@yandex.ru'),
+  // Username пользователя-бота, которому уходит копия отчёта. Пусто — пропуск.
+  BUG_REPORT_BOT_USERNAME: z.string().default('bugbot'),
+  // Внешний webhook (n8n/свой сервис) на случай, если бота в БД нет.
+  BUG_REPORT_WEBHOOK_URL: z.string().optional().default(''),
+  // Соль для fingerprint/ipHash. Не задана — берётся JWT_ACCESS_SECRET.
+  BUG_REPORT_SALT: z.string().optional().default(''),
 });
 
 export const env = envSchema.parse(process.env);

@@ -16,6 +16,8 @@ const NAV_ITEMS = [
   { path: '/team-applications', label: 'Заявки в команду', icon: '📨' },
   { path: '/reports', label: 'Жалобы', icon: '🚩' },
   { path: '/support', label: 'Поддержка', icon: '🛠️' },
+  // Отчёты «Сообщить о баге» (тик. 1796805236)
+  { path: '/bug-reports', label: 'Баги', icon: '🐞' },
   { path: '/bans', label: 'Баны', icon: '🔨' },
   { path: '/analytics', label: 'Метрики', icon: '📈' },
   { path: '/feature-flags', label: 'Feature Flags', icon: '🎛️' },
@@ -50,6 +52,7 @@ const BREADCRUMBS: Record<string, string> = {
   '/team-applications': 'Заявки в команду',
   '/reports': 'Жалобы',
   '/support': 'Поддержка',
+  '/bug-reports': 'Баги',
   '/bans': 'Баны и обжалования',
   '/analytics': 'Метрики',
   '/feature-flags': 'Feature Flags',

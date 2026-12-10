@@ -8,6 +8,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { ensureMutualContacts } from './userService';
+import { notifyInviteAccepted } from './notificationService';
 
 const prisma = new PrismaClient();
 
@@ -281,6 +282,12 @@ const processAcceptance = async (invite: InviteRow, userId: string) => {
     where: { id: { in: groupIds } },
     select: { id: true, name: true, type: true },
   });
+
+  // Тик. 1796817226 B1: пригласивший узнаёт о принятии в колокольчике и
+  // морзе-тикере подвала. Ошибка уведомления не отменяет вступление.
+  await notifyInviteAccepted(invite.creatorId, userId, chats[0]?.name ?? null).catch((err) =>
+    console.warn('[invites] notifyInviteAccepted failed:', err)
+  );
 
   return {
     message: 'Вы присоединились',

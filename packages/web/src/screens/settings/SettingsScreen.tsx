@@ -90,6 +90,27 @@ function AppearanceSettingsScreen() {
             <span className="text-xs text-muted">(флаг + драгметаллы)</span>
           )}
         </div>
+
+        <div
+          onClick={() => setTheme('ural')}
+          style={{
+            padding: 12,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            background: theme === 'ural' ? 'var(--bg-active)' : 'transparent',
+            marginBottom: 4,
+            borderRadius: 6,
+          }}
+        >
+          <span className="flex-1">⛰️ Уральская</span>
+          {theme === 'ural' ? (
+            <span className="chip chip--accent">Активна</span>
+          ) : (
+            <span className="text-xs text-muted">(малахит + медь + мрамор)</span>
+          )}
+        </div>
       </div>
 
       {/* Calls settings */}

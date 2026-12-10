@@ -131,6 +131,41 @@ export const oauthLimiter: RateLimitRequestHandler = rateLimit({
 });
 
 /**
+ * Лимитер для канала «Сообщить о баге» (тик. 1796805236).
+ * Отчёт — редкое действие, но публичное (гость тоже пишет): 5/час на IP и
+ * не больше 20/сутки. Два окна — два независимых счётчика, поэтому лимитер
+ * ставится двумя вызовами подряд в маршруте.
+ */
+export const bugReportHourlyLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Лимитеры навешены прямо в маршруте, а не через applyRateLimit, поэтому
+  // тестовый режим проверяем здесь же — иначе jest-прогон упрётся в 429.
+  skip: () => process.env.NODE_ENV === 'test',
+  message: {
+    error: 'Слишком много отчётов о багах, попробуйте позже',
+    retryAfter: '1 hour',
+  },
+  keyGenerator: getClientId,
+});
+
+export const bugReportDailyLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: {
+    error: 'Дневной лимит отчётов о багах исчерпан',
+    retryAfter: '24 hours',
+  },
+  // счётчик дневного окна не должен складываться с часовым
+  keyGenerator: (req) => `day:${getClientId(req)}`,
+});
+
+/**
  * Выбор лимитера по пути и методу запроса (тик. 1795343610).
  * Экспортируется для юнит-тестов маршрутизации.
  *
@@ -148,13 +183,14 @@ export function pickLimiter(req: Request): RateLimitRequestHandler {
   if (req.path.startsWith('/api/service/')) return serviceLimiter;
 
   if (req.method === 'GET' && req.path.startsWith('/api/auth/oauth/')) return oauthLimiter;
-
   if (req.path === '/api/auth/ws-token' || req.path === '/api/auth/refresh-cookie') {
     return apiLimiter;
   }
 
   if (req.path.startsWith('/api/auth/')) return authLimiter;
   if (req.path.startsWith('/api/upload/')) return uploadLimiter;
+  // /api/bug-reports — общий apiLimiter, а часовой/дневной лимитеры навешены
+  // прямо в маршруте (routes/bugReports.ts), иначе счётчик считался бы дважды.
   if (req.path.startsWith('/api/chats/') && req.path.includes('/messages')) return messageLimiter;
 
   return apiLimiter;

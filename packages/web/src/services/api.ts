@@ -308,6 +308,29 @@ export const api = {
   getNotesChat: () =>
     request<any>('/api/chats/notes'),
 
+  /**
+   * Отчёт о баге (тик. 1796805236). Публичный: гость тоже сообщает.
+   * Тело уже обезличено клиентом, сервер повторит санитайз.
+   */
+  createBugReport: (data: {
+    kind: 'bug' | 'ux' | 'idea';
+    severity: 'blocker' | 'major' | 'minor';
+    summary: string;
+    expected?: string;
+    steps?: string;
+    route?: string;
+    appVersion?: string | null;
+    includeTech?: boolean;
+    clientMeta?: Record<string, unknown> | null;
+    techInfo?: Record<string, unknown> | null;
+    /** Honeypot: человек сюда не пишет — поле скрыто в форме. */
+    website?: string;
+  }) =>
+    request<{ ok: boolean; publicId: string }>('/api/bug-reports', {
+      method: 'POST',
+      data,
+    }),
+
   createChat: (data: { type: string; name: string; description?: string }) =>
     request<any>('/api/chats', {
       method: 'POST',
@@ -1121,6 +1144,21 @@ export const api = {
       method: 'POST',
       data: { text, isInternal },
     }),
+
+  // Отчёты о багах — админский контур (тик. 1796805236)
+  getBugReports: (params?: { status?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return request<any>(`/api/admin/bug-reports${query ? `?${query}` : ''}`);
+  },
+
+  getBugReport: (id: string) => request<any>(`/api/admin/bug-reports/${id}`),
+
+  setBugReportStatus: (id: string, status: string) =>
+    request<any>(`/api/admin/bug-reports/${id}`, { method: 'PATCH', data: { status } }),
 
   // Онбординг (тик. 1792160014)
   getOnboardingSteps: () =>
