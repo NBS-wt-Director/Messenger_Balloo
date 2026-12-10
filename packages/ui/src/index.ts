@@ -48,6 +48,30 @@ export type {
   PrivateRightMenuProps,
 } from './components/RightMenu';
 
+// Канал «Сообщить о баге» (тик. 1796805236, в @balloo/ui с тик. 1796900310).
+// Кнопку рисует единая шапка Topbar — отдельным узлам подключать нечего.
+export { BugReportButton } from './components/bug/BugReportButton';
+export type { BugReportButtonProps } from './components/bug/BugReportButton';
+export {
+  BugReportModal,
+  defaultBugReportSubmit,
+  flushPendingBugReports,
+} from './components/bug/BugReportModal';
+export type {
+  BugReportModalProps,
+  BugReportPayload,
+  BugReportSubmit,
+  BugKind,
+  BugSeverity,
+} from './components/bug/BugReportModal';
+export {
+  installBugContext,
+  collectClientMeta,
+  collectTechInfo,
+  currentRouteForReport,
+} from './components/bug/bugContext';
+export type { CapturedError, CapturedRequest, BugClientMeta } from './components/bug/bugContext';
+
 // Cookie utils (функциональные cookie, общие для поддоменов)
 export {
   getCookie,

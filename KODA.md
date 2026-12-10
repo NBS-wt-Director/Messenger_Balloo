@@ -278,6 +278,14 @@ prune -a`; миграции/`prisma db push` «на всякий случай».
   `express.json()` парсит multipart как JSON и отдаёт `400` (тик. `1795381463`).
   Тот же принцип: upload-роутер `multer` стоит после `express.json` — multipart
   должен доходить до multer без предварительного JSON-парсинга.
+- **Канал «Сообщить о баге»** живёт в `@balloo/ui`
+  (`src/components/bug/*`, стили `styles/bugReport.css`, сборщик техснимка
+  `components/bug/bugContext.ts`), кнопку 🐞 рисует единая шапка `Topbar` —
+  поэтому она есть во всех узлах с общей шапкой (web, web-admin, features,
+  history, download, desktop). Форма рендерится **порталом в `document.body`**:
+  у `.topbar` есть `backdrop-filter`, который делает шапку containing block для
+  `position: fixed` и без портала ломает центрирование (тик. `1796900310`).
+  Проверка центрирования: `node scripts/check-bug-modal-center.cjs`.
 - **Реальные данные прода:** пользователи `o8eryuhtin` (admin), `chiv2607`,
   `lev224838` — не трогать. Тестовые чаты/пользователи удаляются скриптом тикета
   `1795254659` (порядок: сначала чаты, потом пользователи).

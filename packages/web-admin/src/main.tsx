@@ -9,6 +9,11 @@ import '@/styles/global.css';
 import '@/styles/themes.css';
 import '@/styles/design-system.css';
 import '@balloo/ui/styles/chrome.css';
+// Канал «Сообщить о баге» (тик. 1796900310): перехват ошибок и запросов —
+// кнопка 🐞 в единой шапке есть и здесь, техснимок должен быть чем наполнен.
+import { installBugContext } from '@balloo/ui';
+
+installBugContext();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

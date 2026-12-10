@@ -45,6 +45,9 @@ export default defineConfig({
       '@': path.resolve(__dirname, '../web/src'),
       '@balloo/shared': path.resolve(__dirname, '../shared/src'),
       '@balloo/web': path.resolve(__dirname, '../web/src'),
+      // Канал «Сообщить о баге» (тик. 1796900310) живёт в @balloo/ui — рендер
+      // подключает его напрямую, а не только транзитивно через @balloo/web.
+      '@balloo/ui': path.resolve(__dirname, '../ui/src'),
     },
   },
   build: {

@@ -42,6 +42,12 @@ describe('AppTopbar — правый блок по авторизации', () =
     expect(container.textContent).not.toContain('🔔');
   });
 
+  it('кнопка 🐞 есть и при явном right (блог, «Специфика»)', () => {
+    renderTopbar({ right: <span>свой</span> });
+    expect(screen.getByRole('button', { name: 'Сообщить о баге' })).toBeTruthy();
+    expect(screen.getByText('свой')).toBeTruthy();
+  });
+
   it('авторизованный: частное меню (аватар) + общее (маскот) + колокольчик', () => {
     useAuthStore.setState({
       isAuthenticated: true,

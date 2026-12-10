@@ -6,6 +6,10 @@ import App from './App';
 import './styles/global.css';
 import '@balloo/ui/styles/themes.css';
 import '@balloo/ui/styles/chrome.css';
+// Канал «Сообщить о баге» (тик. 1796900310): кнопка 🐞 в единой шапке и здесь.
+import { installBugContext } from '@balloo/ui';
+
+installBugContext();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

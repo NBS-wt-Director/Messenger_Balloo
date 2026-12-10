@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@balloo/shared": "workspace:*",
+    "@balloo/ui": "workspace:*",
     "@balloo/web": "workspace:*",
     "axios": "^1.7.0",
     "electron-store": "^8.2.0",

@@ -1,6 +1,7 @@
-// Тесты канала «Сообщить о баге» на клиенте (тик. 1796805236).
+// Тесты канала «Сообщить о баге» на клиенте (тик. 1796805236; форма переехала
+// в @balloo/ui тик. 1796900310).
 // Покрываем то, что легко сломать незаметно:
-//   • кнопка 🐞 есть в шапке и открывает форму;
+//   • форма рендерится порталом в body (иначе backdrop-filter шапки ломает центр);
 //   • форма не отправляет слишком короткое описание;
 //   • маршрут в отчёте обрезается до шаблона (без query и id);
 //   • при отсутствии сети отчёт не теряется, а кладётся в очередь.
@@ -8,25 +9,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { BugReportModal } from '@/components/bug/BugReportModal';
-import { currentRouteForReport, installBugContext } from '@/utils/bugContext';
-
-const createBugReport = vi.fn();
-
-vi.mock('@/services/api', () => ({
-  api: {
-    createBugReport: (...args: unknown[]) => createBugReport(...args),
-  },
-}));
-
-vi.mock('@/store/authStore', () => ({
-  useAuthStore: (selector: (s: { isAuthenticated: boolean }) => unknown) =>
-    selector({ isAuthenticated: false }),
-}));
+import {
+  BugReportModal,
+  currentRouteForReport,
+  installBugContext,
+  type BugReportSubmit,
+} from '@balloo/ui';
 
 describe('BugReportModal', () => {
   beforeEach(() => {
-    createBugReport.mockReset();
     localStorage.clear();
   });
 
@@ -35,26 +26,44 @@ describe('BugReportModal', () => {
     vi.restoreAllMocks();
   });
 
+  it('монтируется порталом в body, а не внутри шапки с backdrop-filter', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <div className="topbar">
+          <BugReportModal onClose={() => {}} />
+        </div>
+      </MemoryRouter>
+    );
+
+    // Внутри контейнера вызова (шапки) оверлея быть не должно: иначе fixed
+    // считается от `.topbar` из-за backdrop-filter и окно уезжает из центра.
+    expect(container.querySelector('.bug-modal__backdrop')).toBeNull();
+    const backdrop = document.body.querySelector('.bug-modal__backdrop');
+    expect(backdrop).not.toBeNull();
+    expect(backdrop?.parentElement).toBe(document.body);
+  });
+
   it('не отправляет описание короче 10 символов', async () => {
+    const submit = vi.fn<BugReportSubmit>();
     render(
       <MemoryRouter>
-        <BugReportModal onClose={() => {}} />
+        <BugReportModal onClose={() => {}} submit={submit} />
       </MemoryRouter>
     );
 
     fireEvent.change(screen.getByLabelText(/Что случилось/), { target: { value: 'ой' } });
-    const submit = screen.getByRole('button', { name: 'Отправить' });
-    expect(submit).toBeDisabled();
-    fireEvent.click(submit);
-    expect(createBugReport).not.toHaveBeenCalled();
+    const button = screen.getByRole('button', { name: 'Отправить' });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('отправляет обезличенный отчёт и показывает номер', async () => {
-    createBugReport.mockResolvedValue({ ok: true, publicId: 'BR-7K2F9A' });
+    const submit = vi.fn<BugReportSubmit>(async () => ({ publicId: 'BR-7K2F9A' }));
 
     render(
       <MemoryRouter>
-        <BugReportModal onClose={() => {}} />
+        <BugReportModal onClose={() => {}} submit={submit} />
       </MemoryRouter>
     );
 
@@ -63,8 +72,8 @@ describe('BugReportModal', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
 
-    await waitFor(() => expect(createBugReport).toHaveBeenCalledTimes(1));
-    const payload = createBugReport.mock.calls[0][0];
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const payload = submit.mock.calls[0][0];
     expect(payload.summary).not.toContain('ivan.petrov@example.ru');
     expect(payload.summary).toContain('[email]');
     expect(payload.website).toBe('');
@@ -74,11 +83,13 @@ describe('BugReportModal', () => {
   it('без сети кладёт отчёт в очередь и не показывает ошибку', async () => {
     const originalOnLine = navigator.onLine;
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
-    createBugReport.mockRejectedValue(new Error('offline'));
+    const submit = vi.fn<BugReportSubmit>(async () => {
+      throw new Error('offline');
+    });
 
     render(
       <MemoryRouter>
-        <BugReportModal onClose={() => {}} />
+        <BugReportModal onClose={() => {}} submit={submit} />
       </MemoryRouter>
     );
 

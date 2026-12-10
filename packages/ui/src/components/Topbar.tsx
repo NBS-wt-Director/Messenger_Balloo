@@ -11,6 +11,8 @@
 import React from 'react';
 import { TopbarMenu, type TopbarMenuItem } from './TopbarMenu';
 import { RightMenu, PrivateRightMenu, type RightMenuAuth } from './RightMenu';
+import { BugReportButton } from './bug/BugReportButton';
+import type { BugReportSubmit } from './bug/BugReportModal';
 
 interface TopbarProps {
   /** Заголовок раздела (центр, .topbar__title). ReactNode — чтобы вместить
@@ -35,6 +37,12 @@ interface TopbarProps {
    * Сайты без левой панели не передают — шапка не меняется.
    */
   leading?: React.ReactNode;
+  /**
+   * Отправка отчёта «Сообщить о баге» своим HTTP-клиентом (тик. 1796900310).
+   * Нет — публичный fetch на VITE_API_URL (подходит всем узлам без своего
+   * клиента: история, загрузки, витрина).
+   */
+  bugReportSubmit?: BugReportSubmit;
 }
 
 export function Topbar({
@@ -47,6 +55,7 @@ export function Topbar({
   menuItems,
   onNavigate,
   leading,
+  bugReportSubmit,
 }: TopbarProps) {
   return (
     <header className="topbar">
@@ -68,6 +77,13 @@ export function Topbar({
       {actions && <div className="topbar__actions">{actions}</div>}
 
       <div className="topbar__right">
+        {/* Тик. 1796900310: 🐞 «Сообщить о баге» — в единой шапке, поэтому есть
+            во ВСЕХ узлах (web, админка, фичи, история, загрузки, desktop).
+            Авторизация берётся из тех же пропсов, что и правые меню. */}
+        <BugReportButton
+          isAuthenticated={auth ? Boolean(auth.isAuthenticated) : null}
+          submit={bugReportSubmit}
+        />
         {right}
         {/* Частное меню — только авторизованному */}
         {auth?.isAuthenticated && (

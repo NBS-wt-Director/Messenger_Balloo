@@ -20,6 +20,8 @@
       "@balloo/shared/*": ["../shared/src/*"],
       "@balloo/web": ["../web/src"],
       "@balloo/web/*": ["../web/src/*"],
+      "@balloo/ui": ["../ui/src"],
+      "@balloo/ui/*": ["../ui/src/*"],
       "@/*": ["./src/renderer/src/*"],
       "@/store/*": ["../web/src/store/*"],
       "@/components/*": ["../web/src/components/*"],

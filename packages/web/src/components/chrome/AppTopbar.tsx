@@ -17,11 +17,11 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Topbar, type RightMenuAuth } from '@balloo/ui';
+import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
 import { useStoriesStore } from '@/store/storiesStore';
 import { NotificationsBell } from '@/components/topbar/NotificationsBell';
-import { BugReportButton } from '@/components/bug/BugReportButton';
 import { LearningHelp } from './LearningHelp';
 
 interface AppTopbarProps {
@@ -108,28 +108,23 @@ export function AppTopbar({
 
   // Контент правого блока ПЕРЕД правыми меню: явный `right` побеждает; иначе —
   // колокольчик (авторизован) или кнопка «Войти» (гость). Два правых меню
-  // (частное с аватаркой и общее с маскотом) рисует Topbar (тик. 1795292000).
+  // (частная аватарка и общий маскот) рисует Topbar (тик. 1795292000).
   //
-  // Тик. 1796805236: кнопка 🐞 «Сообщить о баге» — в этом же блоке, доступна
-  // и гостю (баги онбординга/логина иначе не долетают).
+  // Тик. 1796900310: кнопку 🐞 рисует сам Topbar из @balloo/ui — она есть во
+  // всех узлах с общей шапкой, а не только в web.
   const rightBlock =
     right !== undefined ? (
       right
+    ) : authed ? (
+      <NotificationsBell />
     ) : (
-      <>
-        <BugReportButton />
-        {authed ? (
-          <NotificationsBell />
-        ) : (
-          <button
-            type="button"
-            className="topbar__login-btn btn btn--primary btn--sm"
-            onClick={() => navigate('/login')}
-          >
-            Войти
-          </button>
-        )}
-      </>
+      <button
+        type="button"
+        className="topbar__login-btn btn btn--primary btn--sm"
+        onClick={() => navigate('/login')}
+      >
+        Войти
+      </button>
     );
 
   // Клик по заголовку: режим обучения + бегущая строка уведомления,
@@ -185,6 +180,7 @@ export function AppTopbar({
         auth={menuAuth}
         onNavigate={navigate}
         leading={leading}
+        bugReportSubmit={(payload) => api.createBugReport(payload)}
       />
       {learningMode && <LearningHelp title={typeof title === 'string' ? title : undefined} />}
     </>
