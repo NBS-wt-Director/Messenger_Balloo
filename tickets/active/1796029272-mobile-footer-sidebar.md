@@ -257,4 +257,6 @@ CSS в `packages/ui/src/styles/chrome.css:434-606`, медиа `@media (max-widt
 **507 passed** (+8 `MainLayout.mobile.test.tsx`); `vite build` exit 0;
 `scripts/sidebar-rail-code-check.cjs` зелёный, скриншоты `rail-*.png`.
 
-Деплой — отдельной командой владельца (не выполнялся).
+Деплой — выполнен 10.12.2026 батчем `405fc3e` (образы `web`/`ui` пересобраны,
+контейнер `balloo-web` пересоздан, `Up`). Ждёт браузерной приёмки владельцем
+(мобильная ширина: подвал, рейл 48px).

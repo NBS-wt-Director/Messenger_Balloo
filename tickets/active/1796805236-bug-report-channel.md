@@ -305,3 +305,25 @@ web-features build → ✓ built in 2.03s
 `BUG_REPORT_EMAILS=o8eryuhtin@yandex.ru,balloo.Messenger@yandex.ru`,
 `BUG_REPORT_BOT_USERNAME=bugbot`, `BUG_REPORT_SALT` (и опционально
 `BUG_REPORT_WEBHOOK_URL`). `@bugbot` создаётся идемпотентным seed при старте.
+
+## Деплой 10.12.2026 — на проде (серверная часть подтверждена)
+
+Батч `405fc3e` → прод, миграция применилась на старте:
+
+```
+[entrypoint] Applying Prisma migrations (prisma migrate deploy)...
+32 migrations found in prisma/migrations
+Applying migration `20261209000000_bug_reports`
+All migrations have been successfully applied.
+```
+
+| Проверка | Результат |
+|---|---|
+| `_prisma_migrations` (последняя) | `20261209000000_bug_reports` |
+| `to_regclass('public.bug_reports')` | `bug_reports` |
+| `POST /api/bug-reports` `{}` | **400** (роут есть, тело валидируется) |
+| `GET /api/admin/bug-reports` | **401** (роут есть, защищён) |
+| Маркер в web-бандле | `BugReportModal-oKTXrKDG.css`, `chunks/BugReportModal-BIy40ir8.js` |
+
+**Осталось:** сквозная проверка отправки формы владельцем — письмо на два
+адреса, копия `@bugbot`, запись в админ-экране.
