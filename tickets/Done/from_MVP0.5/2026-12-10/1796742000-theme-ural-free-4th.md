@@ -184,6 +184,12 @@ web-features build → ✓ built in 2.03s
 Доказательство: в образе `data-theme=ural` найден —
 `/usr/share/nginx/html/assets/styles/index-BA1H1i8C.css`.
 
+## Перенос в Done
+
+Приёмка (п.11) вынесена в отдельный тикет
+`tickets/active/1796899254-acceptance-batch-405fc3e.md`, раздел 1 (A1–A7).
+Тикет закрыт 10.12.2026 и перенесён в `tickets/Done/from_MVP0.5/2026-12-10/`.
+
 ### Вне scope (зафиксировано)
 
 - `mobile-android` — RN-фон знает только `russian`; «Уральская» на мобиле покажет
