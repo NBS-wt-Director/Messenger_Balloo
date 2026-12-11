@@ -151,9 +151,12 @@ async function seedKnowledgePages() {
 // Дата = полночь UTC указанного дня; publishedAt=0 — планируемые версии.
 //
 // Нумерация (правило U6, AGENTS.md): версии владельца — `MVP0` (первый деплой
-// на сервер) и `MVP0.5` (текущая). Полугодовые semver-вехи (v0.1.0…v2.0.0)
-// остались как фактические вехи репозитория: у них есть коммит и дата.
-// Новая версия добавляется ТОЛЬКО по фразе владельца «MVP1 — закончен».
+// на сервер), `MVP0.5` (текущая) и `MVP1` (запланирована: официальная дата
+// старта — 12.12.2026, решение владельца 11.12.2026, §26 п.1). Полугодовые
+// semver-вехи (v0.1.0…v2.0.0) остались как фактические вехи репозитория: у них
+// есть коммит и дата.
+// Новая ОПУБЛИКОВАННАЯ версия добавляется ТОЛЬКО по фразе владельца
+// «MVP1 — закончен»; запись MVP1 ниже — planned (publishedAt=0), не релиз.
 // ============================================
 async function seedServiceVersions() {
     const versions = [
@@ -326,8 +329,36 @@ async function seedServiceVersions() {
                     ],
                     known_issues: [
                         'Установка нативных сборок (Windows/Linux/macOS/Android/iOS) пока недоступна — приложение устанавливается как PWA',
-                        'Деплой MVP0.5 на прод отложен решением владельца: на сервере сейчас код bc76079 (04.12.2026)',
                         'Браузерная приёмка OAuth Mail.ru и чатов P0 на проде не пройдена (тик. 1796646000 A7/S13)',
+                    ],
+                },
+            }),
+        },
+        {
+            // MVP1 — ЗАПЛАНИРОВАННАЯ версия (publishedAt=0, не релиз). Официальная
+            // дата старта — 12.12.2026, решение владельца 11.12.2026 (§26 п.1).
+            // Состав — решения §26 п.2–3 (звонки, расширенные настройки групп) +
+            // раздел D корневого `владельцу.md` (публикация Android APK и desktop
+            // deb/AppImage) + триггер deferred/1795679146 (i18n — начало MVP1).
+            // `expectedAt` — единственное поле даты у planned-версии, его понимают
+            // historyService.ts и экраны history (в БД publishedAt=0).
+            version: 'MVP1',
+            date: null,
+            isLatest: false,
+            commits: [],
+            changelog: JSON.stringify({
+                title: 'MVP1 — звонки, расширенные настройки групп, публикация клиентов',
+                icon: '🧭',
+                type: 'minor',
+                status: 'planned',
+                expectedAt: '12.12.2026',
+                summary: 'Старт 12.12.2026 · звонки (WebRTC) · расширенные настройки групп (админы, роли-матрица, документы СМИ) · публикация сборок (Android APK, desktop deb/AppImage) · i18n без русского хардкода',
+                sections: {
+                    new: [
+                        'Звонки: медиаслой WebRTC, входящие/исходящие, история (решение владельца 11.12.2026, §26 п.2)',
+                        'Настройки групп до максимально записанного объёма: 👑 добавить админа, роли-матрица, документы СМИ (решение §26 п.3, макет balloo-su/group-settings)',
+                        'Публикация Android APK и desktop deb/AppImage, тег v0.9.9 (владельцу.md, раздел D)',
+                        'i18n: убрать захардкоженный русский, 20 языков (tickets/deferred/1795679146, триггер — начало MVP1)',
                     ],
                 },
                 stats: { nodes: 12, platforms: 5, languages: 20 },
@@ -701,6 +732,17 @@ async function seedFeatureCategories() {
 // `wave` = номер MVP из тикетов-решений владельца (1 → MVP1, 3 → MVP3, 4 → MVP4).
 // Источник статусов: tickets/Done/2026-12-07/1796458062-mvp0.5-closeout.md,
 // tickets/active/1796646000-mvp0.5-closeout-merged.md, tickets/deferred/.
+//
+// Пересборка 11.12.2026 (тик. 1796970515): узлы Features/History обнулены и
+// заполнены строго по документации. Что исправлено относительно прошлого seed:
+//   • «Тема „Русская"» → «Тема „Наша"» (в UI тема называется «Наша»), добавлена
+//     четвёртая тема «Уральская» (тик. 1796742000);
+//   • звонки (fr-sd-calls) — в составе MVP1 (решение §26 п.2);
+//   • настройки групп расширены до максимально записанного объёма (решение §26 п.3);
+//   • i18n переведён из in_progress в planned волны 1 — работа не начиналась
+//     (deferred/1795679146, триггер «начало работы над MVP1»);
+//   • desktop и mobile — волна 1: их сборки публикуются в MVP1
+//     (владельцу.md раздел D, deferred/README.md у_08).
 // ============================================
 async function seedFeatureRequests() {
     const now = BigInt(Math.floor(Date.now() / 1000));
@@ -722,12 +764,12 @@ async function seedFeatureRequests() {
             id: 'fr-sd-calls',
             title: 'Входящие вызовы и история звонков',
             description: 'История всех звонков с длительностью, датой и статусом (принят/отклонён/пропущен). ' +
-                'Кнопка «Позвонить», экран «Проверить оборудование» и выбор чата уже есть; медиаслой WebRTC — следующая версия.',
+                'Кнопка «Позвонить», экран «Проверить оборудование» и выбор чата уже есть. ' +
+                'Включено в MVP1 решением владельца 11.12.2026 (§26 п.2): медиаслой WebRTC — в рамках MVP1 (старт 12.12.2026).',
             category: 'calls',
             priority: 'high',
             motivation: 'Важно отслеживать звонки — кто, когда и сколько.',
-            // Звонки не реализованы: WebRTC = 0 вхождений в код (тикет 1796458062 §13),
-            // «Звонки … следующие версии» (формулировка MVP0.5, Q20).
+            // Звонки в составе MVP1 (решение §26 п.2), реализация — волна 1.
             status: 'planned',
             wave: 1,
             createdAt: now,
@@ -783,11 +825,24 @@ async function seedFeatureRequests() {
         },
         {
             id: 'fr-sd-theme',
-            title: 'Тема «Русская»',
-            description: 'Малахитовые пузыри сообщений, золотые рамки, градиентный фон — фирменный стиль.',
+            title: 'Тема «Наша»',
+            description: 'Фирменная тема Balloo: флаг РФ + драгметаллы. Название темы в интерфейсе — «Наша» (ключ menu.themeRussian), всего тем четыре: Светлая, Тёмная, Наша, Уральская.',
             category: 'uiux',
             priority: 'low',
             motivation: 'Хочется уникального, не как у других.',
+            status: 'done',
+            wave: null,
+            createdAt: now,
+            updatedAt: now,
+        },
+        {
+            // 4-я бесплатная тема (тик. 1796742000), принята в батче 405fc3e.
+            id: 'fr-sd-ural',
+            title: 'Тема «Уральская»',
+            description: 'Четвёртая бесплатная тема: малахит, медь и белый мрамор. Доступна в сетке выбора темы рядом со «Светлой», «Тёмной» и «Нашей».',
+            category: 'uiux',
+            priority: 'low',
+            motivation: 'Хочется темы про родной край, а не только общие.',
             status: 'done',
             wave: null,
             createdAt: now,
@@ -883,12 +938,15 @@ async function seedFeatureRequests() {
         {
             id: 'fr-sd-i18n',
             title: 'Полный перевод на 20 языков',
-            description: 'Убрать весь русский хардкод из UI, перевести все ключи на 20 языков, добавить защиту от регресса (тикет 1795679146).',
+            description: 'Убрать весь русский хардкод из UI, перевести все ключи на 20 языков, добавить защиту от регресса (тикет 1795679146). ' +
+                'Работа не начата: задача ждёт триггера «начало работы над MVP1» (tickets/deferred/README.md).',
             category: 'uiux',
             priority: 'high',
             motivation: 'Приложение должно быть на всех языках, которые заявлены.',
-            status: 'in_progress',
-            wave: null,
+            // Статус исправлен 11.12.2026: работа не начиналась (deferred-триггер),
+            // поэтому planned волны 1, а не in_progress.
+            status: 'planned',
+            wave: 1,
             createdAt: now,
             updatedAt: now,
         },
@@ -943,7 +1001,9 @@ async function seedFeatureRequests() {
         {
             id: 'fr-sd-group-settings',
             title: 'Настройки группы и канала',
-            description: 'Название, описание, аватар, тип, право писать и пересылать, лимит участников, ссылка-приглашение; подроль «писатель». Сохраняются на сервере.',
+            description: 'Название, описание, аватар, тип, право писать и пересылать, лимит участников, ссылка-приглашение; подроль «писатель». ' +
+                'Расширяется до максимально записанного объёма (решение владельца 11.12.2026, §26 п.3): 👑 добавить админа, ' +
+                'роли-матрица по колонкам, документы СМИ (ст. 9 Закона РФ «О СМИ»). Сохраняются на сервере.',
             category: 'groups',
             priority: 'high',
             motivation: 'Управлять группой без администратора в чате.',
@@ -1064,24 +1124,28 @@ async function seedFeatureRequests() {
         {
             id: 'fr-sd-desktop',
             title: 'Нативный десктоп',
-            description: 'Electron-приложение с frameless окном, tray, deep links, компактный режим. Сейчас установка доступна как PWA.',
+            description: 'Electron-приложение с frameless окном, tray, deep links, компактный режим. ' +
+                'Публикация сборок (deb/AppImage) входит в MVP1 (корневой владельцу.md, раздел D); сейчас установка доступна как PWA.',
             category: 'uiux',
             priority: 'medium',
             motivation: 'Хочу работать с Balloo на компьютере как с нативным приложением.',
             status: 'planned',
-            wave: 3,
+            // Волна 1: публикация desktop-сборок — раздел D «Публикация MVP1».
+            wave: 1,
             createdAt: now,
             updatedAt: now,
         },
         {
             id: 'fr-sd-mobile',
             title: 'Полный мобильный клиент',
-            description: 'Все 5 вкладок (Чаты/Контакты/Сторис/Звонки/Настройки), все экраны по макетам. Сейчас — PWA.',
+            description: 'Все 5 вкладок (Чаты/Контакты/Сторис/Звонки/Настройки), все экраны по макетам. ' +
+                'Android — в составе MVP1 (решение владельца 22.11.2026 п.12: android → MVP1), публикация APK — раздел D владельцу.md.',
             category: 'messenger',
             priority: 'high',
             motivation: 'Хочу полный мессенджер на телефоне, а не заглушки.',
             status: 'planned',
-            wave: 3,
+            // Волна 1: у_08 (mobile) в составе MVP1 (tickets/deferred/README.md).
+            wave: 1,
             createdAt: now,
             updatedAt: now,
         },
@@ -1275,32 +1339,6 @@ async function seedDownloadFiles() {
     }
 }
 // ============================================
-// Пользователь-бот «bugbot» — получатель отчётов «Сообщить о баге»
-// (тик. 1796805236). Идемпотентно: создаётся только если его нет.
-// Пароля и email нет — войти в такую учётку нельзя, она только пишет сообщения.
-// ============================================
-async function seedBugBot() {
-    const username = process.env.BUG_REPORT_BOT_USERNAME || 'bugbot';
-    const existing = await prisma.user.findFirst({ where: { username }, select: { id: true } });
-    if (existing) {
-        console.log(`✅ BugBot: @${username} уже существует`);
-        return;
-    }
-    const now = Math.floor(Date.now() / 1000);
-    await prisma.user.create({
-        data: {
-            username,
-            displayName: 'Бот багов',
-            role: 'user',
-            language: 'ru',
-            createdAt: now,
-            updatedAt: now,
-        },
-    });
-    console.log(`✅ BugBot: создан @${username}`);
-}
-
-// ============================================
 // Main seed function
 // ============================================
 async function main() {
@@ -1319,7 +1357,6 @@ async function main() {
     await seedFeatureCategories();
     await seedFeatureRequests();
     await seedDownloadFiles();
-    await seedBugBot();
     console.log();
     console.log('🎉 Seed completed successfully!');
 }

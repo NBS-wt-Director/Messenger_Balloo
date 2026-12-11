@@ -38,6 +38,9 @@ export {
   SPA_TOPBAR_ITEMS,
 } from './components/ecosystem';
 export { ThemeSwitcher } from './components/ThemeSwitcher';
+// Сетка тем 3×3 — единый UI выбора темы (тик. 1796969460)
+export { ThemePickerGrid, THEME_CELLS } from './components/ThemePickerGrid';
+export type { ThemePickerGridProps, ThemeCell } from './components/ThemePickerGrid';
 export { LanguageSwitcher } from './components/LanguageSwitcher';
 export { RightMenu, PrivateRightMenu } from './components/RightMenu';
 export { DEFAULT_ABOUT_ITEMS } from './components/RightMenu';

@@ -3,7 +3,7 @@
 // Переиспользует: NotificationSettingsScreen, PrivacySettingsScreen, BlockedUsersScreen
 
 import { useEffect, useState } from 'react';
-import { useUIStore } from '@balloo/ui';
+import { ThemePickerGrid } from '@balloo/ui';
 import NotificationSettingsScreen from './NotificationSettingsScreen';
 import PrivacySettingsScreen from './PrivacySettingsScreen';
 import BlockedUsersScreen from './BlockedUsersScreen';
@@ -25,92 +25,15 @@ type SettingsTab =
 
 // --- Inner settings sub-screens ---
 function AppearanceSettingsScreen() {
-  const theme = useUIStore((s) => s.theme);
-  const setTheme = useUIStore((s) => s.setTheme);
-
   return (
     <div style={{ padding: 24, maxWidth: 720, margin: '0 auto' }}>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 24 }}>🎨 Оформление</h1>
 
-      {/* Theme */}
+      {/* Theme — сетка 3×3 из @balloo/ui (тик. 1796969460). Кнопки-строки
+          заменены: выбор темы теперь одинаков во всех местах. */}
       <div className="card" style={{ marginBottom: 16 }}>
         <h3 className="card__title" style={{ marginBottom: 16 }}>Тема</h3>
-
-        <div
-          onClick={() => setTheme('dark')}
-          style={{
-            padding: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            background: theme === 'dark' ? 'var(--bg-active)' : 'transparent',
-            marginBottom: 4,
-            borderRadius: 6,
-          }}
-        >
-          <span className="flex-1">🌙 Тёмная</span>
-          {theme === 'dark' && <span className="chip chip--accent">Активна</span>}
-        </div>
-
-        <div
-          onClick={() => setTheme('light')}
-          style={{
-            padding: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            background: theme === 'light' ? 'var(--bg-active)' : 'transparent',
-            marginBottom: 4,
-            borderRadius: 6,
-          }}
-        >
-          <span className="flex-1">☀️ Светлая</span>
-          {theme === 'light' && <span className="chip chip--accent">Активна</span>}
-        </div>
-
-        <div
-          onClick={() => setTheme('russian')}
-          style={{
-            padding: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            background: theme === 'russian' ? 'var(--bg-active)' : 'transparent',
-            marginBottom: 4,
-            borderRadius: 6,
-          }}
-        >
-          <span className="flex-1">🇷🇺 Российская</span>
-          {theme === 'russian' ? (
-            <span className="chip chip--accent">Активна</span>
-          ) : (
-            <span className="text-xs text-muted">(флаг + драгметаллы)</span>
-          )}
-        </div>
-
-        <div
-          onClick={() => setTheme('ural')}
-          style={{
-            padding: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            background: theme === 'ural' ? 'var(--bg-active)' : 'transparent',
-            marginBottom: 4,
-            borderRadius: 6,
-          }}
-        >
-          <span className="flex-1">⛰️ Уральская</span>
-          {theme === 'ural' ? (
-            <span className="chip chip--accent">Активна</span>
-          ) : (
-            <span className="text-xs text-muted">(малахит + медь + мрамор)</span>
-          )}
-        </div>
+        <ThemePickerGrid />
       </div>
 
       {/* Calls settings */}

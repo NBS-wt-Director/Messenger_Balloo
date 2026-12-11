@@ -26,9 +26,10 @@
 // Как TopbarMenu НЕ зависит от react-router: onNavigate для SPA / location.href.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useUIStore, SUPPORTED_LANGUAGES, type Language, type Theme } from '../store/uiStore';
+import { useUIStore, SUPPORTED_LANGUAGES, type Language } from '../store/uiStore';
 import { useI18n } from '../providers/I18nProvider';
 import { rightMenuTargetsForHost } from './ecosystem';
+import { ThemePickerGrid } from './ThemePickerGrid';
 import type { TranslationKey } from '@balloo/shared';
 import { pluralKeyFor } from '@balloo/shared';
 
@@ -103,13 +104,8 @@ export interface PrivateRightMenuProps {
   isAdmin?: boolean;
 }
 
-// Темы ровно 4, лейблы — BALLOO_THEMES из common.js:7–11 + «Уральская» (тик. 1796742000)
-const THEMES: { id: Theme; icon: string; labelKey: TranslationKey }[] = [
-  { id: 'dark', icon: '🌙', labelKey: 'menu.themeDark' },
-  { id: 'light', icon: '☀️', labelKey: 'menu.themeLight' },
-  { id: 'russian', icon: '🇷🇺', labelKey: 'menu.themeRussian' },
-  { id: 'ural', icon: '⛰️', labelKey: 'menu.themeUral' },
-];
+// Темы ровно 4 (тик. 1796969460): сама сетка 3×3 и подписи живут в
+// ThemePickerGrid — здесь остаётся только общее меню и его пункты.
 
 // Дефолтные списки — внутренние маршруты главного SPA (экспортированы как
 // эталон и для тестов). Фактические пункты по умолчанию строятся хост-осознанно
@@ -201,8 +197,6 @@ export function RightMenu({
   const guest = guestActions ?? hostDefaults.guest;
   const language = useUIStore((s) => s.language);
   const setLanguage = useUIStore((s) => s.setLanguage);
-  const theme = useUIStore((s) => s.theme);
-  const setTheme = useUIStore((s) => s.setTheme);
 
   const { open, setOpen, rootRef } = usePanelBehavior();
   const [submenu, setSubmenu] = useState<SubmenuKey>(null);
@@ -293,21 +287,9 @@ export function RightMenu({
           <span className="right-menu__item-chevron">{submenu === 'theme' ? '▴' : '▾'}</span>
         </div>
         <div className={`right-menu__submenu${submenu === 'theme' ? ' right-menu__submenu--open' : ''}`}>
-          {THEMES.map((th) => (
-            <div
-              key={th.id}
-              className={`right-menu__subitem${theme === th.id ? ' right-menu__subitem--active' : ''}`}
-              role="menuitemradio"
-              aria-checked={theme === th.id}
-              tabIndex={open && submenu === 'theme' ? 0 : -1}
-              onClick={() => setTheme(th.id)}
-            >
-              <span>
-                {th.icon} {t(th.labelKey)}
-              </span>
-              <span className="right-menu__subitem-check">{theme === th.id ? '✓' : ''}</span>
-            </div>
-          ))}
+          {/* Сетка 3×3 вместо кнопок-строк (тик. 1796969460): выбор темы
+              выглядит одинаково во всех местах. Переключение — тот же setTheme. */}
+          <ThemePickerGrid onSelect={() => setSubmenu(null)} />
         </div>
 
         <div className="right-menu__divider" />

@@ -163,9 +163,10 @@ describe('RightMenu (общее) — состав панели', () => {
     const themeItem = container.querySelectorAll('.right-menu__item')[1] as HTMLElement;
     fireEvent.click(themeItem);
 
-    const subitems = container.querySelectorAll('.right-menu__submenu--open .right-menu__subitem');
-    const light = Array.from(subitems).find((el) => el.textContent?.includes('Светлая')) as HTMLElement;
+    // С тик. 1796969460 в подменю темы живёт сетка 3×3: ячейка 1 — «Светлая».
+    const light = container.querySelector('[data-testid="theme-cell-1"]') as HTMLElement;
     expect(light).toBeTruthy();
+    expect(light.textContent).toContain('Светлая');
     fireEvent.click(light);
 
     expect(useUIStore.getState().theme).toBe('light');

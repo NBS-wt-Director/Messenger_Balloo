@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import { useUIStore as useThemeStore } from '@balloo/ui';
+import { ThemePickerGrid } from '@balloo/ui';
 
 interface Device {
   id: string;
@@ -28,7 +28,6 @@ interface Account {
 
 export default function ProfileScreen() {
   const { user, updateUser, setLanguage, logout } = useAuthStore();
-  const setTheme = useThemeStore((s) => s.setTheme);
   const navigate = useNavigate();
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [bio, setBio] = useState('');
@@ -400,12 +399,9 @@ export default function ProfileScreen() {
         <h3 className="card__title mb-4">Оформление</h3>
         <div className="form-group mb-3">
           <label className="form-label">Тема</label>
-          <div className="flex gap-2" style={{ display: 'flex', gap: '8px' }}>
-            <button className="btn btn--secondary btn--sm" onClick={() => setTheme('dark')}>🌙 Тёмная</button>
-            <button className="btn btn--secondary btn--sm" onClick={() => setTheme('light')}>☀️ Светлая</button>
-            <button className="btn btn--secondary btn--sm" onClick={() => setTheme('russian')}>🇷🇺 Наша</button>
-            <button className="btn btn--secondary btn--sm" onClick={() => setTheme('ural')}>⛰️ Уральская</button>
-          </div>
+          {/* Сетка 3×3 из @balloo/ui (тик. 1796969460) вместо кнопок-строк:
+              выбор темы одинаков во всех местах, API прежний (setTheme в сторе). */}
+          <ThemePickerGrid />
           <p className="form-hint text-muted text-xs" style={{ marginTop: '4px', fontSize: '12px', color: 'var(--text-muted)' }}>
             Выбор синхронизируется между устройствами
           </p>

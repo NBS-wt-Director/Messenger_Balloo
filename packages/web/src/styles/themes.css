@@ -271,13 +271,13 @@
   --border-strong: #c98a45;
   --text-primary: #06231a;
   --text-secondary: #40604f;
-  --text-muted: #6f7f75;
-  --accent: #b87333;
+  --text-muted: #4f6055;
+  --accent: #8a5220;
   --accent-hover: #e8a860;
   --accent-text: #ffffff;
   --danger: #b3261e;
   --danger-bg: rgba(179, 38, 30, 0.12);
-  --warning: #b87400;
+  --warning: #7d5207;
   --info: #1f5f8b;
   --shadow: 0 4px 24px rgba(2, 16, 11, 0.45);
   --shadow-glass: 0 8px 32px rgba(2, 16, 11, 0.40);
@@ -310,9 +310,9 @@
   --scrollbar-thumb: rgba(232, 168, 96, 0.45);
   --scrollbar-track: transparent;
   --status-online: #1a6b4c;
-  --status-offline: #6f7f75;
+  --status-offline: #4f6055;
   --status-busy: #b3261e;
-  --status-away: #b87400;
+  --status-away: #7d5207;
   --octagon-clip: polygon(
     30% 0%, 70% 0%,
     100% 30%, 100% 70%,
@@ -328,7 +328,10 @@
       rgba(11, 59, 43, 0.55) 0px, rgba(11, 59, 43, 0.55) 18px,
       rgba(23, 87, 64, 0.35) 18px, rgba(23, 87, 64, 0.35) 34px,
       rgba(11, 59, 43, 0.55) 34px, rgba(11, 59, 43, 0.55) 52px),
-    linear-gradient(160deg, #06231a 0%, #0e4a36 55%, #1a6b4c 100%);
+    /* Контраст (тик. DBG___): светлый конец затемнён #1a6b4c → #0e4a36,
+       чтобы медный текст --text-on-dark давал >= 4.5 даже на самой светлой
+       прожилке (4.63 при #e8a860). Малахит остаётся малахитом. */
+    linear-gradient(160deg, #06231a 0%, #0a3527 55%, #0e4a36 100%);
 
   /* Aliases for inline-style consumers (FeedbackModal, etc.) — ticket 1794892001 */
   --bg: var(--bg-primary);
@@ -344,7 +347,10 @@
       rgba(11, 59, 43, 0.55) 0px, rgba(11, 59, 43, 0.55) 18px,
       rgba(23, 87, 64, 0.35) 18px, rgba(23, 87, 64, 0.35) 34px,
       rgba(11, 59, 43, 0.55) 34px, rgba(11, 59, 43, 0.55) 52px),
-    linear-gradient(160deg, #06231a 0%, #0e4a36 55%, #1a6b4c 100%);
+    /* Контраст (тик. DBG___): светлый конец затемнён #1a6b4c → #0e4a36,
+       чтобы медный текст --text-on-dark давал >= 4.5 даже на самой светлой
+       прожилке (4.63 при #e8a860). Малахит остаётся малахитом. */
+    linear-gradient(160deg, #06231a 0%, #0a3527 55%, #0e4a36 100%);
   color: var(--text-on-dark);
 }
 
@@ -387,15 +393,55 @@
   color: var(--text-on-marble);
 }
 
-/* Primary — медная заливка (градиент), белый текст. */
+/* Контраст (тик. DBG___-ural-theme-contrast): контент вне чата — мраморный
+   лист поверх малахита. Без этого тёмные --text-primary/--text-secondary/
+   --text-muted ложились прямо на тёмный малахит (контраст падал до 2.4).
+   Концепция та же: малахитовая страница + мраморные поверхности. */
+[data-theme='ural'] .content.content {
+  background: var(--bg-glass);
+  color: var(--text-on-marble);
+}
+
+/* Чат остаётся малахитовым: пузыри — мрамор, служебный текст — светлая медь. */
+[data-theme='ural'] .content--chat.content {
+  background: transparent;
+  color: var(--text-on-dark);
+}
+
+/* Сайдбар: Sidebar.tsx ставит inline `background: var(--bg-primary)`, который
+   перебивает `.sidebar { background: var(--bg-secondary) }` из chat.css.
+   Для ural возвращаем мрамор — иначе тёмный текст оказывается на малахите. */
+[data-theme='ural'] .sidebar {
+  background: var(--bg-secondary) !important;
+}
+
+/* Модалки на --bg-primary (багрепорт, заглушка «Больше тем»): в теме ural
+   --bg-primary — малахит, а --text-primary — тот же #06231a (контраст 1.00). */
+[data-theme='ural'] .bug-modal,
+[data-theme='ural'] .theme-picker__modal {
+  background: var(--marble-gradient);
+  color: var(--text-on-marble);
+  border-color: var(--border-strong);
+}
+
+/* Техснимок багрепорта — «малахитовый терминал»: светлая медь на тёмном. */
+[data-theme='ural'] .bug-modal__pre {
+  background: var(--malachite-deep);
+  color: var(--text-on-dark);
+  border: 1px solid var(--border-strong);
+}
+
+/* Primary — медная заливка (градиент), белый текст. Затемнено (тик. DBG___):
+   на прежних #e8a860 → #b87333 белый давал 2.06…3.79. Худшая точка теперь
+   5.15, hover — 6.35…7.44. Медь остаётся медью. */
 [data-theme='ural'] .btn--primary {
-  background: linear-gradient(135deg, #e8a860 0%, #b87333 100%);
+  background: linear-gradient(135deg, #9c5f26 0%, #8a5220 100%);
   border-color: var(--copper);
   color: #ffffff;
 }
 
 [data-theme='ural'] .btn--primary:hover {
-  background: linear-gradient(135deg, #f0b877 0%, #c98a45 100%);
+  background: linear-gradient(135deg, #8a5220 0%, #7a4a1c 100%);
 }
 
 /* Мраморные кнопки: медная рамка, тёмно-зелёный текст. */

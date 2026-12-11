@@ -124,6 +124,9 @@ export type TranslationKey =
   | 'menu.themeLight'
   | 'menu.themeRussian'
   | 'menu.themeUral'
+  | 'menu.moreThemes'
+  | 'menu.themeSoon'
+  | 'menu.themeSoonHint'
   | 'menu.profile'
   | 'menu.settings'
   | 'menu.accounts'
@@ -3555,6 +3558,21 @@ export const translations: Translations = {
     be: 'Уральская',
     fr: 'Oural',
 
+  },
+  // Сетка тем 3×3 (тик. 1796969460): большая кнопка на ячейках 5/6/8/9 и
+  // заглушка модалки до mvp2. Локалей две, как у menu.profile: для остальных
+  // языков t() отдаёт английскую форму.
+  'menu.moreThemes': {
+    ru: 'Больше тем',
+    en: 'More themes',
+  },
+  'menu.themeSoon': {
+    ru: 'Скоро',
+    en: 'Coming soon',
+  },
+  'menu.themeSoonHint': {
+    ru: 'Платные и кастомные темы появятся в следующем обновлении.',
+    en: 'Paid and custom themes are coming in the next update.',
   },
   // Пункты секции «Аккаунт» в правом меню (RightMenu). Русские формы — по эталону
   // макета (common.js «Профиль»/«Настройки»; accounts.md §3 «Аккаунты»).
