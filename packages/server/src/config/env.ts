@@ -96,6 +96,13 @@ export const envSchema = z.object({
   // docs/local/service-api.md.
   SERVICE_API_KEY: z.string().optional().default(''),
 
+  // Agent context page (тик. 1796999561): GET /agent-context отдаёт
+  // docs/agent-context.md по длинному секрету в заголовке
+  // `Authorization: Bearer <ключ>`. Пусто/короче 32 символов — маршрут
+  // выключен (404), чтобы деплой без ключа не открыл страницу.
+  // Значение живёт только в .env.production на сервере (в git не попадает).
+  AGENT_CONTEXT_TOKEN: z.string().optional().default(''),
+
   // Setup password (для первоначальной настройки)
   SETUP_PASSWORD: z.string().default(''),
 

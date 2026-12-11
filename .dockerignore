@@ -6,7 +6,11 @@ dist
 *.log
 *.md
 mockups
-docs
+docs/*
+# Контекстная страница агентов (тик. 1796999561): единственный файл из docs/,
+# который обязан попасть в образ server (COPY в docker/Dockerfile.server).
+# Внутри нет секретов — документ публикуется по ключу.
+!docs/agent-context.md
 tickets
 scripts
 assets

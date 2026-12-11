@@ -36,6 +36,7 @@ import { router as searchRouter } from './search';
 import { router as serviceRouter } from './service';
 import { router as notificationsRouter } from './notifications';
 import { router as teamApplicationsRouter } from './teamApplications';
+import { router as agentContextRouter } from './agentContext';
 
 const router = Router() as import('express').Router;
 
@@ -104,5 +105,10 @@ router.use('/api/service', serviceRouter);
 
 // ─── API Documentation (api.balloo.su/docs — решение владельца, тик. 1794575221) ─
 router.get('/docs', getDocsHtml);
+
+// Контекстная страница для агентов (тик. 1796999561): закрытый по ключу
+// документ-паспорт проекта. Ключ — только в заголовке Authorization: Bearer,
+// переменная AGENT_CONTEXT_TOKEN; не задана — маршрут отвечает 404.
+router.use('/agent-context', agentContextRouter);
 
 export { router };

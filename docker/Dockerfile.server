@@ -73,6 +73,12 @@ COPY --from=builder /app/packages/shared/dist packages/shared/dist
 COPY --from=builder /app/packages/server/dist packages/server/dist
 COPY --from=builder /app/packages/shared/prisma packages/shared/prisma
 
+# Контекстная страница агентов (тик. 1796999561): GET /agent-context читает
+# /app/docs/agent-context.md (config/paths.ts, четыре уровня от dist/config).
+# Файл лежит в репозитории, секретов в нём нет; .dockerignore разрешает
+# из docs/ только его.
+COPY docs/agent-context.md docs/agent-context.md
+
 # Generate Prisma client. Pin prisma@5.18.0 to match @prisma/client 5.18.0:
 # pnpm install --prod does NOT install devDependencies, so the local prisma CLI
 # is absent and npx downloads it — npx cache + engines cache make that free.

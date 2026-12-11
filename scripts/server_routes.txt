@@ -38,6 +38,7 @@ DELETE /api/users/contact-groups/:id/members/:memberId
 DELETE /api/users/contacts/:userId
 DELETE /api/users/me
 GET /
+GET /agent-context
 GET /api/accounts
 GET /api/admin/announcements
 GET /api/admin/audit-logs

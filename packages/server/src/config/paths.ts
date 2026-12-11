@@ -19,6 +19,12 @@ export const paths = {
     ? path.resolve(process.env.DOWNLOADS_DIR)
     : path.join(path.resolve(__dirname, '../../..'), 'downloads'),
 
+  // Документ-паспорт для агентов (тик. 1796999561): отдаётся как есть на
+  // GET /agent-context. В репозитории — docs/agent-context.md; в контейнере
+  // копируется в /app/docs (docker/Dockerfile.server), глубина __dirname
+  // одинаковая (src/config и dist/config → четыре уровня до корня).
+  agentContextDoc: path.resolve(__dirname, '../../../../docs/agent-context.md'),
+
   // CDN / медиа (Yandex Object Storage или MinIO)
   cdn: {
     baseUrl: process.env.CDN_BASE_URL || 'http://localhost:9000/balloo-media',

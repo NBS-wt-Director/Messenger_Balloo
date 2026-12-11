@@ -13,6 +13,13 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 // Ensure NODE_ENV is test
 process.env.NODE_ENV = 'test';
 
+// Контекстная страница агентов (тик. 1796999561): маршрут закрыт ключом
+// AGENT_CONTEXT_TOKEN. Задаём фиксированный тестовый ключ, чтобы GET
+// /agent-context был включён во всех наборах; значение — только для тестов,
+// в git и на проде не используется.
+process.env.AGENT_CONTEXT_TOKEN =
+  process.env.AGENT_CONTEXT_TOKEN || 'test-agent-context-token-0123456789abcdef';
+
 // Cap the Prisma pool for tests: every server module creates its own
 // `new PrismaClient()` (36 sites in src/) and Jest resets the module registry
 // per test file, so a full `--runInBand` run leaks hundreds of pools and

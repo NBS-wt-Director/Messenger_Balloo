@@ -166,6 +166,11 @@ services:
       # закрыты длинным ключом (middleware/serviceAuth.ts). Пусто = выключены
       # (404). Значение — только в .env.production на сервере (вне git).
       SERVICE_API_KEY: ${SERVICE_API_KEY:-}
+      # Контекстная страница агентов (тик. 1796999561): GET /agent-context
+      # закрыт ключом в заголовке Authorization: Bearer (middleware/
+      # agentContextAuth.ts). Пусто = маршрут выключен (404). Значение —
+      # только в .env.production на сервере (в git не попадает).
+      AGENT_CONTEXT_TOKEN: ${AGENT_CONTEXT_TOKEN:-}
       # Новостной канал (тик. 1795270823): id чата, в который автоматически
       # вступают новые пользователи при регистрации/OAuth. Пусто = выключено.
       NEWS_CHAT_ID: ${NEWS_CHAT_ID:-}
