@@ -296,4 +296,46 @@ seed-owned строк по-прежнему **33**, дублей **0**. Идем
 ## 8. Результат
 
 См. §5. Итог: seed пересобран, идемпотентен (2 прогона, дублей 0), cuid-данные
-не тронуты, типы и тесты зелёные. **На проде не применено** — ждёт батча §6.
+не тронуты, типы и тесты зелёные.
+
+## 9. Деплой на прод (11.12.2026, `6c9f97b`) — применено
+
+Первый прогон батча C→G сорвался по вине исполнителя: этап B (`git push`) не был
+выполнен, сервер собрал `53b994a` (до сессии) — в логе появились только
+`FeatureCategory: 9` и `Seed completed`, `ServiceVersion: 9` и `FeatureRequest: 33`
+отсутствовали. Исправления (порядок батча `B→C→D→E→F→G`, health-URL, защита
+symlink'а бэкапа) — коммит `6c9f97b`. Повторный прогон — все узлы, `--no-deps
+--force-recreate`.
+
+Вывод сервера (доказательства, 11.12.2026):
+
+```text
+HEAD=6c9f97b   (origin/main = 6c9f97b, ahead/behind 0 0)
+DockerRootDir=/data/balloo/docker      df /data/balloo: 3,4T свободно (2%)
+
+Сборка: web-assets + web-nodes 135.2s → server 169.7s → 5 nginx-узлов 118.7s
+BUILD_TAG=6c9f97b во всех пяти узлах (сверка в Dockerfile.web прошла, STALE_ASSETS нет)
+
+Бэкап: /data/balloo/backups/pre-6c9f97b-20261211-181922.sql.gz, gunzip -t → BACKUP_OK
+Symlink: LATEST.sql -> pre-6c9f97b-20261211-181922.sql.gz
+Откатные теги: balloo/{server,web,features,web-admin,web-history,web-download}
+               :rollback-20261211-good
+
+7.1  ✅ ServiceVersion: 9 версий (7 релиза с реальными датами из git log, 2 планируемая)
+     ✅ FeatureCategory: 9 категорий
+     ✅ FeatureRequest: 33 фич (done=11, in_progress=11, planned=11), categoryId проставлен у 33
+     🎉 Seed completed successfully!
+7.2  6 контейнеров: running restarts=0
+7.3  ready=200; health=401 (норма: /health под auth_basic на хостовом nginx, AGENTS.md);
+     порты 8090-8094 = 200; balloo.su / admin / features / history / download = 200
+7.4  sv=9 latest=1 | fr_seed=33 | mvp1=1
+7.5  BUILD_TAG внутри контейнеров: все 6c9f97b
+7.6  бандль содержит маркер сетки тем (в 53b994a его нет):
+     /assets/index-DHBWox8j.js -> theme-picker__cell x1
+     /assets/styles/index-PUT4niay.css -> theme-picker__cell x1
+```
+
+**Итог:** seed применён на проде, узлы Features/History пересозданы.
+**Не подтверждено:** браузерная приёмка владельцем (`balloo.su`,
+`admin.balloo.su`, `features.balloo.su`, `history.balloo.su`) — с hard-reload
+(PWA-кэш service worker). До неё статус тикета — «применено, приёмка ожидается».
