@@ -106,14 +106,23 @@ cd /data/balloo/repo && git fetch origin && git checkout -B main origin/main \
 ### E — откатная точка и бэкап БД (обязательно)
 
 ```bash
-cd /data/balloo/repo/docker/prod \
-  && docker tag balloo/server:local balloo/server:rollback-$(date +%Y%m%d) \
-  && docker exec balloo-postgres pg_dump -U balloo balloo \
-       > /data/balloo/backups/LATEST.sql \
-  && ls -l /data/balloo/backups/LATEST.sql
+cd /data/balloo/repo
+BK=/data/balloo/backups/pre-$(git rev-parse --short HEAD)-$(date +%Y%m%d-%H%M%S).sql.gz
+docker tag balloo/server:local balloo/server:rollback-$(date +%Y%m%d)
+docker exec balloo-postgres pg_dump -U balloo balloo | gzip > "$BK"
+gunzip -t "$BK" && echo BACKUP_OK
+ln -sfn "$BK" /data/balloo/backups/LATEST.sql
+ls -l /data/balloo/backups/LATEST.sql
 ```
 
-Без этого шага батч F не выдаётся. Бэкап обязателен, когда диапазон содержит
+Без этого шага батч F не выдаётся.
+
+> ⚠️ **Ловушка (сработала 11.12.2026).** `LATEST.sql` — **symlink** на
+> `.sql.gz`-архив. Запись вида `pg_dump … > /data/balloo/backups/LATEST.sql`
+> пишет **в цель symlink'а**, перезаписывая старый архив несжатым SQL: имя
+> `.gz` остаётся, а `gunzip` на нём падает. Поэтому дамп всегда пишется в
+> **новый файл с уникальным именем**, проверяется `gunzip -t`, и только потом
+> symlink переставляется через `ln -sfn`. Бэкап обязателен, когда диапазон содержит
 `packages/shared/prisma/**` (seed замещает строки) или миграции.
 
 ### F — сборка и пересоздание только изменённых сервисов
@@ -134,7 +143,7 @@ $COMPOSE build server && $COMPOSE up -d --no-deps --force-recreate server
 cd /data/balloo/repo/docker/prod
 docker inspect -f '{{.State.Status}} restarts={{.RestartCount}}' balloo-server
 docker logs --tail 80 balloo-server 2>&1 | grep -E "Seed completed|listening|Health check"
-curl -s -o /dev/null -w '%{http_code}\n' https://api.balloo.su/api/health
+curl -s -o /dev/null -w '%{http_code}\n' https://api.balloo.su/health
 curl -sI https://balloo.su | head -1
 ```
 
@@ -175,7 +184,7 @@ $COMPOSE_BETA build server web && $COMPOSE_BETA up -d --no-deps --force-recreate
 ```bash
 $COMPOSE_BETA ps
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3101/health/ready
-curl -sI -u "$BETA_USER:***" https://beta-api.balloo.su/api/health | head -1
+curl -sI -u "$BETA_USER:***" https://beta-api.balloo.su/health | head -1
 ```
 
 Ожидаем: `200` на readiness; `401` без учётки и `200` с ней (basic-auth).
@@ -184,7 +193,7 @@ curl -sI -u "$BETA_USER:***" https://beta-api.balloo.su/api/health | head -1
 
 ```bash
 for u in https://beta-features.balloo.su https://beta-history.balloo.su \
-         https://beta-download.balloo.su https://beta-api.balloo.su/api/health; do
+         https://beta-download.balloo.su https://beta-api.balloo.su/health; do
   printf '%s ' "$u"; curl -s -o /dev/null -w '%{http_code}\n' -u "$BETA_USER:***" "$u"
 done
 ```

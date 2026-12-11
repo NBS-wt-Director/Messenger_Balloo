@@ -173,42 +173,71 @@ cuid-записей, созданных пользователями/админ�
 - Деплой батча — §6, выполняется только пунктом 4 сессии (владелец).
 - Браузерная приёмка — §7 (владелец, после деплоя).
 
-## 6. Деплой-батч C→G (черновик; владельцу НЕ выдавать до п.4)
+## 6. Деплой-батч C→G (выполнен 11.12.2026, с перезапуском после исправления)
 
 **Состав:** меняется только `server` (`packages/shared/prisma/seed.ts|js` входят в
 образ сервера); web-образы не пересобираются. Seed идёт entrypoint'ом
 (`RUN_SEED=1`, дефолт).
 
-**Параметры (проверять, а не помнить):** репо `/data/balloo/repo`, compose
-`cd docker/prod` → `docker compose -f docker-compose.local.yml --env-file .env.production`.
+**Параметры:** репо `/data/balloo/repo`, compose `cd docker/prod` →
+`docker compose -f docker-compose.local.yml --env-file .env.production`.
+
+> ⚠️ **Урок 11.12.2026:** батч C→G без предварительного `git push` собрал
+> **старый** код (`origin/main` = `53b994a`), маркеры seed не появились.
+> Порядок обязателен: **B (push) → C → D → E → F → G**.
 
 ```bash
+# B — локально (делает ассистент): git push origin main; git rev-parse --short HEAD
+
 # C — read-only факты
-cd /data/balloo/repo && whoami && git rev-parse --short HEAD   && git rev-list --count HEAD..origin/main && docker ps --format '{{.Names}} {{.Status}}' | grep balloo-   && df -h / | tail -1
+cd /data/balloo/repo && whoami && git rev-parse --short HEAD \
+  && git rev-list --count HEAD..origin/main \
+  && docker ps --format '{{.Names}} {{.Status}}' | grep balloo- \
+  && df -h / | tail -1
 
 # D — код
-cd /data/balloo/repo && git fetch origin && git checkout -B main origin/main   && git merge --ff-only origin/main && git rev-parse --short HEAD
+cd /data/balloo/repo && git fetch origin && git checkout -B main origin/main \
+  && git merge --ff-only origin/main && git rev-parse --short HEAD
 
-# E — откатная точка + бэкап БД (обязателен: замещение удаляет seed-строки)
-cd /data/balloo/repo/docker/prod && COMPOSE="docker compose -f docker-compose.local.yml --env-file .env.production"   && docker tag balloo/server:local balloo/server:rollback-$(date +%Y%m%d)   && docker exec balloo-postgres pg_dump -U balloo balloo > /data/balloo/backups/LATEST.sql   && ls -l /data/balloo/backups/LATEST.sql
+# E — откатная точка + бэкап БД (обязателен: seed замещает строки)
+# ВАЖНО: LATEST.sql — symlink на .sql.gz; писать в него «>» нельзя (портит архив).
+cd /data/balloo/repo \
+  && BK=/data/balloo/backups/pre-$(git rev-parse --short HEAD)-$(date +%Y%m%d-%H%M%S).sql.gz \
+  && docker tag balloo/server:local balloo/server/rollback-$(date +%Y%m%d) \
+  && docker exec balloo-postgres pg_dump -U balloo balloo | gzip > "$BK" \
+  && gunzip -t "$BK" && echo BACKUP_OK \
+  && ln -sfn "$BK" /data/balloo/backups/LATEST.sql \
+  && ls -l /data/balloo/backups/LATEST.sql
 
 # F — сборка и пересоздание только server
-cd /data/balloo/repo/docker/prod && COMPOSE="docker compose -f docker-compose.local.yml --env-file .env.production"   && $COMPOSE build server && $COMPOSE up -d --no-deps --force-recreate server
+cd /data/balloo/repo/docker/prod
+COMPOSE="docker compose -f docker-compose.local.yml --env-file .env.production"
+$COMPOSE build server && $COMPOSE up -d --no-deps --force-recreate server
 
-# G — доказательства (маркеры seed в логах + health)
-cd /data/balloo/repo/docker/prod && docker logs --tail 80 balloo-server 2>&1   | grep -E "ServiceVersion: 9|FeatureRequest: 33|FeatureCategory: 9|Seed completed"   && docker inspect -f '{{.State.Status}} restarts={{.RestartCount}}' balloo-server   && curl -s -o /dev/null -w '%{http_code}
-' https://api.balloo.su/api/health
+# G — доказательства (маркеры seed + health + данные в БД)
+docker logs --tail 120 balloo-server 2>&1 \
+  | grep -E "ServiceVersion: 9|FeatureRequest: 33|FeatureCategory: 9|Seed completed"
+docker inspect -f '{{.State.Status}} restarts={{.RestartCount}}' balloo-server
+curl -s -o /dev/null -w 'ready=%{http_code}\n' http://127.0.0.1:3100/health/ready
+curl -s -o /dev/null -w 'health=%{http_code}\n' https://api.balloo.su/health
+docker exec balloo-postgres psql -U balloo -d balloo -tAc \
+  "select 'sv='||count(*)||' latest='||count(*) filter (where \"isLatest\") from service_versions;
+   select 'fr_seed='||count(*) from feature_requests where id like 'fr-sd-%';
+   select 'mvp1='||count(*) from service_versions where version='MVP1';"
 ```
 
-**Ожидаемо:** `HEAD` = хэш из D; в логе — три строки-маркера и
-`🎉 Seed completed successfully!`; `running restarts=0`; health — 2xx/401
-(норма при `auth_basic`). **Стоп-условие:** нет маркеров seed → смотреть
-`RUN_SEED`/`DATABASE_URL`, не повторять `up` вслепую; `restarts>0` → откат
-`docker tag balloo/server:rollback-<дата> balloo/server:local` +
-`$COMPOSE up -d --no-deps --force-recreate server`.
+**Публичные health-URL — `/health` и `/health/ready` на `api.balloo.su`**
+(хостовый nginx: `location /health` → `server_backend/health`). Путь
+`/api/health` **не существует** → 404 (ошибка первой версии батча, исправлена).
 
-**Запреты** (AGENTS.md «Команда Деплой» §4): `compose down/rm`, `up -d --build`
-на весь стек, `reset --hard`, `builder prune -a`, миграции «на всякий случай».
+**Ожидаемо:** `HEAD` = `aa65df8`; в логе — три строки-маркера и
+`🎉 Seed completed successfully!`; `running restarts=0`; `ready=200`,
+`health=200`; `sv=9 latest=1`, `fr_seed=33`, `mvp1=1`.
+**Стоп-условие:** нет маркеров → проверить, что `HEAD` из D действительно новый
+(`git rev-parse --short HEAD`), затем `RUN_SEED`/`DATABASE_URL`; не повторять
+`up` вслепую. `restarts>0` → откат `docker tag
+balloo/server:rollback-<дата> balloo/server:local` + `up -d --no-deps
+--force-recreate server`.
 
 ## 7. Чек-лист браузерной приёмки (владелец, после деплоя)
 
