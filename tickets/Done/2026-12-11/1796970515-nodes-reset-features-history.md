@@ -230,6 +230,40 @@ DevTools → Application → Service Workers → Unregister):
 3. В known issues MVP0.5 **нет** строки «деплой MVP0.5 отложен».
 4. Даты релизов — реальные, planned-версии не выглядят опубликованными.
 
+## 7bis. Финальная перепроверка серии (11.12.2026, перед выдачей батча C→G)
+
+Единственная полная перепроверка после закрытия тикетов 1–4 (указание владельца:
+не перезапускать в середине сессии, один раз в конце).
+
+```text
+$ pnpm test
+  packages/shared    Test Files  5 passed (5)   Tests  98 passed (98)
+  packages/server    Test Suites 68 passed, 68 total
+                     Tests       947 passed, 947 total
+  packages/web-admin Test Files  4 passed (4)   Tests  36 passed (36)
+  packages/web       Test Files 79 passed (79)  Tests 629 passed (629)
+  → MONO_TEST_EXIT=0
+
+$ pnpm build
+  packages/web   ✓ built in 8.31s
+  packages/desktop ✓ built in 3.76s
+  → MONO_BUILD_EXIT=0
+  (сообщения «Error when using sourcemap … @tanstack/react-query» — предупреждения
+   sourcemap из node_modules, сборка завершилась успешно)
+
+$ node prisma/seed.js   (прогон 1) → SEED_F1=0
+$ node prisma/seed.js   (прогон 2) → SEED_F2=0
+  ✅ ServiceVersion: 9 версий (7 релиза с реальными датами из git log, 2 планируемая)
+  ✅ FeatureCategory: 9 категорий
+  ✅ FeatureRequest: 33 фич (done=11, in_progress=11, planned=11)
+  🎉 Seed completed successfully!
+
+$ psql: sv=9 latest=1 | fr=1437 seed=33 | dup=0
+```
+
+`fr=1437` — общее число строк в локальной БД (растёт от тестовых прогонов);
+seed-owned строк по-прежнему **33**, дублей **0**. Идемпотентность подтверждена.
+
 ## 8. Результат
 
 См. §5. Итог: seed пересобран, идемпотентен (2 прогона, дублей 0), cuid-данные
