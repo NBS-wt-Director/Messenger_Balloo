@@ -57,8 +57,8 @@
       именно оно уводило приёмку от причины.
 - [x] 4. Проверки: `tsc --noEmit` web = 0, тесты web 629/79, `vite build` = 0,
       `grep Permissions-Policy` — оба конфига с `camera=(self)`.
-- [ ] 5. Прод-проверка: `curl -sI https://balloo.su/ | grep -i permissions-policy`
-      → `camera=(self)`, `microphone=(self)`; затем браузерная приёмка:
+- [x] 5. Прод-проверка: `curl -sI https://balloo.su/ | grep -i permissions-policy`
+      → `camera=(self), microphone=(self)`; затем браузерная приёмка:
       диалог разрешения появляется, `balloo.su` попадает в настройки сайта.
 
 ## Критерии готовности
@@ -70,4 +70,30 @@
 
 ## Результат
 
-(заполняется по ходу)
+**Статус: код задеплоен и подтверждён выводом сервера 12.12.2026.**
+Остаётся браузерная приёмка владельца (диалог разрешения).
+
+### Деплой `c89e78e` (батч владельца, 12.12.2026)
+
+```text
+HEAD=c89e78e ; BUILD_TAG=c89e78e
+ASSETS_EXIT=0 ; WEB_BUILD_EXIT=0 ; метка assets = c89e78e
+balloo-web img=sha256:8151101c2dc2… restarts=0 ; UP_EXIT=0
+контейнер: add_header Permissions-Policy "camera=(self), …
+curl -sI http://127.0.0.1:8090/ → Permissions-Policy: camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()
+curl -sI https://balloo.su/    → permissions-policy: camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()
+curl https://balloo.su/ → 200
+```
+
+**Важный факт:** хостовый nginx (`/etc/nginx/sites-enabled/balloo-docker.conf`)
+заголовок **не перезаписывает** — с домена приходит ровно контейнерное значение.
+Правка хостового конфига не потребовалась (проверено `curl` с домена).
+
+Откатный тег: `balloo/web:rollback-<timestamp>` (создан до сборки).
+Бэкап конфига: `docker/prod/.env.production.bak-<timestamp>`.
+
+### Что осталось (на владельце)
+
+Браузерная приёмка: открыть `https://balloo.su` → чат → 🎤/🎥 →
+**браузер обязан показать диалог разрешения** → после «Разрешить» запись
+стартует, `balloo.su` появляется в `chrome://settings/content/microphone`.
