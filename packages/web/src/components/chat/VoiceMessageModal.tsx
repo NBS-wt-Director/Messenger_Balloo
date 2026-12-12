@@ -63,25 +63,30 @@ function drawVideoCover(
   ctx.drawImage(video, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
+// Тик. 1797072657: раньше все отказы сводились к одной фразе про «политику
+// организации» — из-за этого настоящий дефект (заголовок Permissions-Policy,
+// запрещающий camera/microphone) выглядел как проблема браузера пользователя
+// и уводил приёмку. Теперь причина называется по имени + дословный message.
 function describeMediaError(err: any): string {
-  const name = err?.name || '';
+  const name: string = err?.name || '';
+  const detail = err?.message ? ` (${String(err.message).slice(0, 160)})` : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return (
-      'Браузер запретил доступ к устройству. Возможные причины: ' +
-      '(а) политика организации, (б) запрет в настройках сайта. ' +
-      'Разрешите доступ (🔒 слева от адресной строки → Микрофон/Камера → Разрешить).'
+      'Доступ запрещён политикой страницы: браузер не показал запрос разрешения. ' +
+      'Проверьте заголовок Permissions-Policy на домене — camera/microphone должны ' +
+      'быть разрешены для self.' + detail
     );
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-    return 'Устройство не найдено. Подключите микрофон или камеру.';
+    return 'Устройство не найдено: микрофон/камера не подключены или отключены в системе.' + detail;
   }
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return 'Устройство занято другим приложением. Закройте его и повторите.';
+    return 'Устройство занято другим приложением. Закройте его и повторите.' + detail;
   }
   if (name === 'OverconstrainedError') {
-    return 'Устройство не соответствует запрошенным параметрам.';
+    return 'Устройство не соответствует запрошенным параметрам.' + detail;
   }
-  return err?.message || 'Нет доступа к устройству';
+  return `${name || 'Ошибка'}: ${err?.message || 'нет доступа к устройству'}`;
 }
 
 export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
