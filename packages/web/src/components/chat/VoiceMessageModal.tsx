@@ -2,17 +2,22 @@
 // Тик. 1797059089: пересборка по требованиям владельца 12.12.2026:
 //   - ДВЕ ВКЛАДКИ: Аудио / Видео (отдельные сценарии в одном окне);
 //   - лимит длины — 15 секунд (и аудио, и видео);
-//   - видео: 360p (canvas 640×360), камеры front / back / both,
-//     переключение камеры возможно на лету без остановки записи
-//     (запись идёт с canvas-потока, меняется только то, что в него рисуется);
+//   - видео: камеры front / back / both, переключение камеры возможно на
+//     лету без остановки записи (запись идёт с canvas-потока, меняется
+//     только то, что в него рисуется);
 //   - дизайн Balloo: восьмиугольные кнопки (clip-path var(--octagon-clip)),
 //     круглых элементов в окне нет;
 //   - читаемость в теме ural обеспечена CSS (.modal — мраморная панель,
 //     design-system.css + themes.css, тик. 1797059089).
+// Тик. 1797082600 (дизайн видео, требование владельца 12.12.2026):
+//   - КАДР ЗАПИСИ — КВАДРАТ 1×1 (canvas 720×720 вместо 640×360);
+//   - сплит-режим both — две квадрантные половины 360×720;
+//   - просмотр видео (превью и bubble в чате) — восьмиугольный контейнер
+//     с квадратным кадром внутри, вписан в дизайн-контракт проекта.
 // Макет-источник рамки окна: mockups/assets/common.css (.modal).
 //
 // Пайплайн видео: скрытые <video> ← MediaStream камеры → rAF-цикл рисует
-// кадр в <canvas> 640×360 → canvas.captureStream(30) + аудиодорожка микрофона
+// кадр в <canvas> 720×720 → canvas.captureStream(30) + аудиодорожка микрофона
 // → MediaRecorder(video/webm). Переключение камеры меняет только источник
 // отрисовки, рекордер не прерывается.
 
@@ -34,8 +39,11 @@ interface VoiceMessageModalProps {
 
 const MAX_DURATION = 15; // секунд — решение владельца 12.12.2026
 const WAVEFORM_BARS = 40;
-const CANVAS_W = 640; // 360p
-const CANVAS_H = 360;
+// Тик. 1797082600: квадратный кадр 1×1 (решение владельца 12.12.2026).
+// 720×720 — квадрат 360p с запасом; сплит-режим both делит его на две
+// половины 360×720.
+const CANVAS_W = 720;
+const CANVAS_H = 720;
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60).toString().padStart(2, '0');
@@ -298,7 +306,8 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
     const back = camStreamsRef.current.back;
 
     if (mode === 'both' && front && back && a && b) {
-      // Сплит-скрин: front слева, back справа (каждая половина 320×360)
+      // Сплит-скрин: front слева, back справа (каждая половина 360×720,
+      // тик. 1797082600 — квадратный кадр 1×1)
       if (a.srcObject !== front) { a.srcObject = front; a.play().catch(() => undefined); }
       if (b.srcObject !== back) { b.srcObject = back; b.play().catch(() => undefined); }
       drawVideoCover(ctx, a, 0, 0, CANVAS_W / 2, CANVAS_H);
@@ -365,7 +374,7 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
       const canvas = await waitForCanvas();
       if (!canvas) throw new Error('canvas недоступен');
 
-      // canvas-пайплайн: 360p, 30 fps
+      // canvas-пайплайн: квадрат 1×1 (720×720), 30 fps
       canvas.width = CANVAS_W;
       canvas.height = CANVAS_H;
       startVideoLoop();
@@ -621,7 +630,8 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
                 Нажмите для записи
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-                Максимум: {MAX_DURATION} секунд · {tab === 'audio' ? 'OGG формат' : 'WebM 360p'} ·
+                Максимум: {MAX_DURATION} секунд ·{' '}
+                {tab === 'audio' ? 'OGG формат' : 'WebM · квадрат 1:1'} ·
                 доступно 30 дней
               </div>
             </div>
@@ -690,7 +700,9 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
                 </>
               ) : (
                 <div style={{ margin: '20px 0' }}>
-                  {/* Превью камеры + переключение на лету */}
+                  {/* Превью камеры + переключение на лету.
+                      Тик. 1797082600: квадратный кадр 1×1 в восьмиугольной
+                      рамке — canvas 720×720, отображается квадратом. */}
                   <canvas
                     ref={canvasRef}
                     width={CANVAS_W}
@@ -698,7 +710,8 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
                     data-testid="record-canvas"
                     style={{
                       width: '100%',
-                      maxWidth: CANVAS_W,
+                      maxWidth: 360,
+                      aspectRatio: '1 / 1',
                       clipPath: OCTAGON,
                       display: 'block',
                       margin: '0 auto',
@@ -802,23 +815,39 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
                 </>
               ) : (
                 previewUrl && (
-                  <video
-                    src={previewUrl}
-                    controls
-                    data-testid="preview-video"
+                  // Тик. 1797082600: просмотр видео — восьмиугольный контейнер
+                  // с квадратным кадром 1×1 (вписан в дизайн-контракт проекта).
+                  <div
+                    data-testid="preview-video-wrap"
                     style={{
-                      display: 'block',
                       width: '100%',
-                      maxWidth: CANVAS_W,
-                      clipPath: OCTAGON,
+                      maxWidth: 320,
+                      aspectRatio: '1 / 1',
                       margin: '0 auto 16px',
+                      clipPath: OCTAGON,
+                      background: 'var(--bg-tertiary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
-                  />
+                  >
+                    <video
+                      src={previewUrl}
+                      controls
+                      data-testid="preview-video"
+                      style={{
+                        display: 'block',
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                      }}
+                    />
+                  </div>
                 )
               )}
 
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                {tab === 'audio' ? 'OGG · 128 kbps' : 'WebM · 360p'} · доступно 30 дней
+                {tab === 'audio' ? 'OGG · 128 kbps' : 'WebM · квадрат 1:1'} · доступно 30 дней
               </div>
             </div>
           )}

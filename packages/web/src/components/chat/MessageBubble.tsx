@@ -212,14 +212,33 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
       );
     }
     if (att.type === 'video') {
+      // Тик. 1797082600: видео-сообщение — восьмиугольный контейнер с
+      // квадратным кадром 1×1 (дизайн-контракт проекта, требование владельца
+      // 12.12.2026). Круглых элементов нет; clipPath дублируется инлайном,
+      // т.к. это значение не вынесено в CSS-переменные web-пакета.
       return (
-        <video
-          src={att.url}
-          controls
-          className="message__attachment-video"
-          style={{ display: 'block', maxWidth: 280 }}
-          onClick={(e) => e.stopPropagation()}
-        />
+        <div
+          className="message__attachment-video-octagon"
+          style={{
+            width: 240,
+            height: 240,
+            clipPath:
+              'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)',
+            background: 'var(--bg-tertiary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+          }}
+        >
+          <video
+            src={att.url}
+            controls
+            className="message__attachment-video"
+            style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
       );
     }
     if (att.type === 'audio') {
