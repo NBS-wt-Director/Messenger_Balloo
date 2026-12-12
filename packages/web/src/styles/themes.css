@@ -372,6 +372,13 @@
   color: var(--text-on-marble);
 }
 
+/* Окна (тик. 1797059089): .modal в ural — мраморная панель (--bg-glass),
+   наследованный с body медный текст на мраморе нечитаем — возвращаем
+   тёмно-зелёный, как у других мраморных панелей. */
+[data-theme='ural'] .modal {
+  color: var(--text-on-marble);
+}
+
 /* Область чата прозрачна, чтобы был виден малахитовый фон страницы. */
 [data-theme='ural'] .content.content,
 [data-theme='ural'] .messages.messages {

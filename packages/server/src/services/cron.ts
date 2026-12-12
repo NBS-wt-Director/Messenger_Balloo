@@ -1,6 +1,7 @@
 import { expireOldStories } from './storyService';
 import { expireOldPolls } from './pollService';
 import { sendPendingScheduledMessages } from './scheduledMessageService';
+import { expireOldVoiceVideo } from './voiceVideoRetention';
 
 let cronInterval: NodeJS.Timeout | null = null;
 let scheduledInterval: NodeJS.Timeout | null = null;
@@ -50,6 +51,17 @@ export const startCron = () => {
       const pollResult = await expireOldPolls();
       if (pollResult.expiredCount > 0) {
         console.log(`[Cron ${now.toISOString()}] Expired ${pollResult.expiredCount} polls`);
+      }
+
+      // Стиаем просроченные голосовые/видео-сообщения (тик. 1797059089):
+      // срок жизни 30 дней, файлы — из MinIO, строки — из БД.
+      const vvResult = await expireOldVoiceVideo();
+      if (vvResult.deletedMessages > 0 || vvResult.deletedFiles > 0) {
+        console.log(
+          `[Cron ${now.toISOString()}] Voice/video retention: ` +
+            `messages=${vvResult.deletedMessages} attachments=${vvResult.deletedAttachments} ` +
+            `files=${vvResult.deletedFiles} failed=${vvResult.failedFiles}`
+        );
       }
     } catch (error) {
       console.error('[Cron] Error during cleanup:', error);

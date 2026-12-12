@@ -1,22 +1,41 @@
-// VoiceMessageModal — модалка записи голосового сообщения
-// Макет: mockups/balloo-su/voice-message.html (1_01_39)
-// 4 состояния: idle → recording → preview → sending
-// Web Audio API + MediaRecorder для реальной записи
+// VoiceMessageModal — окно записи голосового/видеосообщения
+// Тик. 1797059089: пересборка по требованиям владельца 12.12.2026:
+//   - ДВЕ ВКЛАДКИ: Аудио / Видео (отдельные сценарии в одном окне);
+//   - лимит длины — 15 секунд (и аудио, и видео);
+//   - видео: 360p (canvas 640×360), камеры front / back / both,
+//     переключение камеры возможно на лету без остановки записи
+//     (запись идёт с canvas-потока, меняется только то, что в него рисуется);
+//   - дизайн Balloo: восьмиугольные кнопки (clip-path var(--octagon-clip)),
+//     круглых элементов в окне нет;
+//   - читаемость в теме ural обеспечена CSS (.modal — мраморная панель,
+//     design-system.css + themes.css, тик. 1797059089).
+// Макет-источник рамки окна: mockups/assets/common.css (.modal).
+//
+// Пайплайн видео: скрытые <video> ← MediaStream камеры → rAF-цикл рисует
+// кадр в <canvas> 640×360 → canvas.captureStream(30) + аудиодорожка микрофона
+// → MediaRecorder(video/webm). Переключение камеры меняет только источник
+// отрисовки, рекордер не прерывается.
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { api } from '@/services/api';
 
 type VoiceState = 'idle' | 'recording' | 'preview' | 'sending';
+type Tab = 'audio' | 'video';
+type CamMode = 'front' | 'back' | 'both';
 
 interface VoiceMessageModalProps {
   open: boolean;
   chatId: string;
+  /** Стартовая вкладка (🎤 → audio, 🎥 → video). */
+  initialTab?: Tab;
   onClose: () => void;
   onSent: () => void;
 }
 
-const MAX_DURATION = 600; // 10 минут
+const MAX_DURATION = 15; // секунд — решение владельца 12.12.2026
 const WAVEFORM_BARS = 40;
+const CANVAS_W = 640; // 360p
+const CANVAS_H = 360;
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60).toString().padStart(2, '0');
@@ -24,18 +43,55 @@ function formatTime(seconds: number): string {
   return `${m}:${s}`;
 }
 
-function formatDuration(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
+const OCTAGON = 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)';
+
+/** Рисует кадр видео в заданную область canvas с cover-обрезкой. */
+function drawVideoCover(
+  ctx: CanvasRenderingContext2D,
+  video: HTMLVideoElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh) return;
+  const scale = Math.max(w / vw, h / vh);
+  const dw = vw * scale;
+  const dh = vh * scale;
+  ctx.drawImage(video, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+
+function describeMediaError(err: any): string {
+  const name = err?.name || '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return (
+      'Браузер запретил доступ к устройству. Возможные причины: ' +
+      '(а) политика организации, (б) запрет в настройках сайта. ' +
+      'Разрешите доступ (🔒 слева от адресной строки → Микрофон/Камера → Разрешить).'
+    );
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Устройство не найдено. Подключите микрофон или камеру.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'Устройство занято другим приложением. Закройте его и повторите.';
+  }
+  if (name === 'OverconstrainedError') {
+    return 'Устройство не соответствует запрошенным параметрам.';
+  }
+  return err?.message || 'Нет доступа к устройству';
 }
 
 export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
   open,
   chatId,
+  initialTab = 'audio',
   onClose,
   onSent,
 }) => {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [state, setState] = useState<VoiceState>('idle');
   const [elapsed, setElapsed] = useState(0);
   const [volume, setVolume] = useState(0);
@@ -44,20 +100,51 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [playProgress, setPlayProgress] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [transcribe, setTranscribe] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [camMode, setCamMode] = useState<CamMode>('front');
+  const [camModeBusy, setCamModeBusy] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
+  // Аудио (вкладка «Аудио»)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const audioBlobRef = useRef<Blob | null>(null);
+  const blobRef = useRef<Blob | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  // Общие для обеих вкладок
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
   const animFrameRef = useRef<number>(0);
-  const streamRef = useRef<MediaStream | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Cleanup on close
+  // Видео
+  const camStreamsRef = useRef<Partial<Record<'front' | 'back', MediaStream>>>({});
+  const videoARef = useRef<HTMLVideoElement | null>(null);
+  const videoBRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const camModeRef = useRef<CamMode>('front');
+
+  // Синхронизация стартовой вкладки при каждом открытии окна
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+      setState('idle');
+      setError(null);
+    }
+  }, [open, initialTab]);
+
+  const stopAllTracks = useCallback(() => {
+    micStreamRef.current?.getTracks().forEach((t) => t.stop());
+    micStreamRef.current = null;
+    (['front', 'back'] as const).forEach((k) => {
+      camStreamsRef.current[k]?.getTracks().forEach((t) => t.stop());
+      delete camStreamsRef.current[k];
+    });
+    if (videoARef.current) videoARef.current.srcObject = null;
+    if (videoBRef.current) videoBRef.current.srcObject = null;
+  }, []);
+
   const cleanup = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     if (playIntervalRef.current) clearInterval(playIntervalRef.current);
@@ -65,9 +152,10 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-    }
+    mediaRecorderRef.current = null;
+    audioCtxRef.current?.close().catch(() => undefined);
+    audioCtxRef.current = null;
+    stopAllTracks();
     if (audioElRef.current) {
       audioElRef.current.pause();
       audioElRef.current = null;
@@ -80,65 +168,54 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
     setIsPlaying(false);
     setPlayProgress(0);
     setError(null);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     audioChunksRef.current = [];
-    audioBlobRef.current = null;
-  }, []);
+    blobRef.current = null;
+  }, [stopAllTracks]);
 
   const handleClose = useCallback(() => {
     cleanup();
     onClose();
   }, [cleanup, onClose]);
 
-  // Stop timer when max duration reached
-  useEffect(() => {
-    if (elapsed >= MAX_DURATION && state === 'recording') {
-      stopRecording();
-    }
-  }, [elapsed, state]);
-
-  // Generate random waveform bars for preview
   const generatePreviewWaveform = useCallback(() => {
     const bars = Array.from({ length: WAVEFORM_BARS }, () => Math.random() * 56 + 8);
     setPreviewWaveform(bars);
   }, []);
 
-  // Start recording
-  const startRecording = useCallback(async () => {
-    setError(null);
-
-    // Тикет 1795560008: если разрешение уже явно запрещено (например, через
-    // Chrome Enterprise Policy AudioCaptureAllowed=false или настройку сайта),
-    // getUserMedia вернёт NotAllowedError мгновенно, без prompt. Проверка
-    // Permissions API даёт нам шанс показать понятное сообщение ДО вызова.
-    if (typeof navigator !== 'undefined' && (navigator as any).permissions) {
-      try {
-        const perm = await (navigator as any).permissions.query({ name: 'microphone' as any });
-        if (perm?.state === 'denied') {
-          setError(
-            'Микрофон запрещён для этого сайта. ' +
-              'Если политика организации блокирует микрофон — обратитесь к системному администратору. ' +
-              'Иначе разрешите доступ в настройках сайта (🔒 слева от адресной строки → Микрофон → Разрешить).'
-          );
-          return;
-        }
-      } catch {
-        /* Permissions API не поддерживает microphone — пропускаем */
-      }
+  // ─── Останов записи (общий для вкладок) ───────────────────────────
+  const stopRecording = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
     }
+  }, []);
 
+  // Авто-стоп на 15 секундах (решение владельца)
+  useEffect(() => {
+    if (elapsed >= MAX_DURATION && state === 'recording') {
+      stopRecording();
+    }
+  }, [elapsed, state, stopRecording]);
+
+  // ─── Вкладка «Аудио» ──────────────────────────────────────────────
+  const startAudioRecording = useCallback(async () => {
+    setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
+      micStreamRef.current = stream;
 
-      // Web Audio API for visualization
       const audioCtx = new AudioContext();
+      audioCtxRef.current = audioCtx;
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
       source.connect(analyser);
-      analyserRef.current = analyser;
 
-      // MediaRecorder
       const mimeType = MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')
         ? 'audio/ogg;codecs=opus'
         : 'audio/webm;codecs=opus';
@@ -149,15 +226,15 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunksRef.current.push(e.data);
       };
-
       recorder.onstop = () => {
         const blob = new Blob(audioChunksRef.current, { type: mimeType });
-        audioBlobRef.current = blob;
+        blobRef.current = blob;
         generatePreviewWaveform();
         setState('preview');
-        // Stop stream tracks
         stream.getTracks().forEach((t) => t.stop());
-        audioCtx.close();
+        micStreamRef.current = null;
+        audioCtx.close().catch(() => undefined);
+        audioCtxRef.current = null;
       };
 
       recorder.start(250);
@@ -165,62 +242,195 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
       setElapsed(0);
       setWaveformHeights(Array.from({ length: WAVEFORM_BARS }, () => 8));
 
-      // Timer
-      timerRef.current = setInterval(() => {
-        setElapsed((prev) => prev + 1);
-      }, 1000);
+      timerRef.current = setInterval(() => setElapsed((p) => p + 1), 1000);
 
-      // Volume + waveform animation
       const dataArray = new Uint8Array(analyser.frequencyBinCount);
       const animate = () => {
         analyser.getByteFrequencyData(dataArray);
         const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
-        const vol = Math.min((avg / 255) * 100, 100);
-        setVolume(vol);
-
-        // Shift waveform bars and add new one
-        setWaveformHeights((prev) => {
-          const next = [...prev.slice(1), Math.max(8, (avg / 255) * 64 + 4)];
-          return next;
-        });
-
+        setVolume(Math.min((avg / 255) * 100, 100));
+        setWaveformHeights((prev) => [...prev.slice(1), Math.max(8, (avg / 255) * 64 + 4)]);
         animFrameRef.current = requestAnimationFrame(animate);
       };
       animate();
-    } catch (err: any) {
-      // Тикет 1795560008: понятная ошибка вместо «Permission denied».
-      const name = err?.name || '';
-      let message = '';
-      if (name === 'NotAllowedError' || name === 'SecurityError') {
-        message =
-          'Браузер запретил доступ к микрофону. Возможные причины: ' +
-          '(а) политика организации (Chrome Enterprise Policy «AudioCaptureAllowed»), ' +
-          '(б) запрет в настройках сайта. ' +
-          'Обратитесь к системному администратору или разрешите микрофон для этого сайта ' +
-          '(🔒 слева от адресной строки → Микрофон → Разрешить).';
-      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-        message = 'Микрофон не найден. Подключите устройство записи.';
-      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
-        message = 'Микрофон занят другим приложением. Закройте его и повторите.';
-      } else if (name === 'OverconstrainedError') {
-        message = 'Микрофон не соответствует запрошенным параметрам.';
-      } else {
-        message = err?.message || 'Нет доступа к микрофону';
-      }
-      setError(message);
+    } catch (err) {
+      setError(describeMediaError(err));
+      stopAllTracks();
     }
-  }, [generatePreviewWaveform]);
+  }, [generatePreviewWaveform, stopAllTracks]);
 
-  // Stop recording
-  const stopRecording = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
+  // ─── Вкладка «Видео» ──────────────────────────────────────────────
+  const getCamStream = useCallback(async (which: 'front' | 'back'): Promise<MediaStream> => {
+    const existing = camStreamsRef.current[which];
+    if (existing && existing.getVideoTracks().some((t) => t.readyState === 'live')) {
+      return existing;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: which === 'front' ? 'user' : 'environment',
+        width: { ideal: CANVAS_W },
+        height: { ideal: CANVAS_H },
+      },
+      audio: false,
+    });
+    camStreamsRef.current[which] = stream;
+    return stream;
+  }, []);
+
+  /** Рисует текущий camMode в canvas (вызывается из rAF-цикла). */
+  const drawFrame = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    const mode = camModeRef.current;
+    const a = videoARef.current;
+    const b = videoBRef.current;
+    const front = camStreamsRef.current.front;
+    const back = camStreamsRef.current.back;
+
+    if (mode === 'both' && front && back && a && b) {
+      // Сплит-скрин: front слева, back справа (каждая половина 320×360)
+      if (a.srcObject !== front) { a.srcObject = front; a.play().catch(() => undefined); }
+      if (b.srcObject !== back) { b.srcObject = back; b.play().catch(() => undefined); }
+      drawVideoCover(ctx, a, 0, 0, CANVAS_W / 2, CANVAS_H);
+      drawVideoCover(ctx, b, CANVAS_W / 2, 0, CANVAS_W / 2, CANVAS_H);
+    } else if (mode === 'back' && back && b) {
+      if (b.srcObject !== back) { b.srcObject = back; b.play().catch(() => undefined); }
+      drawVideoCover(ctx, b, 0, 0, CANVAS_W, CANVAS_H);
+    } else if (front && a) {
+      if (a.srcObject !== front) { a.srcObject = front; a.play().catch(() => undefined); }
+      drawVideoCover(ctx, a, 0, 0, CANVAS_W, CANVAS_H);
     }
   }, []);
 
-  // Cancel recording
+  const startVideoLoop = useCallback(() => {
+    const animate = () => {
+      drawFrame();
+      animFrameRef.current = requestAnimationFrame(animate);
+    };
+    animFrameRef.current = requestAnimationFrame(animate);
+  }, [drawFrame]);
+
+  /**
+   * Canvas монтируется только в состоянии 'recording' — ждём его появления
+   * в DOM после setState (до ~1.5 c, опрос каждые 50 мс).
+   */
+  const waitForCanvas = async (): Promise<HTMLCanvasElement | null> => {
+    for (let i = 0; i < 30; i++) {
+      if (canvasRef.current) return canvasRef.current;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return null;
+  };
+
+  const startVideoRecording = useCallback(async () => {
+    setError(null);
+    setCamModeBusy(true);
+    try {
+      // Микрофон (отдельно от камер — переключение камер его не трогает)
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStreamRef.current = mic;
+
+      // Камеры по выбранному режиму
+      const streamA = await getCamStream('front');
+      if (videoARef.current) {
+        videoARef.current.srcObject = streamA;
+        await videoARef.current.play().catch(() => undefined);
+      }
+      if (camMode === 'both') {
+        try {
+          const streamB = await getCamStream('back');
+          if (videoBRef.current) {
+            videoBRef.current.srcObject = streamB;
+            await videoBRef.current.play().catch(() => undefined);
+          }
+        } catch {
+          // Второй камеры нет — продолжаем с одной, предупреждаем
+          setError('Вторая камера недоступна — пишется с одной.');
+        }
+      }
+
+      // Переход в recording монтирует canvas; ждём его в DOM
+      setState('recording');
+      setElapsed(0);
+      const canvas = await waitForCanvas();
+      if (!canvas) throw new Error('canvas недоступен');
+
+      // canvas-пайплайн: 360p, 30 fps
+      canvas.width = CANVAS_W;
+      canvas.height = CANVAS_H;
+      startVideoLoop();
+
+      const canvasStream = canvas.captureStream(30);
+      mic.getAudioTracks().forEach((t) => canvasStream.addTrack(t));
+
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=opus')
+        ? 'video/webm;codecs=vp8,opus'
+        : 'video/webm';
+      const recorder = new MediaRecorder(canvasStream, { mimeType });
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: mimeType });
+        blobRef.current = blob;
+        setPreviewUrl(URL.createObjectURL(blob));
+        setState('preview');
+        stopAllTracks();
+      };
+
+      recorder.start(250);
+
+      timerRef.current = setInterval(() => setElapsed((p) => p + 1), 1000);
+    } catch (err) {
+      setError(describeMediaError(err));
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      setState('idle');
+      stopAllTracks();
+    } finally {
+      setCamModeBusy(false);
+    }
+  }, [camMode, getCamStream, startVideoLoop, stopAllTracks]);
+
+  /**
+   * Переключение камеры. Возможно НА ЛЕТУ: рекордер записан на canvas-поток,
+   * поэтому меняем только источники <video> — запись не прерывается.
+   */
+  const switchCamMode = useCallback(
+    async (mode: CamMode) => {
+      if (mode === camModeRef.current) return;
+      setCamModeBusy(true);
+      try {
+        if (mode === 'both') {
+          await getCamStream('back');
+        } else {
+          // Останавливаем неиспользуемый поток
+          const unused: 'front' | 'back' = mode === 'front' ? 'back' : 'front';
+          camStreamsRef.current[unused]?.getTracks().forEach((t) => t.stop());
+          delete camStreamsRef.current[unused];
+          if (unused === 'back' && videoBRef.current) videoBRef.current.srcObject = null;
+          if (unused === 'front' && videoARef.current) videoARef.current.srcObject = null;
+          await getCamStream(mode);
+        }
+        camModeRef.current = mode;
+        setCamMode(mode);
+        setError(null);
+      } catch (err) {
+        setError(describeMediaError(err));
+      } finally {
+        setCamModeBusy(false);
+      }
+    },
+    [getCamStream]
+  );
+
   const cancelRecording = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
@@ -228,40 +438,35 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
       mediaRecorderRef.current.onstop = null;
       mediaRecorderRef.current.stop();
     }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-    }
+    mediaRecorderRef.current = null;
+    stopAllTracks();
     setState('idle');
     setElapsed(0);
     setVolume(0);
     setWaveformHeights([]);
-  }, []);
+  }, [stopAllTracks]);
 
-  // Toggle playback of recorded audio
+  // ─── Прослушивание превью (аудио) ─────────────────────────────────
   const togglePlayback = useCallback(() => {
-    if (!audioBlobRef.current) return;
-
+    if (!blobRef.current) return;
     if (isPlaying) {
       audioElRef.current?.pause();
       setIsPlaying(false);
       if (playIntervalRef.current) clearInterval(playIntervalRef.current);
       return;
     }
-
-    const url = URL.createObjectURL(audioBlobRef.current);
+    const url = URL.createObjectURL(blobRef.current);
     const audio = new Audio(url);
     audio.playbackRate = playbackSpeed;
     audioElRef.current = audio;
-
     audio.onended = () => {
       setIsPlaying(false);
       setPlayProgress(0);
       if (playIntervalRef.current) clearInterval(playIntervalRef.current);
+      URL.revokeObjectURL(url);
     };
-
     audio.play().then(() => {
       setIsPlaying(true);
-      setPlayProgress(0);
       playIntervalRef.current = setInterval(() => {
         setPlayProgress((prev) => {
           if (audio.duration && !isNaN(audio.duration)) {
@@ -273,30 +478,34 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
         });
       }, 200);
     });
+    // Для видео превью рендерится <video controls> — без отдельной логики
   }, [isPlaying, playbackSpeed]);
 
-  // Send voice message
-  const sendVoice = useCallback(async () => {
-    if (!audioBlobRef.current) return;
+  // ─── Отправка ─────────────────────────────────────────────────────
+  const sendRecorded = useCallback(async () => {
+    if (!blobRef.current) return;
     setState('sending');
+    const isVideo = tab === 'video';
+    const blob = blobRef.current;
+    const fileName = isVideo ? 'video.webm' : 'voice.ogg';
 
     try {
-      const file = new File([audioBlobRef.current], 'voice.ogg', {
-        type: audioBlobRef.current.type,
-      });
+      const file = new File([blob], fileName, { type: blob.type });
       const res = await api.uploadFile(file, chatId);
       const d = res?.data ?? res;
 
       await api.sendMessage(chatId, {
-        type: 'voice',
+        type: isVideo ? 'video' : 'voice',
         content: '',
-        attachments: [{
-          type: 'audio',
-          url: d.url,
-          size: audioBlobRef.current.size,
-          duration: elapsed,
-          name: 'voice.ogg',
-        }],
+        attachments: [
+          {
+            type: isVideo ? 'video' : 'audio',
+            url: d.url,
+            size: blob.size,
+            duration: elapsed,
+            name: fileName,
+          },
+        ],
       });
 
       onSent();
@@ -306,9 +515,20 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
       setError(message);
       setState('preview');
     }
-  }, [chatId, onSent, handleClose]);
+  }, [tab, chatId, elapsed, onSent, handleClose]);
 
   if (!open) return null;
+
+  const octagonBtn = (active: boolean): React.CSSProperties => ({
+    clipPath: OCTAGON,
+    border: 'none',
+    cursor: 'pointer',
+    background: active ? 'var(--accent)' : 'var(--bg-tertiary)',
+    color: active ? 'var(--accent-text)' : 'var(--text-primary)',
+    fontWeight: 700,
+    fontSize: 14,
+    padding: '10px 18px',
+  });
 
   return (
     <>
@@ -318,26 +538,69 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
       {/* Modal */}
       <div className="modal modal--status-info" style={{ width: '90vw', maxWidth: 480 }}>
         <div className="modal__header">
-          <span className="modal__title">🎤 Запись голосового сообщения</span>
+          <span className="modal__title">
+            {tab === 'audio' ? '🎤 Запись голосового' : '🎥 Запись видео'}
+          </span>
           <div className="modal__close" onClick={handleClose}>✕</div>
         </div>
 
         <div className="modal__body">
+          {/* Вкладки: Аудио / Видео (решение владельца — две отдельные вкладки) */}
+          {state !== 'recording' && state !== 'sending' && (
+            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }} data-testid="record-tabs">
+              <button
+                style={octagonBtn(tab === 'audio')}
+                data-testid="tab-audio"
+                onClick={() => { if (tab !== 'audio') { cleanup(); setTab('audio'); } }}
+              >
+                🎤 Аудио
+              </button>
+              <button
+                style={octagonBtn(tab === 'video')}
+                data-testid="tab-video"
+                onClick={() => { if (tab !== 'video') { cleanup(); setTab('video'); } }}
+              >
+                🎥 Видео
+              </button>
+            </div>
+          )}
+
           {error && (
             <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>
               ⚠ {error}
             </div>
           )}
 
-          {/* State 1: Idle */}
+          {/* ─── Idle ─── */}
           {state === 'idle' && (
             <div style={{ textAlign: 'center', padding: '20px 0' }}>
+              {tab === 'video' && (
+                <div style={{ marginBottom: 16 }}>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                    Камера (переключается и во время записи):
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }} data-testid="cam-switch">
+                    <button style={octagonBtn(camMode === 'front')} disabled={camModeBusy} onClick={() => switchCamMode('front')}>
+                      Front
+                    </button>
+                    <button style={octagonBtn(camMode === 'back')} disabled={camModeBusy} onClick={() => switchCamMode('back')}>
+                      Back
+                    </button>
+                    <button style={octagonBtn(camMode === 'both')} disabled={camModeBusy} onClick={() => switchCamMode('both')}>
+                      Both
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Кнопка записи — восьмиугольник (круглых элементов в окне нет) */}
               <div
+                data-testid="record-start"
                 style={{
                   width: 120,
                   height: 120,
                   margin: '0 auto 20px',
-                  borderRadius: '50%',
+                  clipPath: OCTAGON,
                   background: 'linear-gradient(135deg, var(--accent), var(--accent-hover))',
                   display: 'flex',
                   alignItems: 'center',
@@ -345,26 +608,23 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
                   cursor: 'pointer',
                   fontSize: 48,
                 }}
-                onClick={startRecording}
+                onClick={tab === 'audio' ? startAudioRecording : startVideoRecording}
               >
-                🎤
+                {tab === 'audio' ? '🎤' : '🎥'}
               </div>
               <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
                 Нажмите для записи
               </div>
-              <div style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-                Удерживайте для записи голосового сообщения
-              </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-                Максимум: 10 минут · OGG формат
+                Максимум: {MAX_DURATION} секунд · {tab === 'audio' ? 'OGG формат' : 'WebM 360p'} ·
+                доступно 30 дней
               </div>
             </div>
           )}
 
-          {/* State 2: Recording */}
+          {/* ─── Recording ─── */}
           {state === 'recording' && (
             <div style={{ textAlign: 'center', padding: '20px 0' }}>
-              {/* Timer */}
               <div
                 style={{
                   fontSize: 48,
@@ -372,179 +632,193 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
                   fontVariantNumeric: 'tabular-nums',
                   color: 'var(--danger)',
                 }}
+                data-testid="record-timer"
               >
-                {formatTime(elapsed)}
+                {formatTime(elapsed)} / {formatTime(MAX_DURATION)}
               </div>
 
-              {/* Waveform visualization */}
-              <div
-                style={{
-                  height: 80,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 2,
-                  margin: '20px 0',
-                }}
-              >
-                {waveformHeights.map((h, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      width: 3,
-                      height: h,
-                      background: 'var(--accent)',
-                      borderRadius: 2,
-                      transition: 'height 0.1s',
-                    }}
-                  />
-                ))}
-              </div>
-
-              {/* Volume meter */}
-              <div style={{ marginBottom: 20 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
-                  Громкость
-                </div>
-                <div
-                  style={{
-                    height: 8,
-                    background: 'var(--bg-tertiary)',
-                    borderRadius: 4,
-                    overflow: 'hidden',
-                  }}
-                >
+              {tab === 'audio' ? (
+                <>
                   <div
                     style={{
-                      height: '100%',
-                      width: `${volume}%`,
-                      background: 'var(--accent)',
-                      borderRadius: 4,
-                      transition: 'width 0.1s',
+                      height: 80,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 2,
+                      margin: '20px 0',
+                    }}
+                  >
+                    {waveformHeights.map((h, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          width: 3,
+                          height: h,
+                          background: 'var(--accent)',
+                          transition: 'height 0.1s',
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <div style={{ marginBottom: 20 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
+                      Громкость
+                    </div>
+                    <div
+                      style={{
+                        height: 8,
+                        background: 'var(--bg-tertiary)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${volume}%`,
+                          background: 'var(--accent)',
+                          transition: 'width 0.1s',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div style={{ margin: '20px 0' }}>
+                  {/* Превью камеры + переключение на лету */}
+                  <canvas
+                    ref={canvasRef}
+                    width={CANVAS_W}
+                    height={CANVAS_H}
+                    data-testid="record-canvas"
+                    style={{
+                      width: '100%',
+                      maxWidth: CANVAS_W,
+                      clipPath: OCTAGON,
+                      display: 'block',
+                      margin: '0 auto',
                     }}
                   />
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }} data-testid="cam-switch-live">
+                    <button style={octagonBtn(camMode === 'front')} disabled={camModeBusy} onClick={() => switchCamMode('front')}>
+                      Front
+                    </button>
+                    <button style={octagonBtn(camMode === 'back')} disabled={camModeBusy} onClick={() => switchCamMode('back')}>
+                      Back
+                    </button>
+                    <button style={octagonBtn(camMode === 'both')} disabled={camModeBusy} onClick={() => switchCamMode('both')}>
+                      Both
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Controls */}
+              {/* Управление — восьмиугольные кнопки */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
                 <button className="btn btn--tertiary" onClick={cancelRecording}>
                   🗑 Отмена
                 </button>
                 <button
-                  className="btn btn--icon"
+                  data-testid="record-stop"
                   style={{
-                    width: 56,
-                    height: 56,
-                    borderRadius: '50%',
+                    width: 72,
+                    height: 72,
+                    clipPath: OCTAGON,
+                    border: 'none',
                     background: 'var(--danger)',
                     color: '#fff',
                     fontSize: 24,
+                    cursor: 'pointer',
                     animation: 'voice-pulse 1.5s infinite',
                   }}
                   onClick={stopRecording}
                 >
                   ⏹
                 </button>
-                <button className="btn btn--tertiary" onClick={() => setPlaybackSpeed(playbackSpeed === 1 ? 1.5 : 1)}>
-                  {playbackSpeed}x
-                </button>
               </div>
             </div>
           )}
 
-          {/* State 3: Preview */}
-          {state === 'preview' && (
+          {/* ─── Preview ─── */}
+          {state === 'preview' && blobRef.current && (
             <div>
               <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 16 }}>
-                🎧 Прослушать
+                {tab === 'audio' ? '🎧 Прослушать' : '🎬 Просмотреть'}
               </div>
 
-              {/* Playback controls */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-                <button className="btn btn--primary btn--icon" onClick={togglePlayback}>
-                  {isPlaying ? '⏸' : '▶'}
-                </button>
-                <div style={{ flex: 1 }}>
-                  <div
-                    style={{
-                      height: 32,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 2,
-                      background: 'var(--bg-tertiary)',
-                      padding: 4,
-                    }}
-                  >
-                    {previewWaveform.map((h, i) => {
-                      const barProgress = (i / WAVEFORM_BARS) * 100;
-                      const played = barProgress <= playProgress;
-                      return (
-                        <div
-                          key={i}
-                          style={{
-                            width: 3,
-                            height: h,
-                            background: played ? 'var(--accent)' : 'var(--border-strong)',
-                            borderRadius: 2,
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {formatDuration(elapsed)}
-                </span>
-              </div>
-
-              {/* Speed controls */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {[0.5, 1, 1.5, 2].map((speed) => (
-                    <button
-                      key={speed}
-                      className={`btn btn--sm ${playbackSpeed === speed ? 'btn--primary' : 'btn--tertiary'}`}
-                      onClick={() => setPlaybackSpeed(speed)}
-                    >
-                      {speed}x
+              {tab === 'audio' ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+                    <button className="btn btn--primary btn--icon" onClick={togglePlayback}>
+                      {isPlaying ? '⏸' : '▶'}
                     </button>
-                  ))}
-                </div>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>OGG · 128 kbps</span>
-              </div>
-
-              {/* Transcription */}
-              <div className="form-group">
-                <label className="form-label">Преобразовать в текст</label>
-                <label className="form-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={transcribe}
-                    onChange={(e) => setTranscribe(e.target.checked)}
+                    <div style={{ flex: 1 }}>
+                      <div
+                        style={{
+                          height: 32,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 2,
+                          background: 'var(--bg-tertiary)',
+                          padding: 4,
+                        }}
+                      >
+                        {previewWaveform.map((h, i) => {
+                          const barProgress = (i / WAVEFORM_BARS) * 100;
+                          const played = barProgress <= playProgress;
+                          return (
+                            <div
+                              key={i}
+                              style={{
+                                width: 3,
+                                height: h,
+                                background: played ? 'var(--accent)' : 'var(--border-strong)',
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      {formatTime(elapsed)}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
+                    {[0.5, 1, 1.5, 2].map((speed) => (
+                      <button
+                        key={speed}
+                        className={`btn btn--sm ${playbackSpeed === speed ? 'btn--primary' : 'btn--tertiary'}`}
+                        onClick={() => setPlaybackSpeed(speed)}
+                      >
+                        {speed}x
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                previewUrl && (
+                  <video
+                    src={previewUrl}
+                    controls
+                    data-testid="preview-video"
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      maxWidth: CANVAS_W,
+                      clipPath: OCTAGON,
+                      margin: '0 auto 16px',
+                    }}
                   />
-                  <span>Включить транскрипцию</span>
-                </label>
-              </div>
+                )
+              )}
 
-              {/* Default speed */}
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Скорость воспроизведения по умолчанию</label>
-                <select
-                  className="form-select"
-                  value={playbackSpeed}
-                  onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-                >
-                  <option value={1}>1x (нормальная)</option>
-                  <option value={0.5}>0.5x (медленно)</option>
-                  <option value={1.5}>1.5x (быстро)</option>
-                  <option value={2}>2x (очень быстро)</option>
-                </select>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                {tab === 'audio' ? 'OGG · 128 kbps' : 'WebM · 360p'} · доступно 30 дней
               </div>
             </div>
           )}
 
-          {/* State 4: Sending */}
+          {/* ─── Sending ─── */}
           {state === 'sending' && (
             <div style={{ textAlign: 'center', padding: '40px 0' }}>
               <div style={{ fontSize: 48, marginBottom: 16 }}>📤</div>
@@ -555,7 +829,6 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
                 style={{
                   height: 8,
                   background: 'var(--bg-tertiary)',
-                  borderRadius: 4,
                   overflow: 'hidden',
                   marginTop: 12,
                 }}
@@ -565,7 +838,6 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
                     height: '100%',
                     width: '60%',
                     background: 'var(--accent)',
-                    borderRadius: 4,
                     animation: 'voice-pulse 1.5s infinite',
                   }}
                 />
@@ -580,14 +852,21 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
             {state === 'recording' ? '🗑 Отмена' : 'Отмена'}
           </button>
           {state === 'preview' && (
-            <button className="btn btn--primary" onClick={sendVoice}>
+            <button className="btn btn--primary" onClick={sendRecorded} data-testid="record-send">
               ➤ Отправить
             </button>
           )}
         </div>
       </div>
 
-      {/* Pulse animation keyframes (injected once) */}
+      {/* Скрытые видео-элементы — источники кадров для canvas (только в видео-режиме) */}
+      {tab === 'video' && (
+        <div style={{ display: 'none' }} aria-hidden>
+          <video ref={videoARef} muted playsInline />
+          <video ref={videoBRef} muted playsInline />
+        </div>
+      )}
+
       <style>{`
         @keyframes voice-pulse {
           0%, 100% { transform: scale(1); opacity: 1; }

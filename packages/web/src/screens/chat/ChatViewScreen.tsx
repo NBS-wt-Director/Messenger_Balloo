@@ -111,8 +111,11 @@ export const ChatViewScreen: React.FC = () => {
   const wsRef = useRef<WebSocket | null>(null);
   // Панель вложений (тик. 1792124253, макет attachment-panel.html)
   const [attachmentPanelOpen, setAttachmentPanelOpen] = useState(false);
-  // Модалка записи голосового (тик. 1792160023, макет voice-message.html)
+  // Модалка записи голосового (тик. 1792160023, макет voice-message.html).
+  // Тик. 1797059089: модалка теперь двухвкладочная (Аудио/Видео) —
+  // recordTab выбирает стартовую вкладку при открытии.
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
+  const [recordTab, setRecordTab] = useState<'audio' | 'video'>('audio');
   // Тикет 1795560006: модалка текстовой заметки.
   const [textNoteOpen, setTextNoteOpen] = useState(false);
   // Тикет 1795677071: форма не-файлового вложения (slash-команда или панель)
@@ -852,10 +855,11 @@ export const ChatViewScreen: React.FC = () => {
                 onSend={handleSend}
                 onTyping={handleTyping}
                 onAttachClick={() => setAttachmentPanelOpen(true)}
-                onVoiceClick={() => setVoiceModalOpen(true)}
-                // Шаг C6 [~]: отдельной модалки видеозаписи в проекте нет,
-                // кнопка 🎥 открывает панель вложений (файл выбирается там).
-                onVideoClick={() => setAttachmentPanelOpen(true)}
+                onVoiceClick={() => { setRecordTab('audio'); setVoiceModalOpen(true); }}
+                // Тик. 1797059089: 🎥 открывает модалку записи на вкладке
+                // «Видео» (раньше открывалась панель вложений — видео с
+                // камеры не записывалось вовсе).
+                onVideoClick={() => { setRecordTab('video'); setVoiceModalOpen(true); }}
                 onScheduleClick={(draft) => {
                   setScheduledDraft(draft);
                   setScheduledOpen(true);
@@ -931,11 +935,12 @@ export const ChatViewScreen: React.FC = () => {
               />
             )}
 
-            {/* Модалка записи голосового (тик. 1792160023) */}
+            {/* Модалка записи голосового/видео (тик. 1792160023, 1797059089) */}
             {chatId && (
               <VoiceMessageModal
                 open={voiceModalOpen}
                 chatId={chatId}
+                initialTab={recordTab}
                 onClose={() => setVoiceModalOpen(false)}
                 onSent={refreshMessages}
               />
