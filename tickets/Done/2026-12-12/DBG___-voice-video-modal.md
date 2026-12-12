@@ -7,7 +7,8 @@
 исправления без изменения архитектуры. Переведён из обычного тикета
 `1797059089-voice-video-modal.md` по указанию владельца 12.12.2026.)
 **Создан:** 12.12.2026 (unix 1797059089)
-**Статус:** в работе (код написан локально; проверки выполняются заново в этой сессии)
+**Статус:** ✅ ЗАКРЫТ — задеплоен на прод и подтверждён выводом сервера + скриншотом владельца
+**Цель деплоя:** `HEAD=0ceca93` (push `a04c8c2..0ceca93`, 12.12.2026, команда «Деплой»)
 **Источник запроса:** чат владельца 12.12.2026 (скриншот слетевшего окна записи + требования к видео-сообщениям)
 
 ## Цель
@@ -158,3 +159,90 @@ $ grep -c "border-radius: 50%"   packages/web/src/styles/design-system.css      
   автотестами не покрыто (jsdom не имеет MediaStream).
 - Реальнаяcron-очистка на проде — логика покрыта тестами на БД, но запуск
   cron виден только в логах сервера.
+
+## Деплой 12.12.2026 (батчи A→G, команда «Деплой» владельца)
+
+**Цель:** `HEAD=0ceca93` (push `a04c8c2..0ceca93`).
+
+### Этапы A–E (локально и на сервере)
+
+| Этап | Команда/проверка | Результат |
+|---|---|---|
+| A | `pnpm test` / `pnpm build` | `MONO_TEST=0` (web 629/79, server 962/70), `MONO_BUILD=0` |
+| B | `git push origin main` | `a04c8c2..0ceca93`, `rev-list --count origin/main..HEAD` = 0 |
+| C | read-only факты | `HEAD=3975218`, `MOD=1`, 6 контейнеров Up, диск 52G свободно, бандль `index-DHBWox8j.js` |
+| C2 | разбор `MOD=1` | `docker/prod/.env.production` — прод-секреты, правлены руками на сервере; в диапазоне `3975218..0ceca93` файл **не менялся** → деплой его не перезаписывает |
+| E1 | откатные теги | `rollback-20261212-150727`: server `15b1d550eb1d`, web `a117f0b27986` (ID совпадают с `local`) |
+| E2 | дамп БД | `balloo-pre-0ceca93-20261212-150741.sql`, **419 086 B**, `dump complete`=1, `LATEST.sql` переустановлен |
+
+### Ошибка батча F и её причина (важно для будущих деплоев)
+
+Первый прогон `build server web` упал:
+
+```
+STALE_ASSETS: dist собран из '6c9f97b', а образ из 'unknown'.
+Пересоберите: docker compose --profile build build web-assets web-nodes
+```
+
+Причина — **не дефект кода**, а схема сборки из тикетов `1796900310`/`1796919208`:
+бандли собираются один раз в `web-assets`/`web-nodes` (`profiles: ["build"]`),
+а финальные стадии `web`/`features`/… — лёгкий `nginx` + сверка `BUILD_TAG`
+(`Dockerfile.web:171-177`). Без `export BUILD_TAG=$(git rev-parse --short HEAD)`
+финальная стадия получает `unknown` и падает на рассинхроне.
+
+**Правильный порядок — в `deploy/README.md:24-34`:**
+
+1. `export BUILD_TAG=$(cd /data/balloo/repo && git rev-parse --short HEAD)`
+2. `$DC --profile build build web-assets web-nodes`
+3. `$DC build server web`
+
+Побочный вывод: `up -d --force-recreate`, выполненный после упавшей сборки,
+пересоздаёт контейнеры **на старых образах** — «Уп и Healthy» не является
+доказательством деплоя. Проверять `docker inspect .Image` против `docker images`.
+
+### Доказательства (батч G/G2, вывод сервера)
+
+```text
+$ docker inspect -f '{{.Name}} img={{.Image}} restarts={{.RestartCount}}' balloo-server balloo-web
+/balloo-server img=sha256:2d5fd95c715b… restarts=0
+/balloo-web    img=sha256:9e9b1ba3449c… restarts=0
+$ docker run --rm --entrypoint cat balloo/web-assets:local /app/BUILD_TAG   → 0ceca93
+$ docker run --rm --entrypoint cat balloo/web-nodes:local  /app/BUILD_TAG   → 0ceca93
+$ docker exec balloo-server ls -l /app/packages/server/dist/services/voiceVideoRetention.js
+  -rw-r--r-- 1 root root 5265 Dec 12 10:18
+$ docker exec balloo-server grep -c expireOldVoiceVideo …/dist/services/cron.js → 1
+$ docker exec balloo-web grep -c modal-overlay /usr/share/nginx/html/assets/styles/*.css → 1
+$ docker exec balloo-web grep -o "modal__header|modal__body|modal__footer" … → по 1
+$ curl -s http://127.0.0.1:8090/  → index-D8IOJFzC.js
+$ curl -s https://balloo.su/      → index-D8IOJFzC.js   (одинаков с 8090)
+$ curl api.balloo.su/api/chats → 401 ;  balloo.su → 200
+$ docker logs --tail 12 balloo-server → Server running, [Redis] Connected, WS-соединения, без ошибок
+```
+
+Хэш бандля на проде `index-D8IOJFzC.js` **отличается** от прежнего
+`index-DHBWox8j.js` — новый код развёрнут. Локальный `vite build` даёт
+`index-CZzySseG.js`: расхождение хэша ожидаемо, `VITE_YM_METRIKA_ID` и
+`VITE_VAPID_PUBLIC_KEY` запекаются из `.env.production` и на прод-машине другие.
+**Сверять нужно сменю бандля, а не совпадению хэша с локальной машиной.**
+
+### Браузерная приёмка владельца (12.12.2026)
+
+Скриншот владельца: окно записи рендерится как панель с фоном, заголовок
+«🎤 Запись голосового», вкладки «Аудио»/«Видео», восьмиугольная кнопка записи,
+подпись «Максимум: 15 секунд · OGG формат · доступно 30 дней», текст читаем.
+**Дефект «выбивается из концепции окон» устранён.**
+
+Запись при этом не стартовала — причина внешняя: браузер показал
+«Запись видео и аудио запрещена. Ваша организация запретила использовать
+камеру, микрофон…» — системная политика браузера/ОС, не код Balloo. Наш код
+отразил это собственным сообщением с инструкцией. Проверка на машине без
+политики: `chrome://policy` → `CameraPanGuard` / `AudioCaptureAllowed`,
+либо приватное окно / другой профиль.
+
+### Остаток (не закрыто этим тикетом)
+
+- Фактическая запись аудио/видео с камеры и переключение front/back/both на
+  лету — не проверены: у владельца политика ОС запрещает камеру/микрофон.
+  Требуется приёмка на машине без политики.
+- Реальная cron-очистка (>30 дней) — логика покрыта тестами, прод-прогон
+  возможен только при наличии просроченных записей.
