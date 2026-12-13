@@ -4,8 +4,7 @@
 // с извинением, а не неактивное «(Позже)».
 
 import { useLocation } from 'react-router-dom';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 export function ComingSoonScreen() {
   // Название запрошенного экрана из query (?name=Контакты)
@@ -13,12 +12,12 @@ export function ComingSoonScreen() {
   const name = new URLSearchParams(location.search).get('name') || 'Этот экран';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', textAlign: 'center' }}>
-      <AppTopbar title="В разработке" />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome.
+    <PageChrome title="В разработке">
       <div
         className="page-container"
-        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
+        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}
       >
         <div style={{ fontSize: 56, marginBottom: 16 }}>🐻</div>
         <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 12 }}>Экран в разработке</h1>
@@ -43,9 +42,7 @@ export function ComingSoonScreen() {
           Вернуться в мессенджер
         </a>
       </div>
-
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

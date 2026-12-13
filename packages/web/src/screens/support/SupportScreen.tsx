@@ -13,8 +13,7 @@
 // sidebar»), поэтому живёт отдельным top-level маршрутом.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 
@@ -123,9 +122,10 @@ export function SupportScreen() {
   // Гость: FAQ + почта (тик. 1795497139-support-access-faq)
   if (!user) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-        <AppTopbar title="Поддержка" />
-        {/* height:100vh + .page-container — прокрутка внутри экрана (тик. 1795507295) */}
+      // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая
+      // панель + подвал) даёт PageChrome.
+      <PageChrome title="Поддержка">
+        {/* Прокрутка — внутри .page-container (тик. 1795507295) */}
         <div className="page-container page-container--narrow">
           <h2 style={{ color: 'var(--text-primary)', marginBottom: 16 }}>Часто задаваемые вопросы</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -150,15 +150,14 @@ export function SupportScreen() {
             </a>
           </div>
         </div>
-        <AppFooter />
-      </div>
+      </PageChrome>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <AppTopbar title="Чат с поддержкой" />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; чат — flex-колонка контентной области.
+    <PageChrome title="Чат с поддержкой">
       {/* Chat header — по макету support.html:19-23 */}
       <div
         style={{
@@ -260,9 +259,6 @@ export function SupportScreen() {
           ➤
         </button>
       </div>
-
-      {/* Единый подвал (тик. 1795292000) */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

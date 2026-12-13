@@ -1,10 +1,12 @@
-// Общая оболочка страниц ошибок: topbar + контент + подвал.
+// Общая оболочка страниц ошибок: единый каркас (шапка + левая панель + подвал).
 // Правка владельца к В-1..В-8: «на каждой странице — общий подвал».
 // Макеты: mockups/shared/error-*.html
+// Тик. DBG___-web-chrome-scroll-regress: .app-shell/.app-shell__body/.error-page
+// не описаны ни в одном CSS — каркас (flex-колонка 100vh, прокрутка контента,
+// левая панель) даёт общий PageChrome.
 
 import type { ReactNode } from 'react';
-import { AppTopbar } from '../chrome/AppTopbar';
-import { AppFooter } from '../chrome/AppFooter';
+import { PageChrome } from '../chrome/PageChrome';
 
 interface Props {
   children: ReactNode;
@@ -14,12 +16,10 @@ interface Props {
 
 export function ErrorShell({ children, title }: Props) {
   return (
-    <div className="app-shell">
-      <AppTopbar title={title} />
-      <div className="app-shell__body">
+    <PageChrome title={title}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div className="error-page">{children}</div>
-        <AppFooter />
       </div>
-    </div>
+    </PageChrome>
   );
 }

@@ -10,8 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 import { api } from '@/services/api';
 
 // Интервал опроса статуса кода (сек)
@@ -111,21 +110,16 @@ function AddDeviceScreen() {
   }, [pairToken, navigate, refreshQr]);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
-        overflowY: 'auto',
-        // P27: фон не задаём — градиент темы russian на body не должен закрываться
-      }}
-    >
-      {/* Единая шапка (@balloo/ui, P35) */}
-      <AppTopbar title="Добавить устройство" />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка — в контентной области.
+    // P27: фон не задаём — градиент темы russian на body не должен закрываться.
+    <PageChrome title="Добавить устройство">
       {/* Content (narrow) */}
       <div
         style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
           maxWidth: '640px',
           width: '100%',
           margin: '0 auto',
@@ -251,10 +245,7 @@ function AddDeviceScreen() {
           ← Назад ко входу
         </button>
       </div>
-
-      {/* Единый подвал (@balloo/ui, P35) — юридические ссылки */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

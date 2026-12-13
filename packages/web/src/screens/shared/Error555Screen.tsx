@@ -1,15 +1,14 @@
 // Error 555 Screen — страница «Аккаунт заблокирован»
 // Shared error screen (1_00_07) — макет mockups/shared/error-555.html
 
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 function Error555Screen() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <AppTopbar title="Ошибка 555" />
-
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome.
+    <PageChrome title="Ошибка 555">
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center', overflowY: 'auto' }}>
         <div style={{ fontSize: 72, marginBottom: 16 }}>🦊🔒</div>
         <div style={{ fontSize: 120, fontWeight: 900, color: 'var(--danger)', lineHeight: 1, marginBottom: 8, letterSpacing: -4 }}>555</div>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>Аккаунт заблокирован</h1>
@@ -57,9 +56,7 @@ function Error555Screen() {
           </a>
         </div>
       </div>
-
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

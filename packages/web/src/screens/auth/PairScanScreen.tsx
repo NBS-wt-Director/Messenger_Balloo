@@ -10,8 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import jsQR from 'jsqr';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 import { api } from '@/services/api';
 import { parsePairDeepLink } from '@/utils/pairLink';
 
@@ -229,11 +228,14 @@ function PairScanScreen() {
   }, [confirmToken, stopCamera]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflowY: 'auto' }}>
-      <AppTopbar title="Сканировать QR" />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка — в контентной области.
+    <PageChrome title="Сканировать QR">
       <div
         style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
           maxWidth: '640px',
           width: '100%',
           margin: '0 auto',
@@ -320,10 +322,7 @@ function PairScanScreen() {
           </div>
         </div>
       </div>
-
-      {/* Единый подвал (тик. 1795292000) */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

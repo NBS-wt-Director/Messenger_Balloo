@@ -2,14 +2,13 @@
 // Описание, контакты, команда, юридическая информация
 // Статичная страница по образцу legal-экранов (Rules/Privacy)
 
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 export function AboutCompanyScreen() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'Inter, Manrope, sans-serif' }}>
-      <AppTopbar title="О компании" />
-      {/* height:100vh + .page-container — прокрутка внутри экрана (тик. 1795507295) */}
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка — внутри .page-container.
+    <PageChrome title="О компании">
       <div className="page-container page-container--narrow">
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 40 }}>
@@ -77,7 +76,6 @@ export function AboutCompanyScreen() {
           </div>
         </div>
       </div>
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

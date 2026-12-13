@@ -480,12 +480,18 @@ export const router = createHashRouter([
   // тикет DBG___-stories-koncepciya-kadry): «страница истории/историй — не
   // требует авторизации — общедоступная». Создание — по-прежнему под
   // ProtectedRoute (stories/create ниже).
+  //
+  // Тик. DBG___-web-chrome-scroll-regress: экран вне MainLayout оставался без
+  // шапки, подвала и левой панели, а `.stories-screen` (flex:1; overflow-y:auto)
+  // без flex-родителя терял прокрутку. Теперь — в общем каркасе PageChrome.
   {
     path: '/stories',
     element: (
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
-          <StoriesScreen />
+          <PageChrome title="Истории">
+            <StoriesScreen />
+          </PageChrome>
         </Suspense>
       </ErrorBoundary>
     ),

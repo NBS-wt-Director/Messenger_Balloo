@@ -2,15 +2,14 @@
 // Содержит реквизиты для регистрации в ЮKassa: сайт, ИНН, оферта, цены
 // P35: единая шапка/подвал (@balloo/ui)
 
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 export function ForKassaScreen() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <AppTopbar title="Для ЮKassa" />
-
-      {/* height:100vh + .page-container — прокрутка внутри экрана (тик. 1795507295) */}
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; подвал — на всю ширину.
+    <PageChrome title="Для ЮKassa">
+      {/* Прокрутка — внутри .page-container (тик. 1795507295) */}
       <div className="page-container" style={{ maxWidth: 800 }}>
       {/* Header */}
       <div style={{ textAlign: 'center', marginBottom: 48 }}>
@@ -102,9 +101,6 @@ export function ForKassaScreen() {
         </div>
       </div>
     </div>
-
-    {/* P37-5: единый подвал на всю ширину (был внутри контейнера 800px → 752px) */}
-    <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

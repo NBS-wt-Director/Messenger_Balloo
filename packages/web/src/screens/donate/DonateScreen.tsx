@@ -4,8 +4,7 @@
 // Читает GET /api/payments/config для динамических реквизитов (тикет 1791864002)
 
 import { useState, useEffect } from 'react';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 interface PaymentConfig {
   mode: string;
@@ -57,16 +56,9 @@ export function DonateScreen() {
   }, []);
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      height: '100vh',
-      fontFamily: 'Inter, Manrope, sans-serif',
-    }}>
-      {/* P35: единая шапка (@balloo/ui) */}
-      <AppTopbar title="Поддержите нас" />
-
-      {/* height:100vh + .page-container — прокрутка внутри экрана (тик. 1795507295) */}
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка — внутри .page-container.
+    <PageChrome title="Поддержите нас">
       <div className="page-container">
       {/* Header */}
       <div style={{ textAlign: 'center', marginBottom: 48 }}>
@@ -150,9 +142,6 @@ export function DonateScreen() {
         </div>
       </div>
       </div>
-
-      {/* P35: единый подвал (@balloo/ui) */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

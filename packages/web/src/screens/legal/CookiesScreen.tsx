@@ -2,15 +2,14 @@
 // Политика использования файлов cookie
 // P35: единая шапка/подвал (@balloo/ui), как на всех страницах
 
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 import { LegalContacts } from '@/components/legal/LegalContacts';
 
 export function CookiesScreen() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <AppTopbar title="Cookies" />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome.
+    <PageChrome title="Cookies">
       {/* Скроллится только контент; шапка/подвал фиксированы (тик. 1795507295) */}
       <div className="page-container" style={{ maxWidth: 800, padding: '48px 24px', color: 'var(--text-primary)' }}>
       {/* Header */}
@@ -162,9 +161,6 @@ export function CookiesScreen() {
       {/* 7. Контакты — единый блок (правило владельца 09.11.2026) */}
       <LegalContacts />
       </div>
-
-      {/* P35: единый подвал (@balloo/ui) */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

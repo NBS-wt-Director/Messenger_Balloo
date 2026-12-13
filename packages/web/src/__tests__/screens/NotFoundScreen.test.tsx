@@ -25,10 +25,12 @@ describe('NotFoundScreen — отправка client-error', () => {
     );
 
     await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledTimes(1);
+      // Каркас (PageChrome → Sidebar/Topbar) делает и свои запросы, поэтому
+      // проверяем не «ровно один fetch», а наличие нужного вызова.
+      expect(mockFetch.mock.calls.some(([url]) => url === '/api/client-errors')).toBe(true);
     });
 
-    const [url, opts] = mockFetch.mock.calls[0];
+    const [url, opts] = mockFetch.mock.calls.find(([u]) => u === '/api/client-errors');
     expect(url).toBe('/api/client-errors');
     expect(opts.method).toBe('POST');
 

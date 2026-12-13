@@ -7,8 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { FeatureStatusBadge } from './FeatureStatusBadge';
 import { FeatureVoteButton } from './FeatureVoteButton';
 import { api } from '@/services/api';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 interface Feature {
   id: string;
@@ -61,9 +60,11 @@ export function FeaturesListScreen() {
   const [sortBy, setSortBy] = useState<'votes' | 'date' | 'comments'>('votes');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  // Тик. 1795721513: левая панель сворачивается кнопкой в шапке; на мобиле
-  // по умолчанию закрыта.
-  const [sidebarOpen, setSidebarOpen] = useState(
+  // Тик. DBG___-web-chrome-scroll-regress: кнопка в шапке теперь переключает
+  // ОБЩУЮ левую панель (её рисует PageChrome), поэтому у списка статусов больше
+  // нет своей кнопки сворачивания. Список остаётся второй колонкой контентной
+  // области; на мобиле по-прежнему скрыт.
+  const [showStatusList] = useState(
     () => typeof window === 'undefined' || window.innerWidth > 768
   );
 
@@ -141,17 +142,12 @@ export function FeaturesListScreen() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
-      {/* P35: единая шапка (@balloo/ui) */}
-      <AppTopbar
-        title="Фич-реквесты"
-        onToggleSidebar={() => setSidebarOpen((v) => !v)}
-        sidebarOpen={sidebarOpen}
-      />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; фильтры статусов — вторая колонка контента.
+    <PageChrome title="Фич-реквесты">
       <div className="main" style={{ flex: 1, minHeight: 0 }}>
-      {/* Sidebar */}
-      {sidebarOpen && (
+      {/* Список статусов */}
+      {showStatusList && (
       <div className="sidebar sidebar--narrow">
         <div className="sidebar__search">
           <form onSubmit={handleSearch}>
@@ -339,9 +335,6 @@ export function FeaturesListScreen() {
         </div>
       </div>
       </div>
-
-      {/* P35: единый подвал */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

@@ -7,8 +7,7 @@ import { api } from '@/services/api';
 import { EndpointCard, type EndpointData } from './components/EndpointCard';
 import { WebSocketSection } from './components/WebSocketSection';
 import { CodeBlock } from './components/CodeBlock';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 // ============================================================
 // Types
@@ -61,9 +60,11 @@ export function DocsScreen() {
 
   const [viewMode, setViewMode] = useState<ViewMode>('overview');
   const [activeModuleId, setActiveModuleId] = useState<string | null>(null);
-  // Тик. 1795721513: левая панель сворачивается кнопкой в шапке; на мобиле
-  // по умолчанию закрыта (иначе занимает всю ширину).
-  const [sidebarOpen, setSidebarOpen] = useState(
+  // Тик. DBG___-web-chrome-scroll-regress: кнопка в шапке теперь переключает
+  // ОБЩУЮ левую панель (её рисует PageChrome), поэтому у списка эндпоинтов
+  // больше нет своей кнопки сворачивания. Список остаётся второй колонкой
+  // контентной области; на мобиле по-прежнему скрыт (иначе занимает всю ширину).
+  const [showEndpointList] = useState(
     () => typeof window === 'undefined' || window.innerWidth > 768
   );
 
@@ -501,22 +502,14 @@ export function DocsScreen() {
   // Main render
   // ============================================================
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
-      {/* P35: единая шапка (@balloo/ui) */}
-      <AppTopbar
-        title="API Documentation"
-        onToggleSidebar={() => setSidebarOpen((v) => !v)}
-        sidebarOpen={sidebarOpen}
-      />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; список эндпоинтов — вторая колонка контента.
+    <PageChrome title="API Documentation">
       <div className="main" style={{ flex: 1, minHeight: 0 }}>
-        {/* Sidebar + Content */}
-        {sidebarOpen && renderSidebar()}
+        {/* Список эндпоинтов + контент */}
+        {showEndpointList && renderSidebar()}
         <div className="content overflow-y-auto">{renderContent()}</div>
       </div>
-
-      {/* P35: единый подвал */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

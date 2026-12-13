@@ -10,8 +10,7 @@ import { useAuthStore } from '@/store/authStore';
 import { api } from '@/services/api';
 import { OAuthGrid, isOAuthConfigured, type OAuthProvider } from '@/components/auth/OAuthGrid';
 import { LegalCheckbox } from '@/components/auth/LegalCheckbox';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 import { useI18n } from '@/components/providers/I18nProvider';
 
 function RegisterScreen() {
@@ -200,20 +199,10 @@ function RegisterScreen() {
   );
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        // P28: height (не minHeight) + overflowY — иначе #root (overflow:hidden,
-        // 100vh) обрезал всё ниже вьюпорта: подвал был не виден, прокрутки не было
-        height: '100vh',
-        overflowY: 'auto',
-        // P27: фон не задаём — градиент темы russian на body не должен закрываться
-      }}
-    >
-      {/* Единая шапка (@balloo/ui, P35) — как в макете register.html */}
-      <AppTopbar title={t('auth.register')} />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка формы — внутри .auth-container.
+    // P27: фон не задаём — градиент темы russian на body не должен закрываться.
+    <PageChrome title={t('auth.register')}>
       {/* Auth */}
       <div className="auth-container">
         <div className="auth-card">
@@ -469,10 +458,7 @@ function RegisterScreen() {
           </p>
         </div>
       </div>
-
-      {/* Единый подвал (@balloo/ui, P35) — юридические ссылки (P25: как на странице входа) */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

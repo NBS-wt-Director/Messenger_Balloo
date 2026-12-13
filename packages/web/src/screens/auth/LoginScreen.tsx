@@ -11,8 +11,7 @@ import { useAuthStore } from '@/store/authStore';
 import { api } from '@/services/api';
 import { OAuthGrid, isOAuthConfigured, type OAuthProvider } from '@/components/auth/OAuthGrid';
 import { PasswordInput } from '@/components/auth/PasswordInput';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 import { useI18n } from '@/components/providers/I18nProvider';
 
 function LoginScreen() {
@@ -75,19 +74,10 @@ function LoginScreen() {
   };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
-        overflowY: 'auto',
-        // P27: фон не задаём — тема russian рисует градиент флага на body,
-        // непрозрачный var(--bg-primary) здесь его полностью закрывал
-      }}
-    >
-      {/* Единая шапка (@balloo/ui, P35) — как в макете login.html */}
-      <AppTopbar title={t('auth.loginPage')} />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка формы — внутри .auth-container.
+    // P27: фон не задаём — тема russian рисует градиент флага на body.
+    <PageChrome title={t('auth.loginPage')}>
       {/* Auth card */}
       <div className="auth-container">
         <div className="auth-card">
@@ -203,10 +193,7 @@ function LoginScreen() {
           </p>
         </div>
       </div>
-
-      {/* Единый подвал (@balloo/ui, P35) — юридические ссылки */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

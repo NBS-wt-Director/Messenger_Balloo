@@ -7,8 +7,7 @@
 // В-1 (30.09.2026): при монтировании отправляем событие на /api/client-errors.
 
 import { useEffect } from 'react';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 function NotFoundScreen() {
   useEffect(() => {
@@ -27,17 +26,9 @@ function NotFoundScreen() {
     });
   }, []);
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
-        textAlign: 'center',
-      }}
-    >
-      {/* P35: единая шапка по макету error-404.html (правое меню строит Topbar) */}
-      <AppTopbar title="Ошибка 404" />
-
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome.
+    <PageChrome title="Ошибка 404">
       <div
         style={{
           display: 'flex',
@@ -45,7 +36,9 @@ function NotFoundScreen() {
           alignItems: 'center',
           justifyContent: 'center',
           flex: 1,
+          minHeight: 0,
           padding: '2rem',
+          textAlign: 'center',
         }}
       >
         <h1 style={{ fontSize: '3rem', marginBottom: '1rem', color: 'var(--accent)' }}>404</h1>
@@ -66,10 +59,7 @@ function NotFoundScreen() {
           На главную
         </a>
       </div>
-
-      {/* P37-2: единый подвал на 404 (решение владельца) */}
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

@@ -1,15 +1,14 @@
 // Offline Guest Screen — страница «Нет соединения» (гость)
 // Shared error screen (1_00_06) — макет mockups/shared/offline-guest.html
 
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 function OfflineGuestScreen() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <AppTopbar title="Офлайн" />
-
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome.
+    <PageChrome title="Офлайн">
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center', overflowY: 'auto' }}>
         <div style={{ fontSize: 72, marginBottom: 16 }}>🦊📡</div>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>Нет соединения с интернетом</h1>
         <p style={{ fontSize: 16, color: 'var(--text-secondary)', maxWidth: 420, lineHeight: 1.6, marginBottom: 28 }}>
@@ -30,9 +29,7 @@ function OfflineGuestScreen() {
           </a>
         </div>
       </div>
-
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

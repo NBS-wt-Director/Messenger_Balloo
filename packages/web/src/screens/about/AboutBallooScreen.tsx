@@ -2,8 +2,7 @@
 // Версия, технологии, лицензии, ссылки, дорожная карта
 // Статичная страница по образцу legal-экранов (Rules/Privacy)
 
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 const APP_VERSION = '1.0.0';
 
@@ -37,10 +36,9 @@ const LINKS = [
 
 export function AboutBallooScreen() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'Inter, Manrope, sans-serif' }}>
-      <AppTopbar title="О Balloo" />
-      {/* height:100vh + .page-container (overflow-y:auto) — прокрутка внутри
-          экрана; иначе контент уезжает за вьюпорт и подвал не виден (тик. 1795507295) */}
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка — внутри .page-container.
+    <PageChrome title="О Balloo">
       <div className="page-container page-container--narrow">
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 40 }}>
@@ -118,7 +116,6 @@ export function AboutBallooScreen() {
           </div>
         </div>
       </div>
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }

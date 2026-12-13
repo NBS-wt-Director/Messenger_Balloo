@@ -1,15 +1,14 @@
 // Error 503 Screen — страница «Сервис недоступен»
 // Shared error screen (1_00_04) — макет mockups/shared/error-503.html
 
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 function Error503Screen() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <AppTopbar title="Ошибка 503" />
-
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome.
+    <PageChrome title="Ошибка 503">
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center', overflowY: 'auto' }}>
         <div style={{ fontSize: 72, marginBottom: 16 }}>🦊🔧</div>
         <div style={{ fontSize: 120, fontWeight: 900, color: 'var(--text-muted)', lineHeight: 1, marginBottom: 8, letterSpacing: -4 }}>503</div>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>Сервис недоступен</h1>
@@ -33,9 +32,7 @@ function Error503Screen() {
           </a>
         </div>
       </div>
-
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

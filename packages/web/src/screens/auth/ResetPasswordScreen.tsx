@@ -4,8 +4,7 @@
 
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 import { api } from '@/services/api';
 
 type ResetStep = 1 | 2 | 3 | 4;
@@ -113,9 +112,9 @@ function ResetPasswordScreen() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflowY: 'auto' }}>
-      {/* P35: единая шапка/подвал (@balloo/ui) */}
-      <AppTopbar title="Восстановление пароля" />
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка формы — внутри .auth-container.
+    <PageChrome title="Восстановление пароля">
       <div className="auth-container">
       <div className="auth-card">
         <div style={{ width: '80px', height: '80px', fontSize: '36px', margin: '0 auto 16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>🔑</div>
@@ -215,8 +214,7 @@ function ResetPasswordScreen() {
         </div>
       </div>
       </div>
-      <AppFooter />
-    </div>
+    </PageChrome>
   );
 }
 

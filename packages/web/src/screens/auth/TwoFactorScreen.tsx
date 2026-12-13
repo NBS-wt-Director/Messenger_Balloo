@@ -9,8 +9,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { api } from '@/services/api';
 import { CodeInput } from '@/components/auth/CodeInput';
-import { AppTopbar } from '@/components/chrome/AppTopbar';
-import { AppFooter } from '@/components/chrome/AppFooter';
+import { PageChrome } from '@/components/chrome/PageChrome';
 
 // Длина кода входа — 13 цифр (тик. 1795101593): приходит push'ом на доверенное
 // устройство или письмом на email.
@@ -201,10 +200,10 @@ function TwoFactorScreen({ mode = 'login' }: TwoFactorScreenProps) {
 
   if (mode === 'login') {
     // Login 2FA screen — simple TOTP input
-    // P35: единая шапка/подвал (@balloo/ui) — как на всех страницах входа
+    // Тик. DBG___-web-chrome-scroll-regress: общий каркас (шапка + левая панель
+    // + подвал) даёт PageChrome; прокрутка — внутри .auth-container.
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflowY: 'auto' }}>
-        <AppTopbar title="Двухфакторная аутентификация" />
+      <PageChrome title="Двухфакторная аутентификация">
         <div className="auth-container">
         <div className="auth-card">
           {/* Title */}
@@ -306,9 +305,8 @@ function TwoFactorScreen({ mode = 'login' }: TwoFactorScreenProps) {
             Есть backup-код или TOTP-код? Введите его в поле выше — сервер примет любой из них.
           </p>
         </div>
-      </div>
-        <AppFooter />
-      </div>
+        </div>
+      </PageChrome>
     );
   }
 
