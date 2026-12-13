@@ -103,7 +103,12 @@
   vitest 629/629; vite build ✓ 7.93s.
 - Осталось: браузерная приёмка владельцем; коммит (по команде); mobile/desktop
   — хвостовой тикет `1797139687-stories-kadry-mobile-desktop.md`.
-- Изменённые файлы (не закоммичены): `packages/shared/prisma/schema.prisma`,
+- 13.12.2026 (сессия 2, тикет `1797140105`): код web-концепции закоммичен и
+  запушен по команде владельца — **`a964b92`**
+  `fix(stories): кадры 1-5, публичный просмотр, вложения кадра — web-часть
+  концепции (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29)`; перепроверка зелёная (server tsc 0,
+  jest stories 24/24, web tsc 0, vitest 629/629, vite build ✓).
+- Изменённые файлы (теперь в коммите `a964b92`): `packages/shared/prisma/schema.prisma`,
   `packages/shared/prisma/migrations/20261213000000_story_frames/`,
   `packages/server/src/{services/storyService,services/uploadService,controllers/storyController,routes/stories}.ts`,
   `packages/server/src/__tests__/stories.test.ts`,
