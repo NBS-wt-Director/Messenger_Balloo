@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authRequired } from '../middleware/auth';
+import { authRequired, optionalAuth } from '../middleware/auth';
 import {
   createStory,
   getStories,
@@ -13,31 +13,32 @@ import {
 
 const router = Router() as import('express').Router;
 
-// Все маршруты требуют авторизации
+// Концепция историй 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29, тикет
+// DBG___-stories-koncepciya-kadry): страница истории/историй ОБЩЕДОСТУПНА —
+// чтение (GET) без авторизации (optionalAuth: если токен есть — учитываем
+// зрителя). Запись (POST/DELETE) — по-прежнему под authRequired.
+
+// Чтение — публично
+router.get('/', optionalAuth, getStories);
+router.get('/feed', optionalAuth, getStoriesFeed);
+router.get('/:id', optionalAuth, getStory);
+
+// Запись и персональные данные — только авторизованные
 router.use(authRequired);
 
-// POST /api/stories — создать историю
+// POST /api/stories — создать историю (1–5 кадров)
 router.post('/', createStory);
 
-// GET /api/stories — получить истории (лента/круг)
-router.get('/', getStories);
-
-// GET /api/stories/:id/views — просмотры истории
+// GET /api/stories/:id/views — просмотры истории (персональные данные)
 router.get('/:id/views', getStoryViews);
 
 // POST /api/stories/:id/view — отметить просмотр (В-116, StoriesScreen.handleView)
 router.post('/:id/view', viewStory);
 
-// POST /api/stories/:id/reactions — реакция на историю
+// POST /api/stories/:id/reactions — реакция на историю (в UI — MVP2)
 router.post('/:id/reactions', addStoryReaction);
 
 // DELETE /api/stories/:id — удалить историю
 router.delete('/:id', deleteStory);
-
-// GET /api/stories/feed — лента историй
-router.get('/feed', getStoriesFeed);
-
-// GET /api/stories/:id — одна история
-router.get('/:id', getStory);
 
 export default router;

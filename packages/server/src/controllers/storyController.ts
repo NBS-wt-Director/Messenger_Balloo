@@ -19,14 +19,38 @@ import { internalError } from '../middleware/errorHandler';
 export const createStory = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user!.id;
-    const { type, mediaUrl, thumbnail, expiresAt, visibility, audienceUserIds, audienceGroupIds } = req.body;
+    const { type, mediaUrl, thumbnail, frames, expiresAt, visibility, audienceUserIds, audienceGroupIds } = req.body;
 
-    if (!type || !mediaUrl || !expiresAt) {
-      res.status(400).json({ error: 'Bad Request', message: 'Необходимы: type, mediaUrl, expiresAt' });
+    // Концепция 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29): история = 1–5 кадров.
+    // Новая форма — `frames`; legacy (type+mediaUrl) поддерживается для
+    // совместимости и оборачивается в один кадр (валидация — в сервисе).
+    const hasFrames = Array.isArray(frames) && frames.length > 0;
+    const hasLegacy = Boolean(type && mediaUrl);
+
+    if (!hasFrames && !hasLegacy) {
+      res.status(400).json({
+        error: 'Bad Request',
+        message: 'Необходимы: frames (1–5 кадров) или type+mediaUrl, expiresAt',
+      });
       return;
     }
 
-    if (!['image', 'video'].includes(type)) {
+    if (!expiresAt) {
+      res.status(400).json({ error: 'Bad Request', message: 'Необходим: expiresAt' });
+      return;
+    }
+
+    if (hasFrames) {
+      for (const f of frames) {
+        if (!f || !['image', 'video'].includes(f.type) || !f.mediaUrl) {
+          res.status(400).json({
+            error: 'Bad Request',
+            message: 'Кадр: type должен быть image или video, mediaUrl обязателен',
+          });
+          return;
+        }
+      }
+    } else if (!['image', 'video'].includes(type)) {
       res.status(400).json({ error: 'Bad Request', message: 'type должен быть image или video' });
       return;
     }
@@ -36,6 +60,7 @@ export const createStory = async (req: AuthenticatedRequest, res: Response, next
       type,
       mediaUrl,
       thumbnail,
+      frames: hasFrames ? frames : undefined,
       expiresAt,
       // Тикет 1792072292: выборочный доступ — раньше эти поля терялись
       // при деструктуризации (существующий баг, найден тик. 1794850879)
@@ -47,7 +72,10 @@ export const createStory = async (req: AuthenticatedRequest, res: Response, next
 
     res.status(201).json(story);
   } catch (error: any) {
-    if (error.message.includes('лимит')) {
+    if (error.message.includes('Кадров') || error.message.includes('кадр')) {
+      // Концепция 13.12.2026: ошибки кадров — ошибка клиента (400), а не лимит
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else if (error.message.includes('лимит')) {
       res.status(429).json({ error: 'Too Many Requests', message: error.message });
     } else if (error.message.includes('будущему')) {
       res.status(400).json({ error: 'Bad Request', message: error.message });
@@ -202,7 +230,8 @@ export const deleteStory = async (req: AuthenticatedRequest, res: Response, next
 export const getStory = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
-    const userId = req.user!.id;
+    // Публичный эндпоинт (концепция 13.12.2026): зритель может быть гостем
+    const userId = req.user?.id;
 
     if (!id) {
       res.status(400).json({ error: 'Bad Request', message: 'Story ID обязателен' });
@@ -228,7 +257,8 @@ export const getStory = async (req: AuthenticatedRequest, res: Response, next: N
 
 export const getStoriesFeed = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const userId = req.user!.id;
+    // Публичный эндпоинт (концепция 13.12.2026): гость без токена
+    const userId = req.user?.id;
     const { limit, before } = req.query;
 
     const result = await getStoriesFeedService(

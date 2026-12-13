@@ -107,10 +107,13 @@ describe('Stories API', () => {
       expect(res.status).toBe(200);
     });
 
-    it('rejects without auth', async () => {
+    // Концепция 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29, тикет
+    // DBG___-stories-koncepciya-kadry): страница историй общедоступна —
+    // чтение без авторизации (раньше здесь ожидался 401).
+    it('публично доступен без авторизации', async () => {
       const res = await request(app).get('/api/stories');
 
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(200);
     });
   });
 
@@ -251,9 +254,10 @@ describe('Stories API', () => {
       expect(Array.isArray(res.body.stories)).toBe(true);
     });
 
-    it('требует авторизации', async () => {
+    // Концепция 13.12.2026: лента публична (без авторизации)
+    it('публично доступен без авторизации', async () => {
       const res = await request(app).get('/api/stories/feed');
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(200);
     });
   });
 
@@ -281,6 +285,108 @@ describe('Stories API', () => {
         .set('Authorization', `Bearer ${user.accessToken}`);
 
       expect(res.status).toBe(404);
+    });
+  });
+
+  // ============================================================
+  // Концепция историй 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29, тикет
+  // DBG___-stories-koncepciya-kadry): кадры 1–5, вложения, публичность
+  // ============================================================
+
+  describe('Кадры истории (концепция 13.12.2026)', () => {
+    it('создаёт историю из нескольких кадров с вложениями', async () => {
+      const user = await registerTestUser();
+
+      const res = await request(app)
+        .post('/api/stories')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          frames: [
+            {
+              type: 'image',
+              mediaUrl: 'https://cdn.balloo.su/frame1.jpg',
+              text: 'Первый кадр',
+              textColor: '#FFFFFF',
+              bgColor: '#000000',
+            },
+            {
+              type: 'video',
+              mediaUrl: 'https://cdn.balloo.su/frame2.mp4',
+              musicUrl: 'https://cdn.balloo.su/music.mp3',
+              linkUrl: 'https://balloo.su',
+            },
+          ],
+          expiresAt: futureTimestamp(),
+        });
+
+      expect(res.status).toBe(201);
+      expect(Array.isArray(res.body.frames)).toBe(true);
+      expect(res.body.frames).toHaveLength(2);
+      expect(res.body.frames[0].order).toBe(0);
+      expect(res.body.frames[1].order).toBe(1);
+      expect(res.body.frames[0].text).toBe('Первый кадр');
+      expect(res.body.frames[1].musicUrl).toBe('https://cdn.balloo.su/music.mp3');
+      expect(res.body.frames[1].linkUrl).toBe('https://balloo.su');
+    });
+
+    it('отдаёт кадры публично, без авторизации', async () => {
+      const user = await registerTestUser();
+
+      const storyRes = await request(app)
+        .post('/api/stories')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          frames: [{ type: 'image', mediaUrl: 'https://cdn.balloo.su/f.jpg' }],
+          expiresAt: futureTimestamp(),
+        });
+      expect(storyRes.status).toBe(201);
+
+      // Гость без токена — страница историй общедоступна
+      const res = await request(app).get(`/api/stories/${storyRes.body.id}`);
+
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.frames)).toBe(true);
+      expect(res.body.frames).toHaveLength(1);
+    });
+
+    it('отклоняет более 5 кадров (базовый лимит)', async () => {
+      const user = await registerTestUser();
+
+      const res = await request(app)
+        .post('/api/stories')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({
+          frames: Array.from({ length: 6 }, (_, i) => ({
+            type: 'image',
+            mediaUrl: `https://cdn.balloo.su/f${i}.jpg`,
+          })),
+          expiresAt: futureTimestamp(),
+        });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('отклоняет историю без кадров и без legacy-медиа', async () => {
+      const user = await registerTestUser();
+
+      const res = await request(app)
+        .post('/api/stories')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .send({ expiresAt: futureTimestamp() });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('legacy-форма (type+mediaUrl) оборачивается в один кадр', async () => {
+      const user = await registerTestUser();
+      const storyRes = await createStory(user.accessToken);
+      expect(storyRes.status).toBe(201);
+
+      const res = await request(app).get(`/api/stories/${storyRes.body.id}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.frames).toHaveLength(1);
+      expect(res.body.frames[0].mediaUrl).toBe('https://cdn.balloo.su/test-story.jpg');
     });
   });
 });

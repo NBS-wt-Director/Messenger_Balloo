@@ -476,6 +476,21 @@ export const router = createHashRouter([
     ),
   },
 
+  // Истории — публичная страница (концепция 13.12.2026, РЕШЕНИЯ_ВЛАДЕЛЬЦА §29,
+  // тикет DBG___-stories-koncepciya-kadry): «страница истории/историй — не
+  // требует авторизации — общедоступная». Создание — по-прежнему под
+  // ProtectedRoute (stories/create ниже).
+  {
+    path: '/stories',
+    element: (
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingFallback />}>
+          <StoriesScreen />
+        </Suspense>
+      </ErrorBoundary>
+    ),
+  },
+
   // --- Protected routes (main app) ---
   {
     path: '/',
@@ -564,11 +579,8 @@ export const router = createHashRouter([
         path: 'channel/:chatId/settings',
         element: <ChannelSettingsScreen />,
       },
-      // Stories
-      {
-        path: 'stories',
-        element: <StoriesScreen />,
-      },
+      // Stories — список/просмотр вынесен в публичную зону выше
+      // (концепция 13.12.2026: страница общедоступная). Создание — здесь.
       {
         path: 'stories/create',
         element: <StoryCreateScreen />,

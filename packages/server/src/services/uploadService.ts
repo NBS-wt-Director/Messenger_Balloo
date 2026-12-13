@@ -49,6 +49,8 @@ const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_MESSAGE_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 const MAX_STORY_SIZE = 100 * 1024 * 1024; // 100MB для видео
 const MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024; // 50MB
+// Музыка кадра истории (концепция 13.12.2026, РЕШЕНИЯ_ВЛАДЕЛЬЦА §29)
+const MAX_STORY_MUSIC_SIZE = 20 * 1024 * 1024; // 20MB
 
 // Размеры аватарок
 const AVATAR_SIZES = [
@@ -429,13 +431,23 @@ export const uploadStoryMedia = async (
   file: Express.Multer.File,
   userId: string
 ): Promise<FileAttachmentResult> => {
-  // Валидация типа истории (только изображения и видео)
-  const allowedTypes = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES];
+  // Валидация типа истории: изображения, видео и музыка (аудио) для кадров
+  // (концепция 13.12.2026, РЕШЕНИЯ_ВЛАДЕЛЬЦА §29)
+  const allowedTypes = [
+    ...ALLOWED_IMAGE_TYPES,
+    ...ALLOWED_VIDEO_TYPES,
+    ...ALLOWED_AUDIO_TYPES,
+  ];
   if (!allowedTypes.includes(file.mimetype)) {
     throw new Error('Для историй допустимы только изображения и видео');
   }
 
-  const maxSize = ALLOWED_VIDEO_TYPES.includes(file.mimetype) ? MAX_STORY_SIZE : MAX_AVATAR_SIZE;
+  const isAudio = ALLOWED_AUDIO_TYPES.includes(file.mimetype);
+  const maxSize = ALLOWED_VIDEO_TYPES.includes(file.mimetype)
+    ? MAX_STORY_SIZE
+    : isAudio
+    ? MAX_STORY_MUSIC_SIZE
+    : MAX_AVATAR_SIZE;
 
   // Размер проверяем до magic bytes (см. uploadAvatar)
   if (file.size > maxSize) {

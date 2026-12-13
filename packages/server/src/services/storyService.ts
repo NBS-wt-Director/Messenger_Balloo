@@ -6,11 +6,33 @@ const prisma = new PrismaClient();
 // Типы
 // ============================================================
 
-interface CreateStoryInput {
-  userId: string;
+// Концепция историй 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29, тикет
+// DBG___-stories-koncepciya-kadry): кадр = квадратная основа (фото/видео)
+// + опциональные вложения (музыка, текст, контакт, ссылка, групповой чат).
+export interface StoryFrameInput {
   type: string; // image, video
   mediaUrl: string;
   thumbnail?: string;
+  musicUrl?: string;
+  text?: string;
+  textColor?: string;
+  bgColor?: string;
+  contactUserId?: string;
+  linkUrl?: string;
+  groupChatId?: string;
+}
+
+// Базовый лимит кадров истории (MVP2: сверх — платно, 3 балла за кадр)
+export const MAX_STORY_FRAMES = 5;
+
+interface CreateStoryInput {
+  userId: string;
+  // Legacy-форма (один медиафайл). Оставлена для совместимости: оборачивается
+  // в один кадр. Новая форма — `frames` (1–5 кадров).
+  type?: string; // image, video
+  mediaUrl?: string;
+  thumbnail?: string;
+  frames?: StoryFrameInput[];
   expiresAt: number; // Unix seconds
   // Тикет 1792072292: выборочный доступ
   visibility?: 'all' | 'friends' | 'self' | 'selective';
@@ -41,7 +63,34 @@ interface AddStoryReactionInput {
 // ============================================================
 
 export const createStory = async (input: CreateStoryInput) => {
-  const { userId, type, mediaUrl, thumbnail, expiresAt } = input;
+  const { userId, expiresAt } = input;
+
+  // Нормализация кадров: новая форма `frames` либо legacy (type+mediaUrl)
+  const frames: StoryFrameInput[] =
+    input.frames && input.frames.length > 0
+      ? input.frames
+      : input.type && input.mediaUrl
+      ? [
+          {
+            type: input.type,
+            mediaUrl: input.mediaUrl,
+            thumbnail: input.thumbnail,
+          },
+        ]
+      : [];
+
+  if (frames.length === 0) {
+    throw new Error('Необходим хотя бы один кадр (frames или type+mediaUrl)');
+  }
+  if (frames.length > MAX_STORY_FRAMES) {
+    throw new Error(`Кадров не более ${MAX_STORY_FRAMES} (базовый лимит)`);
+  }
+  for (const f of frames) {
+    if (!f || !['image', 'video'].includes(f.type) || !f.mediaUrl) {
+      throw new Error('Кадр: type должен быть image или video, mediaUrl обязателен');
+    }
+  }
+
   // Тикет 1792072292: выборочный доступ к истории
   const visibility = input.visibility || 'all';
   const audienceUserIds: string[] = input.audienceUserIds || [];
@@ -78,14 +127,33 @@ export const createStory = async (input: CreateStoryInput) => {
     throw new Error('Достигнут лимит активных историй (50)');
   }
 
+  const nowSec = Math.floor(Date.now() / 1000);
   const story = await prisma.story.create({
     data: {
       userId,
-      type,
-      mediaUrl,
-      thumbnail,
+      // Legacy-колонки Story.type/mediaUrl/thumbnail — по первому кадру
+      type: frames[0].type,
+      mediaUrl: frames[0].mediaUrl,
+      thumbnail: frames[0].thumbnail ?? null,
       expiresAt,
       visibility,
+      // Концепция 13.12.2026: кадры истории (порядок 0..N-1)
+      frames: {
+        create: frames.map((f, i) => ({
+          order: i,
+          type: f.type,
+          mediaUrl: f.mediaUrl,
+          thumbnail: f.thumbnail ?? null,
+          musicUrl: f.musicUrl ?? null,
+          text: f.text ?? null,
+          textColor: f.textColor ?? null,
+          bgColor: f.bgColor ?? null,
+          contactUserId: f.contactUserId ?? null,
+          linkUrl: f.linkUrl ?? null,
+          groupChatId: f.groupChatId ?? null,
+          createdAt: nowSec,
+        })),
+      },
       // Для selective — привязываем выбранных контактов и участников групп
       ...(visibility === 'selective' && finalAudience.length > 0
         ? { audience: { create: finalAudience.map((uid) => ({ userId: uid })) } }
@@ -97,6 +165,7 @@ export const createStory = async (input: CreateStoryInput) => {
           publicProfile: true,
         },
       },
+      frames: { orderBy: { order: 'asc' } },
       _count: {
         select: { views: true, reactions: true },
       },
@@ -105,6 +174,35 @@ export const createStory = async (input: CreateStoryInput) => {
 
   return story;
 };
+
+// Формат кадра для ответов API (концепция 13.12.2026)
+const formatFrame = (f: {
+  id: string;
+  order: number;
+  type: string;
+  mediaUrl: string;
+  thumbnail: string | null;
+  musicUrl: string | null;
+  text: string | null;
+  textColor: string | null;
+  bgColor: string | null;
+  contactUserId: string | null;
+  linkUrl: string | null;
+  groupChatId: string | null;
+}) => ({
+  id: f.id,
+  order: f.order,
+  type: f.type,
+  mediaUrl: f.mediaUrl,
+  thumbnail: f.thumbnail,
+  musicUrl: f.musicUrl,
+  text: f.text,
+  textColor: f.textColor,
+  bgColor: f.bgColor,
+  contactUserId: f.contactUserId,
+  linkUrl: f.linkUrl,
+  groupChatId: f.groupChatId,
+});
 
 // ============================================================
 // Получить истории (круг + лента)
@@ -158,6 +256,7 @@ export const getStories = async (input: GetStoriesInput, viewerId?: string) => {
       views: viewerId
         ? { where: { viewerId }, select: { viewerId: true } }
         : false,
+      frames: { orderBy: { order: 'asc' } },
       _count: {
         select: { views: true, reactions: true },
       },
@@ -185,6 +284,7 @@ export const getStories = async (input: GetStoriesInput, viewerId?: string) => {
       viewCount: story._count.views,
       reactionCount: story._count.reactions,
       hasViewed,
+      frames: (story.frames ?? []).map(formatFrame),
       user: {
         id: story.user.id,
         username: pp?.username ?? story.user.username,
@@ -219,6 +319,7 @@ export const getStory = async (storyId: string, viewerId?: string) => {
       views: viewerId
         ? { where: { viewerId }, select: { viewerId: true } }
         : false,
+      frames: { orderBy: { order: 'asc' } },
       _count: {
         select: { views: true, reactions: true },
       },
@@ -250,6 +351,7 @@ export const getStory = async (storyId: string, viewerId?: string) => {
     viewCount: story._count.views,
     reactionCount: story._count.reactions,
     hasViewed,
+    frames: (story.frames ?? []).map(formatFrame),
     user: {
       id: story.user.id,
       username: pp?.username ?? story.user.username,
@@ -264,8 +366,9 @@ export const getStory = async (storyId: string, viewerId?: string) => {
 // Лента историй (GET /api/stories/feed) — все активные истории
 // ============================================================
 
-export const getStoriesFeed = async (viewerId: string, limit = 50, before?: number) => {
-  // Лента = все истории без фильтра по userIds (все пользователи)
+export const getStoriesFeed = async (viewerId?: string, limit = 50, before?: number) => {
+  // Лента = все истории без фильтра по userIds (все пользователи).
+  // Публичный эндпоинт: viewerId может отсутствовать (гость).
   return getStories({ limit, before }, viewerId);
 };
 

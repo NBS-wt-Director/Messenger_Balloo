@@ -60,56 +60,69 @@ export function StoriesEmptyState({ onOpenDemo }: Props) {
           margin: '0 auto 24px',
         }}
       >
-        {DEMO_STORIES.map((demo, index) => (
-          <div key={demo.id} className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <button
-              type="button"
-              onClick={() => onOpenDemo(index)}
-              style={{
-                display: 'block',
-                width: '100%',
-                padding: 0,
-                border: 'none',
-                background: 'none',
-                cursor: 'pointer',
-                position: 'relative',
-              }}
-              aria-label={`Посмотреть пример истории: ${demo.title}`}
-            >
-              <video
-                src={demo.src}
-                poster={demo.poster}
-                muted
-                loop
-                playsInline
-                autoPlay
-                preload="metadata"
-                style={{ display: 'block', width: '100%', aspectRatio: '9 / 16', objectFit: 'cover', background: '#000' }}
-              />
-              <span
-                aria-hidden="true"
+        {DEMO_STORIES.map((demo, index) => {
+          // Концепция 13.12.2026: история = кадры; в превью — первый кадр
+          const first = demo.frames[0];
+          const isVideo = first?.type === 'video';
+          return (
+            <div key={demo.id} className="card" style={{ padding: 0, overflow: 'hidden' }}>
+              <button
+                type="button"
+                onClick={() => onOpenDemo(index)}
                 style={{
-                  position: 'absolute',
-                  left: 10,
-                  bottom: 10,
-                  background: 'rgba(0,0,0,0.55)',
-                  color: '#fff',
-                  fontSize: 12,
-                  padding: '4px 8px',
+                  display: 'block',
+                  width: '100%',
+                  padding: 0,
+                  border: 'none',
+                  background: 'none',
+                  cursor: 'pointer',
+                  position: 'relative',
                 }}
+                aria-label={`Посмотреть пример истории: ${demo.title}`}
               >
-                ▶ Пример
-              </span>
-            </button>
-            <div style={{ padding: '10px 12px' }}>
-              <div style={{ fontWeight: 700, fontSize: 14 }}>{demo.title}</div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{demo.subtitle}</div>
-              <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>
-                {demo.credit}
+                {isVideo ? (
+                  <video
+                    src={first.src}
+                    poster={first.poster}
+                    muted
+                    loop
+                    playsInline
+                    autoPlay
+                    preload="metadata"
+                    style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', background: '#000' }}
+                  />
+                ) : (
+                  <img
+                    src={first.src}
+                    alt=""
+                    style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', background: '#000' }}
+                  />
+                )}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: 10,
+                    bottom: 10,
+                    background: 'rgba(0,0,0,0.55)',
+                    color: '#fff',
+                    fontSize: 12,
+                    padding: '4px 8px',
+                  }}
+                >
+                  ▶ Пример · {demo.frames.length} кадр(ов)
+                </span>
+              </button>
+              <div style={{ padding: '10px 12px' }}>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{demo.title}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{demo.subtitle}</div>
+                <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {demo.credit}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* T3: сразу можно загрузить и настроить */}

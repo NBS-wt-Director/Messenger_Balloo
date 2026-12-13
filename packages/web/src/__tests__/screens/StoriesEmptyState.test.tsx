@@ -37,7 +37,10 @@ describe('StoriesScreen — пустое состояние (T1–T4)', () => {
     expect(screen.getByText(/вопиющую несправедливость/i)).toBeInTheDocument();
   });
 
-  it('рендерит три демо-ролика без звука', async () => {
+  // Концепция 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29, тикет
+  // DBG___-stories-koncepciya-kadry): демо-истории мультитрековые; в карточке
+  // пустого состояния показывается первый кадр (фото или видео, квадрат).
+  it('показывает три демо-истории (первый кадр)', async () => {
     render(
       <MemoryRouter initialEntries={['/stories']}>
         <StoriesScreen />
@@ -45,11 +48,19 @@ describe('StoriesScreen — пустое состояние (T1–T4)', () => {
     );
 
     await screen.findByText(/пока нет ни одной истории/i);
-    const videos = document.querySelectorAll('video');
-    expect(videos.length).toBe(3);
-    videos.forEach((v) => {
-      expect(v.muted).toBe(true);
-      expect(v.getAttribute('src')).toMatch(/^\/demo-stories\/.+\.mp4$/);
+    const demos = document.querySelectorAll(
+      '[aria-label^="Посмотреть пример истории"]'
+    );
+    expect(demos.length).toBe(3);
+
+    const media = document.querySelectorAll(
+      'img[src^="/demo-stories/"], video[src^="/demo-stories/"]'
+    );
+    expect(media.length).toBe(3);
+    media.forEach((m) => {
+      if (m.tagName === 'VIDEO') {
+        expect((m as HTMLVideoElement).muted).toBe(true);
+      }
     });
   });
 

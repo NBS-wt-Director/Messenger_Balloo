@@ -1,15 +1,51 @@
-// Story Create Screen — создание новой истории
-// Макет: mockups/balloo-su/story-create.html
-// Функция: 0_01_11 — Истории
-// Тикет: №30
+// Story Create Screen — создание истории: 1–5 КАДРОВ.
+// Макет: mockups/balloo-su/story-create.md (обновлён по РЕШЕНИЯ_ВЛАДЕЛЬЦА §29)
+// Тикет: DBG___-stories-koncepciya-kadry (концепция историй 13.12.2026)
+//
+// Концепция:
+// - история = 1–5 кадров (базово; в MVP2 сверх 5 — платно, 3 балла за кадр);
+// - основа кадра: фото ИЛИ видео, квадрат; с камеры или загрузка;
+//   неквадратное — кадрирование В ПРЕДПРОСМОТРЕ КАДРА (drag/zoom),
+//   БЕЗ дополнительных кнопок;
+// - вложения кадра: музыка (звук кадра отключается), текст (контрастная пара,
+//   под кадром), контакт, ссылка (MVP2 — 5 баллов), групповой чат (бесплатно).
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
+import { CONTRAST_PAIRS } from './contrastPairs';
 import './stories.css';
 
-type StoryType = 'image' | 'video' | 'text';
 type Visibility = 'all' | 'friends' | 'self' | 'selective';
+
+/** Базовый лимит кадров (MVP2: сверх — платно, 3 балла за кадр) */
+const MAX_FRAMES = 5;
+/** Срок жизни истории — 24 часа */
+const STORY_TTL_SEC = 24 * 3600;
+
+interface DraftFrame {
+  id: string;
+  type: 'image' | 'video';
+  file: File | null;
+  previewUrl: string | null;
+  /** Кадрирование квадрата: scale/смещение (drag+zoom в предпросмотре) */
+  cropScale: number;
+  cropX: number;
+  cropY: number;
+  /** Квадратность основы: null — ещё не загружена */
+  mediaSquare: boolean | null;
+  /** Музыка кадра (звук кадра при этом отключается) */
+  musicFile: File | null;
+  /** Текст под кадром + контрастная пара (индекс в CONTRAST_PAIRS) */
+  text: string;
+  textPair: number | null;
+  /** Вложение: контакт */
+  contactUserId: string | null;
+  /** Вложение: ссылка (MVP2 — 5 баллов) */
+  linkUrl: string;
+  /** Вложение: групповой чат Балло (всегда бесплатная) */
+  groupChatId: string | null;
+}
 
 interface ContactItem {
   id: string;
@@ -18,15 +54,38 @@ interface ContactItem {
   avatarUrl?: string;
 }
 
+interface ChatItem {
+  id: string;
+  title: string;
+}
+
+function newFrame(): DraftFrame {
+  return {
+    id: `f-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    type: 'image',
+    file: null,
+    previewUrl: null,
+    cropScale: 1,
+    cropX: 0,
+    cropY: 0,
+    mediaSquare: null,
+    musicFile: null,
+    text: '',
+    textPair: null,
+    contactUserId: null,
+    linkUrl: '',
+    groupChatId: null,
+  };
+}
+
 function StoryCreateScreen() {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const musicInputRef = useRef<HTMLInputElement>(null);
 
-  const [storyType, setStoryType] = useState<StoryType>('image');
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [text, setText] = useState('');
-  const [bgColor, setBgColor] = useState('#1a1a2e');
+  const [frames, setFrames] = useState<DraftFrame[]>([newFrame()]);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -38,15 +97,16 @@ function StoryCreateScreen() {
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [selectedContacts, setSelectedContacts] = useState<Set<string>>(new Set());
   const [contactsLoading, setContactsLoading] = useState(false);
+  // Групповые чаты для вложения «ссылка на групповой чат» (бесплатная всегда)
+  const [chats, setChats] = useState<ChatItem[]>([]);
 
-  const COLORS = [
-    '#1a1a2e', '#16213e', '#0f3460', '#533483',
-    '#2b2d42', '#3d405b', '#283618', '#6b273c',
-    '#4a0e0e', '#1b4332', '#1a365d', '#2d3436',
-  ];
+  const frame = frames[activeIndex];
 
-  // Тикет 1792072292: загрузка контактов при выборе «выборочный доступ»
-  // Тикет 1794850879: группы контактов
+  const patchFrame = (index: number, patch: Partial<DraftFrame>) => {
+    setFrames((prev) => prev.map((f, i) => (i === index ? { ...f, ...patch } : f)));
+  };
+
+  // Тикет 1792072292/1794850879: загрузка контактов и групп при «выборочном доступе»
   useEffect(() => {
     if (visibility === 'selective' && contacts.length === 0) {
       setContactsLoading(true);
@@ -60,13 +120,25 @@ function StoryCreateScreen() {
         .catch(() => setError('Не удалось загрузить контакты'))
         .finally(() => setContactsLoading(false));
     }
-    // Тикет 1794850879: загрузка групп контактов
     if (visibility === 'selective' && contactGroups.length === 0) {
       api.getContactGroups()
         .then((data) => setContactGroups(data || []))
         .catch(() => setContactGroups([]));
     }
   }, [visibility]);
+
+  // Чаты для вложения «групповой чат»
+  useEffect(() => {
+    api.getChats()
+      .then((data: any) => {
+        const list = Array.isArray(data) ? data : data?.chats ?? [];
+        setChats(list.slice(0, 30).map((c: any) => ({
+          id: c.id,
+          title: c.title || c.name || c.username || c.id,
+        })));
+      })
+      .catch(() => setChats([]));
+  }, []);
 
   const toggleContact = (id: string) => {
     setSelectedContacts((prev) => {
@@ -77,7 +149,6 @@ function StoryCreateScreen() {
     });
   };
 
-  // Тикет 1794850879: выбор группы контактов
   const toggleGroup = (id: string) => {
     setSelectedGroups((prev) => {
       const next = new Set(prev);
@@ -87,11 +158,11 @@ function StoryCreateScreen() {
     });
   };
 
+  // --- Основа кадра: фото/видео с камеры или загрузка ---
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (!selected) return;
 
-    // Validate
     const maxSize = 50 * 1024 * 1024; // 50MB
     const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/webm'];
 
@@ -99,38 +170,107 @@ function StoryCreateScreen() {
       setError('Неподдерживаемый тип файла');
       return;
     }
-
     if (selected.size > maxSize) {
       setError('Файл слишком большой (макс. 50 МБ)');
       return;
     }
 
-    setFile(selected);
-    setError('');
+    const type: 'image' | 'video' = selected.type.startsWith('video/') ? 'video' : 'image';
+    const previewUrl =
+      type === 'image'
+        ? URL.createObjectURL(selected)
+        : URL.createObjectURL(selected);
 
-    // Generate preview
-    if (selected.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onloadend = () => setPreviewUrl(reader.result as string);
-      reader.readAsDataURL(selected);
-      setStoryType('image');
-    } else if (selected.type.startsWith('video/')) {
-      setStoryType('video');
-      setPreviewUrl(URL.createObjectURL(selected));
+    patchFrame(activeIndex, {
+      type,
+      file: selected,
+      previewUrl,
+      cropScale: 1,
+      cropX: 0,
+      cropY: 0,
+      mediaSquare: null,
+    });
+    setError('');
+    e.target.value = '';
+  };
+
+  // Квадратность основы — после загрузки метаданных медиа
+  const handleMediaLoaded = (index: number, width: number, height: number) => {
+    if (width > 0 && height > 0) {
+      patchFrame(index, { mediaSquare: width === height });
     }
   };
 
-  const handleTextSubmit = () => {
-    if (!text.trim()) {
-      setError('Введите текст');
+  // --- Музыка кадра (звук кадра отключается) ---
+  const handleMusicChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0];
+    if (!selected) return;
+    if (!selected.type.startsWith('audio/')) {
+      setError('Музыка: поддерживаются аудиофайлы');
       return;
     }
-    setStoryType('text');
+    if (selected.size > 20 * 1024 * 1024) {
+      setError('Музыка слишком большая (макс. 20 МБ)');
+      return;
+    }
+    patchFrame(activeIndex, { musicFile: selected });
+    setError('');
+    e.target.value = '';
   };
 
+  // --- Кадры: добавить/удалить ---
+  const addFrame = () => {
+    if (frames.length >= MAX_FRAMES) return;
+    setFrames((prev) => [...prev, newFrame()]);
+    setActiveIndex(frames.length);
+  };
+
+  const removeFrame = (index: number) => {
+    setFrames((prev) => {
+      if (prev.length <= 1) return prev; // минимум 1 кадр
+      const next = prev.filter((_, i) => i !== index);
+      setActiveIndex((ci) => Math.min(ci, next.length - 1));
+      return next;
+    });
+  };
+
+  // --- Кадрирование в предпросмотре (drag/zoom, БЕЗ дополнительных кнопок) ---
+  const dragState = useRef<{ startX: number; startY: number; ox: number; oy: number } | null>(null);
+
+  const onCropPointerDown = (e: React.PointerEvent) => {
+    if (!frame || frame.mediaSquare === true || !frame.previewUrl) return;
+    (e.target as Element).setPointerCapture(e.pointerId);
+    dragState.current = { startX: e.clientX, startY: e.clientY, ox: frame.cropX, oy: frame.cropY };
+  };
+
+  const onCropPointerMove = (e: React.PointerEvent) => {
+    if (!dragState.current || !frame) return;
+    const dx = e.clientX - dragState.current.startX;
+    const dy = e.clientY - dragState.current.startY;
+    patchFrame(activeIndex, {
+      cropX: dragState.current.ox + dx,
+      cropY: dragState.current.oy + dy,
+    });
+  };
+
+  const onCropPointerUp = () => {
+    dragState.current = null;
+  };
+
+  const onCropWheel = (e: React.WheelEvent) => {
+    if (!frame || frame.mediaSquare === true || !frame.previewUrl) return;
+    const next = Math.min(3, Math.max(1, frame.cropScale - e.deltaY * 0.002));
+    patchFrame(activeIndex, { cropScale: next });
+  };
+
+  // --- Публикация ---
   const handleSubmit = async () => {
-    if (storyType === 'text' && !text.trim()) {
-      setError('Введите текст');
+    if (frames.length === 0 || frames.length > MAX_FRAMES) {
+      setError(`Кадров должно быть от 1 до ${MAX_FRAMES}`);
+      return;
+    }
+    if (frames.some((f) => !f.file)) {
+      setError('У каждого кадра должна быть основа: фото или видео');
       return;
     }
 
@@ -138,36 +278,53 @@ function StoryCreateScreen() {
     setError('');
 
     try {
+      // Загрузка медиа и музыки кадров в хранилище
+      const payloadFrames = [];
+      for (const f of frames) {
+        const fd = new FormData();
+        fd.append('file', f.file!);
+        const uploadRes: any = await api.request('/api/upload/story', {
+          method: 'POST',
+          body: fd as unknown as BodyInit,
+        });
+        const data = uploadRes?.data ?? uploadRes;
+
+        let musicUrl: string | null = null;
+        if (f.musicFile) {
+          const mfd = new FormData();
+          mfd.append('file', f.musicFile);
+          const mres: any = await api.request('/api/upload/story', {
+            method: 'POST',
+            body: mfd as unknown as BodyInit,
+          });
+          musicUrl = (mres?.data ?? mres)?.url ?? null;
+        }
+
+        const pair = f.textPair != null ? CONTRAST_PAIRS[f.textPair] : null;
+        payloadFrames.push({
+          type: f.type,
+          mediaUrl: data.url,
+          thumbnail: data.thumbnailUrl ?? null,
+          musicUrl,
+          text: f.text.trim() || null,
+          textColor: pair?.textColor ?? null,
+          bgColor: pair?.bgColor ?? null,
+          contactUserId: f.contactUserId,
+          linkUrl: f.linkUrl.trim() || null,
+          groupChatId: f.groupChatId,
+        });
+      }
+
       const audienceIds = visibility === 'selective' ? Array.from(selectedContacts) : [];
-      // Тикет 1794850879: группы контактов как аудитория
       const audienceGroupIds = visibility === 'selective' ? Array.from(selectedGroups) : [];
 
-      if (storyType === 'text') {
-        await api.post('/api/stories', {
-          type: 'text',
-          text,
-          bgColor,
-          visibility,
-          audienceUserIds: audienceIds,
-          audienceGroupIds,
-        });
-      } else if (file) {
-        const formData = new FormData();
-        formData.append('media', file);
-        formData.append('type', storyType);
-        formData.append('visibility', visibility);
-        if (audienceIds.length > 0) {
-          formData.append('audienceUserIds', JSON.stringify(audienceIds));
-        }
-        if (audienceGroupIds.length > 0) {
-          formData.append('audienceGroupIds', JSON.stringify(audienceGroupIds));
-        }
-
-        await api.request('/api/stories', { method: 'POST', body: formData as unknown as BodyInit });
-      } else {
-        setError('Выберите медиа или введите текст');
-        return;
-      }
+      await api.post('/api/stories', {
+        frames: payloadFrames,
+        expiresAt: Math.floor(Date.now() / 1000) + STORY_TTL_SEC,
+        visibility,
+        audienceUserIds: audienceIds,
+        audienceGroupIds,
+      });
 
       navigate('/stories');
     } catch (err: unknown) {
@@ -181,6 +338,8 @@ function StoryCreateScreen() {
   const handleCancel = () => {
     navigate(-1);
   };
+
+  const needsCrop = frame?.previewUrl && frame.mediaSquare === false;
 
   return (
     <div className="story-create-screen">
@@ -209,163 +368,327 @@ function StoryCreateScreen() {
         </div>
       )}
 
-      {/* Type selector */}
-      <div className="story-create-screen__type-selector" style={{ padding: '0 16px', marginBottom: 16 }}>
-        <div className="tabs">
-          <div
-            className={`tab ${storyType === 'image' ? 'tab--active' : ''}`}
-            onClick={() => setStoryType('image')}
-          >
-            🖼️ Фото
-          </div>
-          <div
-            className={`tab ${storyType === 'video' ? 'tab--active' : ''}`}
-            onClick={() => setStoryType('video')}
-          >
-            🎥 Видео
-          </div>
-          <div
-            className={`tab ${storyType === 'text' ? 'tab--active' : ''}`}
-            onClick={() => setStoryType('text')}
-          >
-            📝 Текст
-          </div>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="story-create-screen__content">
-        {/* Media type */}
-        {(storyType === 'image' || storyType === 'video') && (
-          <div>
-            {!previewUrl ? (
-              <div
-                className="card"
-                onClick={() => fileInputRef.current?.click()}
-                style={{
-                  margin: '0 16px 16px',
-                  minHeight: 300,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  gap: 12,
-                }}
-              >
-                <div style={{ fontSize: 48 }}>
-                  {storyType === 'image' ? '🖼️' : '🎥'}
-                </div>
-                <div className="text-muted">
-                  Нажмите для выбора{' '}
-                  {storyType === 'image' ? 'фото' : 'видео'}
-                </div>
-                <div className="text-muted" style={{ fontSize: 12 }}>
-                  Макс. 50 МБ
-                </div>
-              </div>
-            ) : (
-              <div
-                className="card"
-                style={{
-                  margin: '0 16px 16px',
-                  minHeight: 300,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                  position: 'relative',
-                }}
-              >
-                {storyType === 'image' ? (
-                  <img
-                    src={previewUrl}
-                    alt="Preview"
-                    style={{ width: '100%', maxHeight: 400, objectFit: 'contain' }}
-                  />
+      {/* Лента кадров 1–5 */}
+      <div style={{ padding: '0 16px', marginBottom: 16 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {frames.map((f, i) => (
+            <div
+              key={f.id}
+              onClick={() => setActiveIndex(i)}
+              style={{
+                position: 'relative',
+                width: 64,
+                height: 64,
+                cursor: 'pointer',
+                border: i === activeIndex ? '2px solid var(--accent)' : '2px solid transparent',
+                overflow: 'hidden',
+                background: 'var(--bg-secondary, #1a1a1a)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 20,
+              }}
+              title={`Кадр ${i + 1}`}
+            >
+              {f.previewUrl ? (
+                f.type === 'image' ? (
+                  <img src={f.previewUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
-                  <video
-                    src={previewUrl}
-                    controls
-                    style={{ width: '100%', maxHeight: 400 }}
-                  />
-                )}
+                  <video src={f.previewUrl} muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                )
+              ) : (
+                <span className="text-muted">?</span>
+              )}
+              <span style={{ position: 'absolute', left: 2, top: 0, fontSize: 10, color: '#fff', textShadow: '0 0 2px #000' }}>
+                {i + 1}
+              </span>
+              {frames.length > 1 && (
                 <button
-                  className="topbar__actions-btn"
-                  onClick={() => {
-                    setPreviewUrl(null);
-                    setFile(null);
-                  }}
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); removeFrame(i); }}
+                  aria-label={`Удалить кадр ${i + 1}`}
                   style={{
-                    position: 'absolute',
-                    top: 8,
-                    right: 8,
-                    background: 'rgba(0,0,0,0.6)',
+                    position: 'absolute', right: 0, top: 0,
+                    background: 'rgba(0,0,0,0.6)', color: '#fff',
+                    border: 'none', fontSize: 10, cursor: 'pointer',
                   }}
                 >
                   ✕
                 </button>
+              )}
+            </div>
+          ))}
+          {frames.length < MAX_FRAMES && (
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={addFrame}
+              style={{ height: 64 }}
+            >
+              + Кадр
+            </button>
+          )}
+          {frames.length >= MAX_FRAMES && (
+            <span className="text-muted" style={{ fontSize: 12 }}>
+              Базовый лимит — {MAX_FRAMES} кадра (в MVP2 — платно, 3 балла за кадр)
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Редактор активного кадра */}
+      {frame && (
+        <div style={{ padding: '0 16px' }}>
+          {/* Основа кадра: квадратный предпросмотр + кадрирование (без доп. кнопок) */}
+          <div
+            style={{
+              position: 'relative',
+              width: 'min(100%, 360px)',
+              aspectRatio: '1 / 1',
+              margin: '0 auto 8px',
+              overflow: 'hidden',
+              background: '#000',
+              cursor: needsCrop ? 'move' : 'default',
+              touchAction: 'none',
+            }}
+            onPointerDown={onCropPointerDown}
+            onPointerMove={onCropPointerMove}
+            onPointerUp={onCropPointerUp}
+            onWheel={onCropWheel}
+          >
+            {!frame.previewUrl ? (
+              <div
+                style={{
+                  width: '100%', height: '100%',
+                  display: 'flex', flexDirection: 'column',
+                  alignItems: 'center', justifyContent: 'center',
+                  gap: 12, cursor: 'pointer',
+                }}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <div style={{ fontSize: 40 }}>🖼️</div>
+                <div className="text-muted">Квадратный кадр: фото или видео</div>
+              </div>
+            ) : frame.type === 'image' ? (
+              <img
+                src={frame.previewUrl}
+                alt="Предпросмотр кадра"
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  handleMediaLoaded(activeIndex, img.naturalWidth, img.naturalHeight);
+                }}
+                draggable={false}
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  minWidth: '100%',
+                  minHeight: '100%',
+                  transform: `translate(calc(-50% + ${frame.cropX}px), calc(-50% + ${frame.cropY}px)) scale(${frame.cropScale})`,
+                  objectFit: 'cover',
+                  userSelect: 'none',
+                }}
+              />
+            ) : (
+              <video
+                src={frame.previewUrl}
+                muted
+                playsInline
+                loop
+                autoPlay
+                onLoadedMetadata={(e) => {
+                  const v = e.currentTarget;
+                  handleMediaLoaded(activeIndex, v.videoWidth, v.videoHeight);
+                }}
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: '50%',
+                  minWidth: '100%',
+                  minHeight: '100%',
+                  transform: `translate(calc(-50% + ${frame.cropX}px), calc(-50% + ${frame.cropY}px)) scale(${frame.cropScale})`,
+                  objectFit: 'cover',
+                }}
+              />
+            )}
+            {needsCrop && (
+              <div
+                style={{
+                  position: 'absolute', left: 0, right: 0, bottom: 0,
+                  background: 'rgba(0,0,0,0.55)', color: '#fff',
+                  fontSize: 11, padding: '4px 8px', textAlign: 'center',
+                  pointerEvents: 'none',
+                }}
+              >
+                Перетащите изображение, колесом — приблизьте
               </div>
             )}
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={storyType === 'image' ? 'image/*' : 'video/*'}
-              onChange={handleFileChange}
-              style={{ display: 'none' }}
-            />
-
-            {!previewUrl && (
-              <button
-                className="btn btn--primary"
-                onClick={() => fileInputRef.current?.click()}
-                style={{ margin: '0 16px 16px', width: 'calc(100% - 32px)' }}
-              >
-                {storyType === 'image' ? '📷 Выбрать фото' : '🎥 Выбрать видео'}
-              </button>
-            )}
           </div>
-        )}
 
-        {/* Text type */}
-        {storyType === 'text' && (
-          <div style={{ padding: '0 16px' }}>
-            <textarea
-              className="form-input"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Введите текст для истории..."
-              rows={8}
-              style={{ marginBottom: 16, resize: 'vertical' }}
-            />
+          {/* Источники основы: камера или загрузка */}
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => cameraInputRef.current?.click()}
+            >
+              📷 Камера
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              📁 Загрузить {frame.type === 'video' ? 'видео' : 'фото'}
+            </button>
+          </div>
 
-            <div style={{ marginBottom: 16 }}>
-              <label className="form-label" style={{ marginBottom: 8, display: 'block' }}>
-                Цвет фона
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"
+            onChange={handleFileChange}
+            style={{ display: 'none' }}
+          />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*,video/*"
+            capture="environment"
+            onChange={handleFileChange}
+            style={{ display: 'none' }}
+          />
+
+          {/* Вложения кадра */}
+          <div className="card" style={{ padding: 16, marginBottom: 16 }}>
+            <h3 style={{ margin: '0 0 12px', fontSize: 15 }}>🎨 Вложения кадра</h3>
+
+            {/* Музыка: звук кадра отключается */}
+            <div style={{ marginBottom: 12 }}>
+              <label className="form-label" style={{ display: 'block', marginBottom: 6 }}>
+                🎵 Музыка {frame.musicFile ? `(звук кадра будет отключён: ${frame.musicFile.name})` : '(звук кадра отключается)'}
               </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {COLORS.map((color) => (
-                  <div
-                    key={color}
-                    className="story-create-screen__color-swatch"
-                    onClick={() => setBgColor(color)}
+              <input
+                ref={musicInputRef}
+                type="file"
+                accept="audio/*"
+                onChange={handleMusicChange}
+                style={{ display: 'none' }}
+              />
+              <button type="button" className="btn btn--tertiary btn--sm" onClick={() => musicInputRef.current?.click()}>
+                {frame.musicFile ? 'Заменить музыку' : 'Выбрать музыку'}
+              </button>
+              {frame.musicFile && (
+                <button
+                  type="button"
+                  className="btn btn--tertiary btn--sm"
+                  style={{ marginLeft: 8 }}
+                  onClick={() => patchFrame(activeIndex, { musicFile: null })}
+                >
+                  ✕ Убрать
+                </button>
+              )}
+            </div>
+
+            {/* Текст под кадром: только контрастные пары */}
+            <div style={{ marginBottom: 12 }}>
+              <label className="form-label" style={{ display: 'block', marginBottom: 6 }}>
+                📝 Текст (отображается под кадром)
+              </label>
+              <textarea
+                className="form-input"
+                value={frame.text}
+                onChange={(e) => patchFrame(activeIndex, { text: e.target.value })}
+                placeholder="Текст кадра…"
+                rows={2}
+                style={{ resize: 'vertical', marginBottom: 8 }}
+              />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {CONTRAST_PAIRS.map((pair, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-label={`Пара ${i + 1}`}
+                    onClick={() => patchFrame(activeIndex, { textPair: frame.textPair === i ? null : i })}
                     style={{
                       width: 36,
                       height: 36,
-                      borderRadius: 4,
-                      backgroundColor: color,
-                      border: bgColor === color ? '3px solid var(--accent)' : '2px solid transparent',
                       cursor: 'pointer',
-                      transition: 'border-color 0.2s',
+                      background: pair.bgColor,
+                      color: pair.textColor,
+                      border: frame.textPair === i ? '3px solid var(--accent)' : '2px solid var(--border-color, #333)',
+                      fontWeight: 700,
+                      fontSize: 14,
                     }}
-                  />
+                  >
+                    А
+                  </button>
                 ))}
               </div>
+              {frame.text && frame.textPair == null && (
+                <div className="text-muted" style={{ fontSize: 12, marginTop: 6 }}>
+                  Выберите контрастную пару цвет/фон
+                </div>
+              )}
+            </div>
+
+            {/* Контакт */}
+            <div style={{ marginBottom: 12 }}>
+              <label className="form-label" style={{ display: 'block', marginBottom: 6 }}>
+                👤 Контакт
+              </label>
+              <select
+                className="form-select"
+                value={frame.contactUserId ?? ''}
+                onChange={(e) => patchFrame(activeIndex, { contactUserId: e.target.value || null })}
+                style={{ width: '100%', padding: '8px 12px' }}
+              >
+                <option value="">— нет —</option>
+                {contacts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.displayName || c.username}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Ссылка (MVP2 — 5 баллов) */}
+            <div style={{ marginBottom: 12 }}>
+              <label className="form-label" style={{ display: 'block', marginBottom: 6 }}>
+                🔗 Ссылка <span className="text-muted">(в MVP2 — 5 баллов)</span>
+              </label>
+              <input
+                className="form-input"
+                type="url"
+                value={frame.linkUrl}
+                onChange={(e) => patchFrame(activeIndex, { linkUrl: e.target.value })}
+                placeholder="https://…"
+                style={{ width: '100%', padding: '8px 12px' }}
+              />
+            </div>
+
+            {/* Ссылка на групповой чат (всегда бесплатная) */}
+            <div>
+              <label className="form-label" style={{ display: 'block', marginBottom: 6 }}>
+                💬 Групповой чат Балло <span className="text-muted">(бесплатно всегда)</span>
+              </label>
+              <select
+                className="form-select"
+                value={frame.groupChatId ?? ''}
+                onChange={(e) => patchFrame(activeIndex, { groupChatId: e.target.value || null })}
+                style={{ width: '100%', padding: '8px 12px' }}
+              >
+                <option value="">— нет —</option>
+                {chats.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Тикет 1792072292: видимость истории */}
       <div className="card" style={{ margin: '0 16px 16px', padding: 16 }}>
@@ -378,7 +701,7 @@ function StoryCreateScreen() {
             onChange={(e) => setVisibility(e.target.value as Visibility)}
             style={{ width: '100%', padding: '8px 12px' }}
           >
-            <option value="all">Все подписчики</option>
+            <option value="all">Все</option>
             <option value="friends">Друзья</option>
             <option value="self">Только я</option>
             <option value="selective">Выборочный доступ</option>

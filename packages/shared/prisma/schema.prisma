@@ -157,6 +157,7 @@ model User {
   profile            Profile?
   publicProfile      PublicProfile?
   stories            Story[]
+  storyFrames        StoryFrame[] @relation("StoryFrameContact")
   polls              Poll[]
   pollVotes          PollVote[]
   storyViews         StoryView[]
@@ -668,10 +669,46 @@ model Story {
   views       StoryView[]
   reactions   StoryReaction[]
   audience    StoryAudience[]
+  // Концепция историй 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29): история = 1–5 кадров
+  frames      StoryFrame[]
 
   @@index([userId, expiresAt])
   @@index([expiresAt])
   @@map("stories")
+}
+
+// Концепция историй 13.12.2026 (тик. DBG___-stories-koncepciya-kadry,
+// РЕШЕНИЯ_ВЛАДЕЛЬЦА §29): кадр истории — квадратная основа (фото/видео) +
+// опциональные вложения (музыка, текст, контакт, ссылка, групповой чат).
+// Базовый лимит 1–5 кадров проверяется на сервере; в MVP2 сверх 5 — платно
+// (3 балла за кадр).
+model StoryFrame {
+  id            String  @id @default(cuid()) @db.VarChar(25)
+  storyId       String
+  order         Int
+  type          String  @db.VarChar(20) // image, video
+  mediaUrl      String  @db.VarChar(500)
+  thumbnail     String? @db.VarChar(500)
+  // Музыка кадра: при её наличии звук самого кадра отключается
+  musicUrl      String? @db.VarChar(500)
+  // Текст под кадром: только контрастные пары цвет/фон
+  text          String? @db.Text
+  textColor     String? @db.VarChar(20)
+  bgColor       String? @db.VarChar(20)
+  // Вложение: контакт Balloo
+  contactUserId String? @db.VarChar(25)
+  // Вложение: ссылка (в MVP2 — 5 баллов)
+  linkUrl       String? @db.VarChar(500)
+  // Вложение: ссылка на групповой чат Балло (всегда бесплатная)
+  groupChatId   String? @db.VarChar(50)
+  createdAt     BigInt  @default(0)
+
+  story   Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  contact User? @relation("StoryFrameContact", fields: [contactUserId], references: [id], onDelete: SetNull)
+
+  @@unique([storyId, order])
+  @@index([storyId])
+  @@map("story_frames")
 }
 
 // Тикет 1792072292: выборочная аудитория истории
