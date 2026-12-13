@@ -106,3 +106,6 @@ docker/prod/downloads/
 # машинно-специфичный путь к SDK (sdk.dir), стандартно игнорируется шаблоном Expo
 packages/mobile-android/android/local.properties
 trash/
+
+# Диагностические скриншоты (генерируются scripts/web-chrome-scroll-check.cjs)
+scripts/web-chrome-shots/
