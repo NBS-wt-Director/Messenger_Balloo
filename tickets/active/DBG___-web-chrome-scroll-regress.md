@@ -142,3 +142,31 @@ AddDevice,PairScan}`, `balance/Balance`, `docs/Docs`, `donate/Donate`,
   24 экрана, тест NotFoundScreen, скрипт диагностики, тикет). Скриншоты
   `scripts/web-chrome-shots/` (37 МБ) в коммит не включены.
 - Осталось: деплой (по команде «деплой») и браузерная приёмка владельца.
+
+### 13.12.2026 — сессия 4 (деплой, Этап A+B)
+
+- Команда владельца «деплой». Этап A: трекаемое дерево чистое; впереди 2
+  коммита (`c59c34c`, `9d5b7ff`); `git diff --stat 61f9637..HEAD -- packages/server
+  packages/shared` → пусто: **сервер/БД не тронуты, деплоится только web**.
+- Этап B: `git push origin main` → `61f9637..9d5b7ff`.
+  **Хэш цели деплоя: `9d5b7ff`.**
+- Осталось: батчи C–G (только web) и браузерная приёмка.
+
+### 13.12.2026 — сессия 4 (деплой C–G: выполнен)
+
+- Батч выполнен владельцем на сервере (вывод в чате), отклонений нет:
+  - C: до деплоя `HEAD=64f2b51`, диск 52G, все `balloo-*` Up; web `image_id=1857bea9616f…`;
+  - D: `git checkout -B main origin/main` → `HEAD=9d5b7ff` (= цель деплоя);
+  - E: теги отката `rollback-20261213b` (web `1857bea9616f`, web-assets
+    `bfae16140c9a` — ID совпадают с `:local`);
+  - F: web-assets 64.9s, web 27.5s — ✔, guard `STALE_ASSETS` прошёл;
+  - F2: пересоздан только `balloo-web` → `Up`;
+  - G: web `image_id=9104bb4fff3c…` (новый), `restarts=0`; **server
+    `image_id=646570065b7f…` не тронут** (тот же, что в прошлый деплой);
+    web с :8090 → 200; бандль `assets/index-D3ao_LOs.js` (был
+    `index-9pk2dn3z.js`).
+- Моя read-only проверка (13.12.2026): `https://balloo.su/` → 200, бандль
+  `index-D3ao_LOs.js` (совпадает с контейнером); `https://api.balloo.su/api/stories`
+  без JWT → 200 (сервер не тронут, работает).
+- Статус: серверная часть подтверждена (вывод сервера + read-only curl).
+  Осталась браузерная приёмка владельца (батч H) — тогда деплой «успешен».
