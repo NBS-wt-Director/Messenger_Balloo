@@ -114,6 +114,32 @@
 - Осталось: батчи C–G на сервере (команды владельцу), затем подзадача 5
   (дизайн) и 6 (закрытие DBG-тикета).
 
+### 13.12.2026 — сессия 2, деплой одним батчем (C–G выполнены)
+
+- Владелец запросил весь деплой одним батчем; батч выполнен на сервере
+  (вывод владельца в чате), отклонений нет:
+  - C: `whoami=cfr_balloo`, до деплоя `HEAD=d51d660`, диск / — 52G свободно;
+  - D: `git checkout -B main origin/main` → `HEAD=64f2b51` (= цель деплоя);
+  - E: теги отката `rollback-20261213` (server `2d5fd95c715b`, web
+    `0073fa630464` — ID совпадают с `:local`); бэкап БД
+    `pre-deploy-20261213-111209.sql` 436515 байт, `LATEST.sql` обновлён;
+  - F: сборки server (160.3s), web-assets (96.1s), web (41.0s) — все ✔;
+    guard `STALE_ASSETS` прошёл (BUILD_TAG=unknown, dist свежий);
+  - F2: server пересоздан → `Up (healthy)` до web (порядок API → web);
+  - G: server `image_id=646570065b7f…` restarts=0; web `image_id=1857bea9616f…`
+    restarts=0; в контейнере server найдена миграция
+    `/app/packages/shared/prisma/migrations/20261213000000_story_frames`;
+    web с :8090 → 200; `/api/stories` без JWT с :3100 → **200** (было 401).
+- Моя read-only проверка прода (13.12.2026):
+  `https://api.balloo.su/api/stories` без JWT → **200**, тело
+  `{"stories":[],"nextCursor":null}`; `https://balloo.su/` → 200,
+  бандль `assets/index-9pk2dn3z.js`.
+- Миграция `story_frames` применена на проде (entrypoint, RUN_MIGRATIONS=1;
+  сервер healthy после старта).
+- Статус: серверная часть подтверждена (вывод сервера + read-only curl).
+  Осталось подтверждение владельца из браузера (батч H) — тогда деплой
+  считается успешным.
+
 ## Результат
 
 ### 13.12.2026 — сессия 2 (перепроверка, HEAD `839773a`, изменения не закоммичены)
