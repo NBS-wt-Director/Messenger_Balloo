@@ -30,7 +30,9 @@ describe('NotFoundScreen — отправка client-error', () => {
       expect(mockFetch.mock.calls.some(([url]) => url === '/api/client-errors')).toBe(true);
     });
 
-    const [url, opts] = mockFetch.mock.calls.find(([u]) => u === '/api/client-errors');
+    const call = mockFetch.mock.calls.find(([u]) => u === '/api/client-errors');
+    expect(call).toBeDefined();
+    const [url, opts] = call!;
     expect(url).toBe('/api/client-errors');
     expect(opts.method).toBe('POST');
 

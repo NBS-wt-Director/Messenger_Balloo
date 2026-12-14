@@ -5,6 +5,8 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { I18nProvider, useUIStore } from '@balloo/ui';
 import { MessageInput } from '../../components/chat/MessageInput';
 import { ReplyPreview } from '../../components/chat/ReplyPreview';
@@ -142,16 +144,41 @@ describe('MessageInput (сценарий чата)', () => {
 });
 
 // ============================================================
-// Тик. 1796027870 C: сетка кнопок 3×3 (C3/C4/C6/C7/C8/C10)
+// Тик. 1797273800: сетка 4×4 (решение владельца 14.12.2026)
 // ============================================================
-describe('MessageInput — сетка 3×3 (тик. 1796027870 C)', () => {
-  it('все 6 ячеек на месте: вложения, смайлики, отложенные, запись, «ещё», отправка', () => {
-    renderInput();
+describe('MessageInput — сетка 4×4 (тик. 1797273800)', () => {
+  it('12 ячеек действий + отдельная кнопка отправки', () => {
+    const { container } = renderInput();
 
     expect(screen.getByTestId('input-pad')).toBeInTheDocument();
-    for (const id of ['attach-btn', 'emoji-btn', 'scheduled-btn', 'record-btn', 'more-btn', 'send-btn']) {
+    for (const id of ['attach-btn', 'emoji-btn', 'scheduled-btn', 'voice-btn', 'video-btn', 'more-btn']) {
       expect(screen.getByTestId(id)).toBeInTheDocument();
     }
+    // 6 «скоро»-заглушек (ячейки 5/6/9/10/13/14) — 12 ячеек вместе с активными.
+    for (const cell of [5, 6, 9, 10, 13, 14]) {
+      expect(screen.getByTestId(`soon-btn-${cell}`)).toBeInTheDocument();
+    }
+    expect(container.querySelectorAll('.input-area__pad > [data-cell]').length).toBe(12);
+
+    // Отправка — ОДНА кнопка вне панели: на мобиле она справа на всю высоту.
+    const send = screen.getByTestId('send-btn');
+    expect(send.parentElement?.className).toContain('input-area__grid');
+  });
+
+  it('раскладка по номерам владельца: 1 ⏱ · 3 🎤 · 4 📎 · 7 🎥 · 8 😊 · отправка 2×2', () => {
+    renderInput();
+
+    const pos = (id: string) => {
+      const el = screen.getByTestId(id) as HTMLElement;
+      return [el.style.gridColumn, el.style.gridRow];
+    };
+
+    // Колонки сдвинуты на +1: первая колонка сетки — поле ввода.
+    expect(pos('scheduled-btn')).toEqual(['2', '1']); // ячейка 1
+    expect(pos('voice-btn')).toEqual(['4', '1']);     // ячейка 3
+    expect(pos('attach-btn')).toEqual(['5', '1']);    // ячейка 4 (крайняя линия)
+    expect(pos('video-btn')).toEqual(['4', '2']);     // ячейка 7
+    expect(pos('emoji-btn')).toEqual(['5', '2']);     // ячейка 8 (крайняя линия)
   });
 
   it('кнопки в grid-контейнере, мёртвой кнопки «Интерактив» больше нет (C8)', () => {
@@ -163,6 +190,9 @@ describe('MessageInput — сетка 3×3 (тик. 1796027870 C)', () => {
     expect(screen.queryByTitle('Интерактив')).toBeNull();
     // 🖼 «Фото/видео» убрана: дублировала 📎
     expect(screen.queryByTitle(/Фото\/видео/)).toBeNull();
+    // Типы вложений отдельных кнопок НЕ получают (тик. 1797273800)
+    expect(screen.queryByTitle('Опрос')).toBeNull();
+    expect(screen.queryByTitle('Квиз')).toBeNull();
   });
 
   it('отправка работает кликом по кнопке ➤', () => {
@@ -173,42 +203,27 @@ describe('MessageInput — сетка 3×3 (тик. 1796027870 C)', () => {
     expect(onSend).toHaveBeenCalledWith('Кликом', 'text');
   });
 
-  it('ячейка 4 — аудио по умолчанию, двойной клик переключает на видео (C6)', () => {
+  it('аудио и видео — РАЗДЕЛЬНЫЕ кнопки (двойной клик больше не переключает)', () => {
     const onVoiceClick = vi.fn();
     const onVideoClick = vi.fn();
     renderInput({ onVoiceClick, onVideoClick });
 
-    const record = screen.getByTestId('record-btn');
-    expect(record).toHaveAttribute('data-mode', 'audio');
-    expect(record).toHaveAttribute('title', expect.stringContaining('Аудиосообщение'));
-
-    fireEvent.doubleClick(record);
-    expect(record).toHaveAttribute('data-mode', 'video');
-    expect(record).toHaveAttribute('title', expect.stringContaining('Видеосообщение'));
-  });
-
-  it('ячейка 4 в режиме видео запускает onVideoClick, в аудио — onVoiceClick (C6)', async () => {
-    vi.useFakeTimers();
-    const onVoiceClick = vi.fn();
-    const onVideoClick = vi.fn();
-    renderInput({ onVoiceClick, onVideoClick });
-
-    const record = screen.getByTestId('record-btn');
-    fireEvent.click(record);
-    vi.advanceTimersByTime(300);
+    fireEvent.click(screen.getByTestId('voice-btn'));
     expect(onVoiceClick).toHaveBeenCalledTimes(1);
     expect(onVideoClick).not.toHaveBeenCalled();
 
-    fireEvent.doubleClick(record);
-    fireEvent.click(record);
-    vi.advanceTimersByTime(300);
+    fireEvent.click(screen.getByTestId('video-btn'));
     expect(onVideoClick).toHaveBeenCalledTimes(1);
     expect(onVoiceClick).toHaveBeenCalledTimes(1);
-
-    vi.useRealTimers();
   });
 
-  it('ячейка 3 ⏱ вызывает onScheduleClick (C7 UI)', () => {
+  it('подписи аудио/видео берутся из словаря', () => {
+    renderInput();
+    expect(screen.getByTestId('voice-btn')).toHaveAttribute('title', 'Аудиосообщение');
+    expect(screen.getByTestId('video-btn')).toHaveAttribute('title', 'Видеосообщение');
+  });
+
+  it('ячейка 1 ⏱ вызывает onScheduleClick (C7 UI)', () => {
     const onScheduleClick = vi.fn();
     renderInput({ onScheduleClick });
 
@@ -216,7 +231,7 @@ describe('MessageInput — сетка 3×3 (тик. 1796027870 C)', () => {
     expect(onScheduleClick).toHaveBeenCalledTimes(1);
   });
 
-  it('ячейка 3 показывает бейдж с числом отложенных (C7 UI)', () => {
+  it('ячейка 1 показывает бейдж с числом отложенных (C7 UI)', () => {
     renderInput({ scheduledCount: 3 });
     expect(screen.getByTestId('scheduled-badge')).toHaveTextContent('3');
   });
@@ -226,11 +241,15 @@ describe('MessageInput — сетка 3×3 (тик. 1796027870 C)', () => {
     expect(screen.queryByTestId('scheduled-badge')).toBeNull();
   });
 
-  it('ячейка 7 «ещё» неактивна — задел на будущие возможности (C7 UI)', () => {
+  it('«ещё» и «скоро»-ячейки неактивны (задел на будущие возможности)', () => {
     renderInput();
     const more = screen.getByTestId('more-btn');
     expect(more).toBeDisabled();
     expect(more).toHaveAttribute('title', expect.stringContaining('в разработке'));
+
+    const soon = screen.getByTestId('soon-btn-5');
+    expect(soon).toBeDisabled();
+    expect(soon).toHaveAttribute('title', 'Скоро');
   });
 });
 
@@ -254,33 +273,54 @@ describe('ReplyPreview (панель ответа)', () => {
   });
 });
 
-// Тик. 1796322339: на мобили (≤600px) кнопки ставятся ОДНОЙ СТРОКОЙ НАД полем
-// ввода, порядок = DOM-порядок панели (CSS не переопределяет его). Поэтому
-// вложение обязано быть первым, отправка — последней: иначе на мобиле они
-// встанут не на свои места.
-describe('Порядок кнопок панели ввода (тик. 1796322339)', () => {
-  it('вложение — первая кнопка, отправка — последняя', () => {
+// Тик. 1797273800: мобильный слайдер — «что уже есть - к правому краю,
+// по умолчанию открыт правый край». Порядок в DOM = порядок в слайдере.
+describe('Порядок кнопок панели ввода — мобильный слайдер (тик. 1797273800)', () => {
+  it('активные кнопки — в конце DOM (правый край слайдера), «скоро» — в начале', () => {
     renderInput();
     const pad = screen.getByTestId('input-pad');
-    const btns = [...pad.querySelectorAll('[data-testid]')];
+    const cells = [...pad.querySelectorAll('[data-cell]')];
 
-    expect(btns[0].getAttribute('data-testid')).toBe('attach-btn');
-    expect(btns[btns.length - 1].getAttribute('data-testid')).toBe('send-btn');
+    expect(cells.length).toBe(12);
+    // Первые шесть — «скоро»-заглушки (уезжают влево).
+    for (const el of cells.slice(0, 6)) {
+      expect(el.className).toContain('input-area__btn--soon');
+    }
+    // Последняя — вложения: самая нужная кнопка видна сразу.
+    expect(cells[cells.length - 1].getAttribute('data-testid')).toBe('attach-btn');
+    // Отправка — вне слайдера (справа на всю высоту).
+    expect(pad.contains(screen.getByTestId('send-btn'))).toBe(false);
   });
 
-  it('панель и поле — прямые дети одной grid-обёртки (её CSS ставит панель над полем)', () => {
+  it('панель и поле — прямые дети grid-обёртки; отправка — её же ребёнок', () => {
     const { container } = renderInput();
     const pad = screen.getByTestId('input-pad');
     const fieldCol = container.querySelector('.input-area__field-col');
     const grid = container.querySelector('.input-area__grid');
+    const send = screen.getByTestId('send-btn');
 
     expect(grid).not.toBeNull();
     expect(fieldCol).not.toBeNull();
-    // Визуальный порядок (панель НАД поля при ≤600px) задаёт
-    // grid-template-areas в chat.css — DOM-порядок для этого не меняется,
-    // иначе поплыла бы десктопная сетка 3×3. Проверка порядка в браузере —
-    // scripts/input-grid-code-check.cjs.
+    // Мобильную вёрстку (отправка справа на всю высоту, слайдер слева)
+    // задаёт grid-template-areas в chat.css — DOM-порядок для этого не
+    // меняется, иначе поплыла бы десктопная сетка 4×4.
     expect(pad.parentElement).toBe(grid);
     expect(fieldCol!.parentElement).toBe(grid);
+    expect(send.parentElement).toBe(grid);
+  });
+
+  it('CSS: десктоп 4 колонки, мобильный — отправка справа + слайдер', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chat.css'), 'utf8');
+
+    expect(css).toContain('grid-template-columns: 1fr repeat(4, 40px);');
+    expect(css).toContain('grid-template-rows: repeat(4, 40px);');
+
+    const mobile = css.slice(css.indexOf('@media (max-width: 600px)'));
+    expect(mobile).toContain('grid-template-areas:');
+    expect(mobile).toContain('"field send"');
+    expect(mobile).toContain('"pad   send"');
+    expect(mobile).toContain('overflow-x: auto;');
+    // Слайдер без кнопок переключения: только прокрутка.
+    expect(mobile).not.toContain('scroll-btn');
   });
 });

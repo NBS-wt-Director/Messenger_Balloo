@@ -109,3 +109,5 @@ trash/
 
 # Диагностические скриншоты (генерируются scripts/web-chrome-scroll-check.cjs)
 scripts/web-chrome-shots/
+# Диагностические скриншоты историй (scripts/stories-design-check.cjs)
+scripts/stories-design-shots/

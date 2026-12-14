@@ -1,19 +1,19 @@
 /**
- * Сетка тем 3×3 (тик. 1796969460, решение владельца 11.12.2026).
+ * Сетка тем 4×4 (тик. 1797273700, решение владельца 14.12.2026).
  *
  * Контракт, который проверяем:
- *   • раскладка 3 колонки и 9 позиций (4 темы + неактивная ячейка 3 +
- *     одна кнопка «Больше тем» на ячейках 5/6/8/9);
- *   • ячейка 3 disabled (тема не создана, mvp2);
- *   • большая кнопка занимает 2×2 (colSpan/rowSpan в CSS-терминах grid);
- *   • клик по ячейке зовёт ПРЕЖНИЙ API переключения (setTheme из @balloo/ui);
- *   • «Больше тем» до mvp2 открывает заглушку «Скоро» (портал в body).
+ *   • раскладка 4 колонки и 16 позиций: активные темы 1/2/5/6
+ *     (Наша/Тёмная/Светлая/Урал), серые «⋯ Скоро» 3/4/7/8/9/а/г/д,
+ *     кнопка «Больше тем» 2×2 на б/в/е/ё;
+ *   • клик по активной ячейке зовёт ПРЕЖНИЙ API (setTheme из @balloo/ui);
+ *   • «Больше тем» открывает окно тем: описание + призыв поддержать
+ *     донатом (портал в body).
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { I18nProvider, ThemePickerGrid, useUIStore } from '@balloo/ui';
+import { I18nProvider, ThemePickerGrid, THEME_SOON_CELLS, useUIStore } from '@balloo/ui';
 
 function renderGrid(props = {}) {
   return render(
@@ -21,6 +21,10 @@ function renderGrid(props = {}) {
       <ThemePickerGrid {...props} />
     </I18nProvider>
   );
+}
+
+function cell(container: HTMLElement, n: number): HTMLElement {
+  return container.querySelector(`[data-testid="theme-cell-${n}"]`) as HTMLElement;
 }
 
 beforeEach(() => {
@@ -34,50 +38,62 @@ afterEach(() => {
   cleanup();
 });
 
-describe('ThemePickerGrid — раскладка 3×3', () => {
-  it('сетка из 3 колонок и 9 позиций: 4 темы + ячейка 3 + «Больше тем»', () => {
+describe('ThemePickerGrid — раскладка 4×4', () => {
+  it('сетка из 4 колонок: 4 активные темы + 8 «Скоро» + кнопка 2×2', () => {
     const { container } = renderGrid();
     const grid = container.querySelector('[data-testid="theme-picker-grid"]') as HTMLElement;
 
-    // jsdom не применяет CSS-файлы, поэтому 3-колоночный контракт проверяем
+    // jsdom не применяет CSS-файлы, поэтому 4-колоночный контракт проверяем
     // по исходнику chrome.css (там же живёт вся раскладка сетки).
-    const css = readFileSync(
-      resolve(process.cwd(), '../ui/src/styles/chrome.css'),
-      'utf8'
-    );
+    const css = readFileSync(resolve(process.cwd(), '../ui/src/styles/chrome.css'), 'utf8');
     expect(css).toContain('.theme-picker {');
-    expect(css).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));');
+    expect(css).toContain('grid-template-columns: repeat(4, minmax(0, 1fr));');
     expect(grid.className).toContain('theme-picker');
 
-    // Все 9 позиций: 4 темы (1/2/4/7), неактивная 3, большая кнопка на 5/6/8/9.
-    for (const cell of [1, 2, 3, 4, 7]) {
-      expect(container.querySelector(`[data-testid="theme-cell-${cell}"]`)).not.toBeNull();
+    // Активные темы: 1/2/5/6.
+    for (const n of [1, 2, 5, 6]) {
+      expect(cell(container, n).className).not.toContain('theme-picker__cell--soon');
     }
+    // Неактивные «Скоро»: 3/4/7/8/9/а(10)/г(13)/д(14).
+    expect(THEME_SOON_CELLS).toEqual([3, 4, 7, 8, 9, 10, 13, 14]);
+    for (const n of THEME_SOON_CELLS) {
+      expect(cell(container, n).className).toContain('theme-picker__cell--soon');
+    }
+    // Все 16 позиций заняты: 12 ячеек + одна кнопка 2×2 (4 позиции).
+    expect(container.querySelectorAll('[data-testid^="theme-cell-"]').length).toBe(12);
     expect(container.querySelector('[data-testid="theme-more-btn"]')).not.toBeNull();
+  });
 
-    // Позиции заданы явно — раскладка не зависит от порядка DOM.
-    const cell1 = container.querySelector('[data-testid="theme-cell-1"]') as HTMLElement;
-    const cell2 = container.querySelector('[data-testid="theme-cell-2"]') as HTMLElement;
-    const cell3 = container.querySelector('[data-testid="theme-cell-3"]') as HTMLElement;
-    const cell4 = container.querySelector('[data-testid="theme-cell-4"]') as HTMLElement;
-    const cell7 = container.querySelector('[data-testid="theme-cell-7"]') as HTMLElement;
+  it('позиции заданы явно — раскладка не зависит от порядка DOM', () => {
+    const { container } = renderGrid();
+
+    const cell1 = cell(container, 1);
+    const cell2 = cell(container, 2);
+    const cell4 = cell(container, 4);
+    const cell5 = cell(container, 5);
+    const cell6 = cell(container, 6);
+    const cell14 = cell(container, 14);
 
     expect(cell1.style.gridColumn).toBe('1');
     expect(cell1.style.gridRow).toBe('1');
     expect(cell2.style.gridColumn).toBe('2');
     expect(cell2.style.gridRow).toBe('1');
-    expect(cell3.style.gridColumn).toBe('3');
-    expect(cell3.style.gridRow).toBe('1');
-    expect(cell4.style.gridColumn).toBe('1');
-    expect(cell4.style.gridRow).toBe('2');
-    expect(cell7.style.gridColumn).toBe('1');
-    expect(cell7.style.gridRow).toBe('3');
+    // 4 — правая верхняя («повременная»).
+    expect(cell4.style.gridColumn).toBe('4');
+    expect(cell4.style.gridRow).toBe('1');
+    expect(cell5.style.gridColumn).toBe('1');
+    expect(cell5.style.gridRow).toBe('2');
+    expect(cell6.style.gridColumn).toBe('2');
+    expect(cell6.style.gridRow).toBe('2');
+    // д = 14 — строка 4, колонка 2.
+    expect(cell14.style.gridColumn).toBe('2');
+    expect(cell14.style.gridRow).toBe('4');
   });
 
-  it('подписи ячеек — из словаря, а не сырые ключи', () => {
+  it('подписи активных ячеек — из словаря, а не сырые ключи', () => {
     const { container } = renderGrid();
     const text = container.textContent ?? '';
-    for (const label of ['Светлая', 'Тёмная', 'Наша', 'Уральская', 'Больше тем']) {
+    for (const label of ['Наша', 'Тёмная', 'Светлая', 'Уральская', 'Больше тем']) {
       expect(text).toContain(label);
     }
     for (const raw of ['menu.themeDark', 'menu.themeLight', 'menu.themeRussian', 'menu.themeUral']) {
@@ -85,43 +101,45 @@ describe('ThemePickerGrid — раскладка 3×3', () => {
     }
   });
 
-  it('ячейка 3 неактивна и подписана заглушкой', () => {
+  it('неактивные ячейки «Скоро»: disabled, серый класс, три точки в разметке', () => {
     const { container } = renderGrid();
-    const cell3 = container.querySelector('[data-testid="theme-cell-3"]') as HTMLButtonElement;
+    const soon = cell(container, 3) as HTMLButtonElement;
 
-    expect(cell3.disabled).toBe(true);
-    expect(cell3.getAttribute('aria-disabled')).toBe('true');
-    expect(cell3.textContent).toContain('Скоро');
+    expect(soon.disabled).toBe(true);
+    expect(soon.getAttribute('aria-disabled')).toBe('true');
+    expect(soon.className).toContain('theme-picker__cell--soon');
+    expect(soon.querySelector('.theme-picker__soon-dots')?.textContent).toBe('⋯');
+    expect(soon.querySelector('.theme-picker__soon-label')?.textContent).toBe('Скоро');
   });
 
-  it('большая кнопка «Больше тем» занимает 2×2 (ячейки 5/6/8/9)', () => {
+  it('кнопка «Больше тем» занимает 2×2 (ячейки б/в/е/ё)', () => {
     const { container } = renderGrid();
     const more = container.querySelector('[data-testid="theme-more-btn"]') as HTMLElement;
 
     expect(more.style.gridColumn).toBe('2 / span 2');
-    expect(more.style.gridRow).toBe('2 / span 2');
+    expect(more.style.gridRow).toBe('3 / span 2');
     expect(more.textContent).toContain('Больше тем');
   });
 
   it('активная тема помечена aria-checked (radiogroup)', () => {
     const { container } = renderGrid();
-    const cell4 = container.querySelector('[data-testid="theme-cell-4"]') as HTMLElement;
+    const cell1 = cell(container, 1);
 
-    expect(cell4.getAttribute('aria-checked')).toBe('true');
-    expect(cell4.className).toContain('theme-picker__cell--active');
+    expect(cell1.getAttribute('aria-checked')).toBe('true');
+    expect(cell1.className).toContain('theme-picker__cell--active');
   });
 });
 
 describe('ThemePickerGrid — переключение через прежнее API', () => {
-  it('клик по ячейке меняет тему в общем сторе @balloo/ui', () => {
+  it('клик по активной ячейке меняет тему в общем сторе @balloo/ui', () => {
     const { container } = renderGrid();
-    fireEvent.click(container.querySelector('[data-testid="theme-cell-1"]') as HTMLElement);
+    fireEvent.click(cell(container, 5)); // Светлая
     expect(useUIStore.getState().theme).toBe('light');
 
-    fireEvent.click(container.querySelector('[data-testid="theme-cell-2"]') as HTMLElement);
+    fireEvent.click(cell(container, 2)); // Тёмная
     expect(useUIStore.getState().theme).toBe('dark');
 
-    fireEvent.click(container.querySelector('[data-testid="theme-cell-7"]') as HTMLElement);
+    fireEvent.click(cell(container, 6)); // Урал
     expect(useUIStore.getState().theme).toBe('ural');
   });
 
@@ -129,13 +147,13 @@ describe('ThemePickerGrid — переключение через прежнее
     const picked: string[] = [];
     const { container } = renderGrid({ onSelect: (t: string) => picked.push(t) });
 
-    fireEvent.click(container.querySelector('[data-testid="theme-cell-4"]') as HTMLElement);
+    fireEvent.click(cell(container, 1)); // Наша
     expect(picked).toEqual(['russian']);
   });
 });
 
-describe('ThemePickerGrid — заглушка «Больше тем» (mvp2)', () => {
-  it('открывает модалку «Скоро» и закрывается кнопкой', () => {
+describe('ThemePickerGrid — окно «Больше тем»', () => {
+  it('открывает окно тем с описанием и призывом поддержать донатом', () => {
     const { container } = renderGrid();
     expect(screen.queryByTestId('theme-picker-modal')).toBeNull();
 
@@ -143,13 +161,18 @@ describe('ThemePickerGrid — заглушка «Больше тем» (mvp2)', 
 
     const modal = screen.getByTestId('theme-picker-modal');
     expect(modal.textContent).toContain('Скоро');
-    expect(modal.textContent).toContain('следующем обновлении');
+    expect(modal.textContent).toContain('популярные динамические темы');
+
+    // DonateHint: ссылка на страницу донатов главного SPA (hash-роутер).
+    const donate = screen.getByTestId('donate-hint') as HTMLAnchorElement;
+    expect(donate.getAttribute('href')).toBe('#/donat');
+    expect(donate.textContent).toContain('Поддержите разработку');
 
     fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
     expect(screen.queryByTestId('theme-picker-modal')).toBeNull();
   });
 
-  it('модалка рендерится порталом в document.body (не внутри шапки)', () => {
+  it('окно рендерится порталом в document.body (не внутри шапки)', () => {
     const { container } = renderGrid();
     fireEvent.click(container.querySelector('[data-testid="theme-more-btn"]') as HTMLElement);
 

@@ -19,7 +19,6 @@ import {
   I18nProvider,
   RightMenu,
   PrivateRightMenu,
-  SUPPORTED_LANGUAGES,
   useUIStore,
 } from '@balloo/ui';
 
@@ -134,24 +133,31 @@ describe('RightMenu (общее) — состав панели', () => {
     }
   });
 
-  it('в подменю языка — все контрактные языки (20)', () => {
+  it('в подменю языка — сетка 4×4: 12 языковых ячеек + г/ё/«Что это?» (тик. 1797273600)', () => {
     const { container } = renderCommon({ auth: 'user' });
     const langItem = container.querySelectorAll('.right-menu__item')[0] as HTMLElement;
     fireEvent.click(langItem);
 
-    const subitems = container.querySelectorAll('.right-menu__submenu--open .right-menu__subitem');
-    expect(subitems.length).toBe(SUPPORTED_LANGUAGES.length);
-    expect(subitems.length).toBe(20);
+    const submenu = container.querySelector('.right-menu__submenu--open') as HTMLElement;
+    // Строки-списки ушли: внутри — единая сетка языка.
+    expect(submenu.querySelectorAll('.right-menu__subitem').length).toBe(0);
+
+    const cells = submenu.querySelectorAll('[data-testid^="lang-cell-"]');
+    expect(cells.length).toBe(12);
+    expect(submenu.querySelector('[data-testid="lang-back-btn"]')).not.toBeNull();
+    expect(submenu.querySelector('[data-testid="lang-forward-btn"]')).not.toBeNull();
+    expect(submenu.querySelector('[data-testid="lang-what-is-btn"]')).not.toBeNull();
   });
 
-  it('выбор языка кликом меняет локаль в сторе', () => {
+  it('выбор языка кликом по сетке меняет локаль в сторе', () => {
     const { container } = renderCommon({ auth: 'user' });
     const langItem = container.querySelectorAll('.right-menu__item')[0] as HTMLElement;
     fireEvent.click(langItem);
 
-    const subitems = container.querySelectorAll('.right-menu__submenu--open .right-menu__subitem');
-    // Берём язык, отличный от текущего (ru), чтобы изменение было заметно.
-    const target = Array.from(subitems).find((el) => el.textContent?.includes('English')) as HTMLElement;
+    // Окно начинается с текущего языка (ru): English — вторая ячейка окна.
+    const target = container.querySelector(
+      '.right-menu__submenu--open [data-lang="en"]'
+    ) as HTMLElement;
     expect(target).toBeTruthy();
     fireEvent.click(target);
 
@@ -163,8 +169,8 @@ describe('RightMenu (общее) — состав панели', () => {
     const themeItem = container.querySelectorAll('.right-menu__item')[1] as HTMLElement;
     fireEvent.click(themeItem);
 
-    // С тик. 1796969460 в подменю темы живёт сетка 3×3: ячейка 1 — «Светлая».
-    const light = container.querySelector('[data-testid="theme-cell-1"]') as HTMLElement;
+    // С тик. 1797273700 в подменю темы живёт сетка 4×4: ячейка 5 — «Светлая».
+    const light = container.querySelector('[data-testid="theme-cell-5"]') as HTMLElement;
     expect(light).toBeTruthy();
     expect(light.textContent).toContain('Светлая');
     fireEvent.click(light);
