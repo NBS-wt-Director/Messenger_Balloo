@@ -398,14 +398,28 @@ describe('Upload service depth (В-93 а)', () => {
   });
 
   describe('POST /api/upload/story', () => {
-    it('audio → ошибка «только изображения и видео»', async () => {
+    // 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29, `a964b92`): музыка кадра истории —
+    // аудио в допустимых типах `/api/upload/story` (лимит 20MB). Прежняя
+    // проверка «audio → 400» устарела вместе с концепцией кадров.
+    it('audio (музыка кадра) → принимается', async () => {
       const user = await registerTestUser();
       const res = await request(app)
         .post('/api/upload/story')
         .set('Authorization', `Bearer ${user.accessToken}`)
         .attach('file', Buffer.from('id3'), { filename: 'a.mp3', contentType: 'audio/mpeg' });
-      // 11.10.2026 (тикет исправить-controllers-500-message): валидация типа
-      // истории — ошибка клиента; раньше отдавалась как 500 с текстом сервиса.
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.url).toBeTruthy();
+    });
+
+    // Тип вне списка историй (изображения/видео/аудио) — ошибка клиента, не 500
+    // (11.10.2026, тикет исправить-controllers-500-message).
+    it('документ → ошибка «только изображения и видео»', async () => {
+      const user = await registerTestUser();
+      const res = await request(app)
+        .post('/api/upload/story')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .attach('file', Buffer.from('%PDF-1.4'), { filename: 'a.pdf', contentType: 'application/pdf' });
       expect(res.status).toBe(400);
       expect(res.body.message).toContain('изображения и видео');
     });
