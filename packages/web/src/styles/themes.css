@@ -2,9 +2,25 @@
 /* Эталон: ticket-68-themes-demo.html / mockups/assets/common.css */
 /* Тикет #68 — фиксация тем оформления v2 */
 
+/* --- Токены историй (дизайн-слой концепции 13.12.2026, РЕШЕНИЯ_ВЛАДЕЛЬЦА §29) ---
+ * Эталон: mockups/assets/common.css (`--octagon-clip-stories`, `--story-gradient`,
+ * `story-shimmer`). Геометрия от темы не зависит — определяется один раз;
+ * градиент ринга — per-тема (см. блоки ниже).
+ * `--octagon-clip-stories` НЕ заменяет `--octagon-clip` (аватары пользователей):
+ * диагонали в 3 раза короче прямых сторон (тикет 1797140105, подзадача 5). */
+:root {
+  --octagon-clip-stories: polygon(
+    16% 0%, 84% 0%,
+    100% 16%, 100% 84%,
+    84% 100%, 16% 100%,
+    0% 84%, 0% 16%
+  );
+}
+
 /* --- Dark Theme (default) --- */
 /* Чистый чёрный фон, высокий контраст текста */
 [data-theme='dark'] {
+  --story-gradient: linear-gradient(135deg, #2db84d, #3b9eff, #a855f7, #2db84d);
   --bg-primary: #000000;
   --bg-secondary: #0a0d11;
   --bg-tertiary: #14191f;
@@ -74,6 +90,7 @@
 /* --- Light Theme --- */
 /* Светлый, минималистичный */
 [data-theme='light'] {
+  --story-gradient: linear-gradient(135deg, #1e9e3e, #1976d2, #7c3aed, #1e9e3e);
   --bg-primary: #f5f7fa;
   --bg-secondary: #ffffff;
   --bg-tertiary: #eef1f5;
@@ -142,6 +159,7 @@
 /* Тикет 1796742000: осветление ещё на пару тонов (фон/поверхности/акценты),
    концепция, флаг-градиент и малахитовые пузыри сохранены. */
 [data-theme='russian'] {
+  --story-gradient: linear-gradient(135deg, #ffffff, #0039a6, #d52b1e, #d4af37, #ffffff);
   --bg-primary: #1c2130;
   --bg-secondary: #242b3b;
   --bg-tertiary: #2e374a;
@@ -259,6 +277,8 @@
 /* Малахит (тёмно-зелёный градиент с прожилками) + медь + белый мрамор.
    Тема тёмная: страница всегда тёмно-зелёная, поверхности — мраморные. */
 [data-theme='ural'] {
+  /* Ринг историй: медь/малахит — под палитру «Уральской» (тик. 1796742000) */
+  --story-gradient: linear-gradient(135deg, #b87333, #1f7a5a, #0f5132, #b87333);
   --bg-primary: #06231a;
   --bg-secondary: #f2f0ec;
   --bg-tertiary: #fafaf8;

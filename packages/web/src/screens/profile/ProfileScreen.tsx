@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import { ThemePickerGrid } from '@balloo/ui';
+import { ThemePickerGrid, LanguagePickerGrid } from '@balloo/ui';
 
 interface Device {
   id: string;
@@ -27,7 +27,7 @@ interface Account {
 }
 
 export default function ProfileScreen() {
-  const { user, updateUser, setLanguage, logout } = useAuthStore();
+  const { user, updateUser, logout } = useAuthStore();
   const navigate = useNavigate();
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [bio, setBio] = useState('');
@@ -408,28 +408,12 @@ export default function ProfileScreen() {
         </div>
         <div className="form-group mb-3">
           <label className="form-label">Язык</label>
-          <select
-            className="form-select"
-            value={user?.language || 'ru'}
-            onChange={e => setLanguage(e.target.value)}
-            style={{ width: '100%', padding: '8px 12px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)' }}
-          >
-            <optgroup label="Русские">
-              <option value="ru">Русский</option>
-              <option value="tt">Татарский</option>
-              <option value="ce">Чеченский</option>
-              <option value="bua">Бурятский</option>
-            </optgroup>
-            <optgroup label="Дружественные">
-              <option value="zh">Китайский</option>
-              <option value="hi">Хинди</option>
-              <option value="be">Белорусский</option>
-            </optgroup>
-            <optgroup label="Остальные">
-              <option value="en">Английский</option>
-              <option value="fr">Французский</option>
-            </optgroup>
-          </select>
+          {/* Сетка 4×4 из @balloo/ui (тик. 1797273600) вместо select: выбор
+              языка одинаков во всех местах. Прежний select показывал только
+              10 языков и звал authStore.setLanguage (cookie + кэш user, но не
+              стор интерфейса) — язык не переключался; сетка работает через
+              единый setLanguage @balloo/ui. */}
+          <LanguagePickerGrid compact />
         </div>
         <div className="form-group mb-3">
           <label className="form-label">Веб-сайт</label>

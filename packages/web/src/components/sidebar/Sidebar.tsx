@@ -148,8 +148,15 @@ export function Sidebar() {
         )}
       </div>
 
-      {/* User card */}
-      <UserCard user={user} collapsed={!isSidebarOpen} />
+      {/* User card: клик открывает личный профиль (тик. 1797186282) */}
+      <UserCard
+        user={user}
+        collapsed={!isSidebarOpen}
+        onClick={() => {
+          navigate('/profile');
+          if (isMobile) setSidebarOpen(false);
+        }}
+      />
 
       {/* Search */}
       {isSidebarOpen && <SearchBar onSearch={() => handleNavClick('/search')} />}

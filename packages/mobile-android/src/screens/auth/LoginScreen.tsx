@@ -230,6 +230,17 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
               </Text>
             </TouchableOpacity>
           </View>
+
+          {/* Гостевой просмотр историй (тик. 1797139687, подзадача 5): в web
+              `/stories` открыт гостю; в mobile тот же доступ через экран
+              Stories в AuthStack. */}
+          <View style={styles.guestStoriesSection}>
+            <TouchableOpacity onPress={() => navigation.navigate('Stories')}>
+              <Text style={[styles.guestStoriesLink, { color: colors.textSecondary }]}>
+                📷 Смотреть истории без входа
+              </Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
       </SafeAreaView>
@@ -355,6 +366,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     marginTop: 16,
+  },
+  guestStoriesSection: {
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  guestStoriesLink: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   registerText: {
     fontSize: 13,

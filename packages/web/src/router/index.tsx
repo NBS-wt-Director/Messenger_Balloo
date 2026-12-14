@@ -54,6 +54,8 @@ const ChannelViewScreen = lazy(() => import('@/screens/channels/ChannelViewScree
 const ChannelSettingsScreen = lazy(() => import('@/screens/channels/ChannelSettingsScreen'));
 const StoriesScreen = lazy(() => import('@/screens/stories/StoriesScreen'));
 const StoryCreateScreen = lazy(() => import('@/screens/stories/StoryCreateScreen'));
+// Тик. 1797139687: просмотрщик кадров в отдельном подокне (десктоп).
+const StoryViewerWindow = lazy(() => import('@/screens/stories/StoryViewerWindow'));
 const PollScreen = lazy(() => import('@/screens/polls/PollScreen'));
 const KnowledgeScreen = lazy(() => import('@/screens/knowledge/KnowledgeScreen').then((m) => ({ default: m.KnowledgeScreen })));
 const KnowledgePageScreen = lazy(() => import('@/screens/knowledge/KnowledgePageScreen').then((m) => ({ default: m.KnowledgePageScreen })));
@@ -492,6 +494,21 @@ export const router = createHashRouter([
           <PageChrome title="Истории">
             <StoriesScreen />
           </PageChrome>
+        </Suspense>
+      </ErrorBoundary>
+    ),
+  },
+
+  // Тик. 1797139687 (подзадача 4): просмотрщик кадров в ОТДЕЛЬНОМ подокне.
+  // Публичный (гость видит): подокно открывается через window.open с
+  // `#/story-view?story=<id>`; каркас PageChrome здесь не нужен — подокно
+  // целиком occupied просмотрщиком.
+  {
+    path: '/story-view',
+    element: (
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingFallback />}>
+          <StoryViewerWindow />
         </Suspense>
       </ErrorBoundary>
     ),

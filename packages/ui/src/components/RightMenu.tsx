@@ -26,10 +26,10 @@
 // Как TopbarMenu НЕ зависит от react-router: onNavigate для SPA / location.href.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useUIStore, SUPPORTED_LANGUAGES, type Language } from '../store/uiStore';
 import { useI18n } from '../providers/I18nProvider';
 import { rightMenuTargetsForHost } from './ecosystem';
 import { ThemePickerGrid } from './ThemePickerGrid';
+import { LanguagePickerGrid } from './LanguagePickerGrid';
 import type { TranslationKey } from '@balloo/shared';
 import { pluralKeyFor } from '@balloo/shared';
 
@@ -195,8 +195,6 @@ export function RightMenu({
   const legal = legalItems ?? hostDefaults.legal;
   const about = aboutItems ?? hostDefaults.aboutUs;
   const guest = guestActions ?? hostDefaults.guest;
-  const language = useUIStore((s) => s.language);
-  const setLanguage = useUIStore((s) => s.setLanguage);
 
   const { open, setOpen, rootRef } = usePanelBehavior();
   const [submenu, setSubmenu] = useState<SubmenuKey>(null);
@@ -258,19 +256,10 @@ export function RightMenu({
           <span className="right-menu__item-chevron">{submenu === 'lang' ? '▴' : '▾'}</span>
         </div>
         <div className={`right-menu__submenu${submenu === 'lang' ? ' right-menu__submenu--open' : ''}`}>
-          {SUPPORTED_LANGUAGES.map((l) => (
-            <div
-              key={l.code}
-              className={`right-menu__subitem${language === l.code ? ' right-menu__subitem--active' : ''}`}
-              role="menuitemradio"
-              aria-checked={language === l.code}
-              tabIndex={open && submenu === 'lang' ? 0 : -1}
-              onClick={() => setLanguage(l.code as Language)}
-            >
-              <span>{l.nativeName}</span>
-              <span className="right-menu__subitem-check">{language === l.code ? '✓' : ''}</span>
-            </div>
-          ))}
+          {/* Сетка 4×4 вместо списка строк (тик. 1797273600): выбор языка
+              выглядит одинаково во всех местах. Переключение — тот же
+              setLanguage из общего стора (внутри LanguagePickerGrid). */}
+          <LanguagePickerGrid compact onSelect={() => setSubmenu(null)} />
         </div>
 
         {/* Тема */}

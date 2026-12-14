@@ -84,10 +84,63 @@ function createWindow(): void {
     }
   });
 
-  // Open external links in browser
+  // Open external links in browser.
+  // Тик. 1797139687 (подзадача 4, решение владельца 14.12.2026): «просмотрщик
+  // в отдельном подокне для не мобильных». Ссылки `#/story-view?story=<id>`
+  // открываются НЕ во внешнем браузере, а в дочернем окне-подокне.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isStoryViewerUrl(url)) {
+      openStoryViewerWindow(url);
+      return { action: 'deny' };
+    }
     shell.openExternal(url);
     return { action: 'deny' };
+  });
+}
+
+// --- Тик. 1797139687: подокно просмотрщика кадров ---
+
+/** Ссылка просмотрщика кадров: `…#/story-view?story=<id>`. */
+function isStoryViewerUrl(url: string): boolean {
+  try {
+    return /#\/story-view(\?|$)/.test(url);
+  } catch {
+    return false;
+  }
+}
+
+function appUrlWithHash(hash: string): string {
+  if (process.env.VITE_DEV_SERVER_URL) {
+    return `${process.env.VITE_DEV_SERVER_URL.replace(/\/$/, '')}/${hash}`;
+  }
+  return `file://${path.join(__dirname, '../dist-renderer/index.html')}${hash}`;
+}
+
+/** Дочернее окно-подокно с просмотрщиком кадров (не модальное, своё в bounds). */
+function openStoryViewerWindow(url: string): void {
+  const hashIndex = url.indexOf('#/story-view');
+  const hash = hashIndex >= 0 ? url.slice(hashIndex) : '#/story-view';
+  const child = new BrowserWindow({
+    width: 560,
+    height: 860,
+    minWidth: 380,
+    minHeight: 560,
+    parent: mainWindow ?? undefined,
+    title: 'Balloo — история',
+    show: false,
+    icon: getAssetPath('icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  child.loadURL(appUrlWithHash(hash));
+  child.once('ready-to-show', () => child.show());
+  // Подокно живёт само по себе: закрытие не должно прятать главное окно в трей.
+  child.on('closed', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.focus();
   });
 }
 

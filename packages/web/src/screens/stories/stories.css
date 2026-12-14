@@ -1,4 +1,25 @@
 /* ===== Stories Screen — layout & scroll (T7, тик. 1795859968) ===== */
+/*
+ * Дизайн-слой концепции 13.12.2026 (РЕШЕНИЯ_ВЛАДЕЛЬЦА §29, тик. 1797140105,
+ * подзадача 5). Эталон: mockups/assets/common.css («Stories Tray + Viewer»),
+ * mockups/balloo-su/stories.md.
+ *
+ * Токены (`--octagon-clip-stories`, `--story-gradient`) объявлены в
+ * styles/themes.css: геометрия — в `:root`, градиент — per-тема (dark/light/
+ * russian/ural).
+ */
+
+@keyframes story-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
 
 /*
  * Корневой контейнер экрана историй.
@@ -35,27 +56,25 @@
   align-items: flex-start;
 }
 
-/* Story circle */
-.story-circle {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  min-width: 72px;
-  flex-shrink: 0;
-}
-
+/* Story circle.
+ * Ринг = переливающийся градиент (непросмотренные) либо серый (просмотренные).
+ * Геометрия — `--octagon-clip-stories` (НЕ `--octagon-clip`: тот для аватаров
+ * пользователей). Обводка сделана «подложкой с padding»: внутренний блок
+ * закрывает центр, остаётся рамка 3px. */
 .story-circle__ring {
-  width: 64px;
-  height: 64px;
-  clip-path: var(--octagon-clip);
+  width: 68px;
+  height: 68px;
+  padding: 3px;
+  clip-path: var(--octagon-clip-stories);
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
-  background: var(--accent);
+  background: var(--story-gradient);
+  background-size: 300% 300%;
+  animation: story-shimmer 4s ease infinite;
   transition: opacity 0.15s;
+  flex-shrink: 0;
 }
 
 .story-circle__ring:hover {
@@ -63,26 +82,43 @@
 }
 
 .story-circle__ring--viewed {
-  background: var(--bg-tertiary);
-  opacity: 0.6;
+  background: var(--border-strong);
+  animation: none;
 }
 
 .story-circle__ring--add {
-  background: var(--accent);
+  background: var(--story-gradient);
 }
 
+/* Внутренняя часть ринга — сама аватарка (закрывает центр, оставляя рамку) */
 .story-circle__avatar {
   width: 100%;
   height: 100%;
+  clip-path: var(--octagon-clip-stories);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  background: var(--bg-tertiary);
+}
+
+/* Аватар внутри ринга растягивается на всю внутреннюю область */
+.story-circle__avatar .avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.story-circle__avatar .avatar__inner,
+.story-circle__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .story-circle__add {
   font-size: 24px;
   font-weight: 700;
-  color: #fff;
+  color: var(--accent);
   line-height: 1;
 }
 
@@ -111,6 +147,294 @@
   .stories-screen {
     padding: 24px 16px;
     gap: 16px;
+  }
+}
+
+/*
+ * =========================================================================
+ *  Просмотрщик историй — полноэкранный оверлей (mockups/balloo-su/stories.md:
+ *  «StoryViewer (полноэкранный оверлей, доступен без авторизации)»).
+ *
+ *  ДО (дефект дизайна, тик. 1797140105 п.5): у классов `.story-viewer*` не
+ *  было ни одного правила — оверлей рендерился обычным блоком внутри
+ *  `.stories-screen`, то есть не закрывал экран, а вставал в ленту.
+ * =========================================================================
+ */
+
+.story-viewer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: #000;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Отдельное подокно просмотрщика (тик. 1797139687, решение владельца:
+   «просмотрщик в отдельном подокне для не мобильных»). В подокне оверлей и
+   есть весь документ: прокрутка внутри сцены, кадр не выходит за высоту окна. */
+.story-viewer-overlay--window {
+  position: absolute;
+  overflow: hidden;
+}
+
+/* Прогресс-бары — по КАДРАМ текущей истории */
+.story-viewer__progress {
+  display: flex;
+  gap: 4px;
+  padding: 12px 16px 8px;
+}
+
+.story-viewer__progress-bar {
+  flex: 1;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+.story-viewer__progress-fill {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  background: var(--story-gradient);
+  background-size: 300% 300%;
+  animation: story-shimmer 3s ease infinite;
+  transition: width 0.1s linear;
+}
+
+.story-viewer__progress-fill--done {
+  width: 100%;
+}
+
+/* Хедер: аватар (октагон) + имя + время + закрыть */
+.story-viewer__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 12px;
+}
+
+.story-viewer__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Аватар автора в хедере: октагон с градиентным рингом (как в макете) */
+.story-viewer__avatar {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  clip-path: var(--octagon-clip-stories);
+  background: var(--story-gradient);
+  background-size: 300% 300%;
+  animation: story-shimmer 4s ease infinite;
+  flex-shrink: 0;
+}
+
+.story-viewer__avatar-inner {
+  width: 100%;
+  height: 100%;
+  clip-path: var(--octagon-clip-stories);
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.story-viewer__avatar-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-viewer__user-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: #fff;
+}
+
+.story-viewer__user-time {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.story-viewer__close {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  color: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Счётчик кадров в хедере просмотрщика (тик. 1797139687) */
+.story-viewer__counter {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Сцена: кадр по центру, поверх — зоны навигации */
+.story-viewer__content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.story-viewer__media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Зоны ‹ › (десктоп): левые 30% — назад, правые 30% — вперёд */
+.story-viewer__tap-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  z-index: 2;
+}
+
+.story-viewer__tap-zone--left {
+  left: 0;
+  justify-content: flex-start;
+  padding-left: 12px;
+}
+
+.story-viewer__tap-zone--right {
+  right: 0;
+  justify-content: flex-end;
+  padding-right: 12px;
+}
+
+.story-viewer__tap-zone::before {
+  content: '';
+  font-size: 32px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.story-viewer__tap-zone--left::before {
+  content: '‹';
+}
+
+.story-viewer__tap-zone--right::before {
+  content: '›';
+}
+
+/* Футер просмотрщика: счётчик просмотров и номер кадра */
+.story-viewer__footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px 16px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 13px;
+}
+
+/* --- Кадр: квадратная основа + вложения под кадром --- */
+
+.story-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Основа кадра — СТРОГО квадрат (концепция: «квадратный формат») */
+.story-frame__base {
+  position: relative;
+  width: min(92vw, 62vh);
+  aspect-ratio: 1 / 1;
+  background: #000;
+  overflow: hidden;
+}
+
+.story-frame__media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-frame__music-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+/* Текст кадра — ПОД кадром (не поверх), контрастная пара цвет/фон */
+.story-frame__text {
+  padding: 10px 18px;
+  max-width: min(92vw, 62vh);
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+/* Вложения кадра: контакт / ссылка / групповой чат */
+.story-frame__attachments {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.story-frame__attach {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 13px;
+  padding: 6px 12px;
+  text-decoration: none;
+  border: none;
+}
+
+a.story-frame__attach:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+/* Мобильный просмотрщик — на весь экран, без горизонтальных полей */
+@media (max-width: 768px) {
+  .story-viewer__progress {
+    padding: 10px 12px 6px;
+  }
+  .story-viewer__header {
+    padding: 6px 12px 10px;
+  }
+  .story-frame__base,
+  .story-frame__text {
+    width: min(96vw, 58vh);
+    max-width: min(96vw, 58vh);
   }
 }
 

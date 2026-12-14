@@ -32,16 +32,23 @@ export type { FooterLink } from './components/Footer';
 export {
   isBallooProdHost,
   mainSiteUrl,
+  donateUrl,
   topbarItemsForHost,
   rightMenuTargetsForHost,
   footerLinksForHost,
   SPA_TOPBAR_ITEMS,
 } from './components/ecosystem';
 export { ThemeSwitcher } from './components/ThemeSwitcher';
-// Сетка тем 3×3 — единый UI выбора темы (тик. 1796969460)
-export { ThemePickerGrid, THEME_CELLS } from './components/ThemePickerGrid';
+// Сетка тем 4×4 — единый UI выбора темы (тик. 1796969460, 4×4 — 1797273700)
+export { ThemePickerGrid, THEME_CELLS, THEME_SOON_CELLS } from './components/ThemePickerGrid';
 export type { ThemePickerGridProps, ThemeCell } from './components/ThemePickerGrid';
+// Призыв поддержать разработку донатом (окна селекторов темы/языка, тик. 1797273700)
+export { DonateHint } from './components/DonateHint';
+export type { DonateHintProps } from './components/DonateHint';
 export { LanguageSwitcher } from './components/LanguageSwitcher';
+// Сетка языка 4×4 — единый UI выбора языка во всех местах (тик. 1797273600)
+export { LanguagePickerGrid } from './components/LanguagePickerGrid';
+export type { LanguagePickerGridProps } from './components/LanguagePickerGrid';
 export { RightMenu, PrivateRightMenu } from './components/RightMenu';
 export { DEFAULT_ABOUT_ITEMS } from './components/RightMenu';
 export type {

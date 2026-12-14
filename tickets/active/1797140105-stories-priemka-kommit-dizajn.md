@@ -43,8 +43,9 @@
 - [x] 4. Коммит (по явной команде владельца): `fix(stories): …` — одна задача =
       один коммит; после коммита — строка в «Прогрессе сессий» DBG-тикета
       (хэш коммита)
-- [ ] 5. Дизайн раздела историй по концепции (владелец: «дизайн исправим после
-      того как исправишь концепцию» — старт после приёмки)
+- [x] 5. Дизайн раздела историй по концепции (владелец: «дизайн исправим после
+      того как исправишь концепцию» — старт после приёмки) — выполнено
+      13.12.2026, см. «Прогресс сессий» сессия 4
 - [ ] 6. Закрытие: DBG-тикет → `Done/2026-ММ-ДД/` с доказательством; хвост
       mobile/desktop остаётся в `active/`
 
@@ -157,6 +158,49 @@
 - Дебаг-тикет каркаса перенесён в `Done/2026-12-13/DBG___-web-chrome-scroll-regress.md`.
 - Подзадача 3 закрыта. Осталось: подзадача 5 (дизайн историй — старт по
   команде владельца) и подзадача 6 (закрытие этого тикета после дизайна).
+
+### 13.12.2026 — сессия 4 (подзадача 5: дизайн раздела историй)
+
+Сделано (эталон — `mockups/assets/common.css` «Stories Tray + Viewer»,
+`mockups/balloo-su/stories.md`):
+
+1. **Токены** (`styles/themes.css`): `--octagon-clip-stories` (геометрия —
+   `:root`, НЕ заменяет `--octagon-clip`); `--story-gradient` per-тема —
+   dark/light/russian (из макета) + ural (медь/малахит, под палитру темы).
+2. **Лента кружков** (`stories.css`): ринг = октагон `--octagon-clip-stories` +
+   переливающийся градиент с анимацией `story-shimmer` (непросмотренные),
+   серый `--border-strong` без анимации (просмотренные) — как в макете.
+   Дублирующее старое правило (64px/`--octagon-clip`/`--accent`) удалено.
+3. **Просмотрщик**: у `.story-viewer*` ДО не было ни одного CSS-правила —
+   оверлей рендерился блоком в потоке ленты. Добавлен полноэкранный оверлей
+   (`position:fixed; inset:0; z-index:1100`), прогресс-бары с градиентом,
+   хедер с октагон-аватаром и градиентным рингом, стрелки ‹ › в зонах 30%,
+   футер. Разметка `StoriesScreen.tsx` переведена с inline-стилей на классы
+   (`.story-frame*`, `.story-viewer__avatar*`).
+4. **Тексты под концепцию**: `StoriesInfoModal` («Что это?») и
+   `StoriesEmptyState` переписаны — убрана старая концепция (аудитория,
+   «виден контактам 24 часа», реакции); добавлены кадры 1–5, вложения,
+   общедоступность, MVP2-метки (3/5 баллов).
+
+Новый скрипт проверки: `scripts/stories-design-check.cjs` — 4 темы, проверяет
+токены, ринг (клип+градиент+анимация), полноэкранный оверлей, квадрат кадра,
+текст под кадром. Скриншоты → `scripts/stories-design-shots/`.
+
+Проверки:
+- `node scripts/stories-design-check.cjs` → **4/4 тем PASS**
+  (ринг: клип=да градиент=да анимация=story-shimmer; viewer: fixed z=1100
+  full=true; кадр 558×558 квадрат=true; текст_под_кадром=true);
+- `pnpm --filter @balloo/web exec tsc --noEmit` → EXIT 0 (попутно исправлен
+  TS2488 в `NotFoundScreen.test.tsx` — `.find()` может вернуть undefined);
+- `pnpm --filter @balloo/web exec vitest run` → **79 файлов, 629 passed, 0 failed**;
+- `pnpm --filter @balloo/web exec vite build` → «✓ built in 9.67s», EXIT 0.
+
+Файлы: `packages/web/src/styles/themes.css`,
+`packages/web/src/screens/stories/{stories.css,StoriesScreen,StoriesInfoModal,
+StoriesEmptyState}.tsx(x)`, `scripts/stories-design-check.cjs`,
+`packages/web/src/__tests__/screens/NotFoundScreen.test.tsx`.
+
+Осталось: приёмка дизайна владельцем; коммит/деплой по команде; подзадача 6.
 
 ## Результат
 

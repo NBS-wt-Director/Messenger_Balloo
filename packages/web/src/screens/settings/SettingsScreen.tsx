@@ -3,7 +3,7 @@
 // Переиспользует: NotificationSettingsScreen, PrivacySettingsScreen, BlockedUsersScreen
 
 import { useEffect, useState } from 'react';
-import { ThemePickerGrid } from '@balloo/ui';
+import { ThemePickerGrid, LanguagePickerGrid } from '@balloo/ui';
 import NotificationSettingsScreen from './NotificationSettingsScreen';
 import PrivacySettingsScreen from './PrivacySettingsScreen';
 import BlockedUsersScreen from './BlockedUsersScreen';
@@ -88,14 +88,10 @@ function LanguageSettingsScreen() {
           20 языков: 3 группы — Русские, Дружественные, Остальные
         </p>
 
+        {/* Сетка 4×4 из @balloo/ui (тик. 1797273600) вместо мёртвого select:
+            выбор языка одинаков во всех местах и сразу переключает интерфейс. */}
         <div className="form-group" style={{ marginBottom: 0 }}>
-          <select className="form-select form-select--lg">
-            {languages.map(lang => (
-              <option key={lang.code} value={lang.code}>
-                {lang.flag} {lang.name}
-              </option>
-            ))}
-          </select>
+          <LanguagePickerGrid compact />
         </div>
       </div>
 

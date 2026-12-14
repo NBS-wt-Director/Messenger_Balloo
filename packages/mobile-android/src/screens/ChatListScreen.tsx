@@ -160,9 +160,16 @@ export default function ChatListScreen({ navigation }: ChatListScreenProps) {
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.bgSecondary, borderBottomColor: colors.border }]}>
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Чаты</Text>
-        <TouchableOpacity onPress={handleNewChat}>
-          <Text style={[styles.headerAction, { color: colors.accent }]}>✏</Text>
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          {/* Тик. 1797139687: раньше на экран «Истории» в mobile не было ни одной
+              точки входа — экран был зарегистрирован, но недостижим. */}
+          <TouchableOpacity onPress={() => navigation.navigate('Stories')} testID="stories-entry">
+            <Text style={[styles.headerAction, { color: colors.accent }]}>📷</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleNewChat}>
+            <Text style={[styles.headerAction, { color: colors.accent }]}>✏</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Chat list */}
@@ -205,6 +212,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   headerTitle: { fontSize: 20, fontWeight: '800' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   headerAction: { fontSize: 20 },
   chatItem: {
     flexDirection: 'row',

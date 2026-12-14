@@ -50,6 +50,9 @@ export type AuthStackParamList = {
   Register: undefined;
   TwoFactor: undefined;
   ResetPassword: undefined;
+  // Тик. 1797139687 (подзадача 5): истории публичны — гость смотрит ленту
+  // без входа (серверные GET /api/stories* идут с optionalAuth).
+  Stories: undefined;
 };
 
 export type MainStackParamList = {
@@ -97,6 +100,9 @@ function AuthNavigator() {
       <AuthStack.Screen name="Register" component={RegisterScreen} />
       <AuthStack.Screen name="TwoFactor" component={TwoFactorScreen} />
       <AuthStack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+      {/* Гостевой просмотр историй (тик. 1797139687): тот же экран, что и в
+          MainStack, но доступен без авторизации. */}
+      <AuthStack.Screen name="Stories" component={StoriesScreen} />
     </AuthStack.Navigator>
   );
 }

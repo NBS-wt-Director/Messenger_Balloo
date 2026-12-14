@@ -126,7 +126,15 @@ export type TranslationKey =
   | 'menu.themeUral'
   | 'menu.moreThemes'
   | 'menu.themeSoon'
-  | 'menu.themeSoonHint'
+  // --- Сетка тем 4×4 (тик. 1797273700) ---
+  | 'menu.themesSoonText'
+  | 'menu.supportDevelopment'
+  // --- Сетка языка 4×4 (тик. 1797273600) ---
+  | 'menu.langWhatIs'
+  | 'menu.langWhatIsText'
+  | 'menu.langPartial'
+  | 'menu.langBack'
+  | 'menu.langForward'
   | 'menu.profile'
   | 'menu.settings'
   | 'menu.accounts'
@@ -171,6 +179,8 @@ export type TranslationKey =
   | 'input.videoSwitchHint'
   | 'input.more'
   | 'input.moreSoon'
+  // --- Сетка ввода 4×4 (тик. 1797273800) ---
+  | 'input.soon'
   | 'input.placeholder'
   // --- Отложенные сообщения (тик. 1796027870 C7) ---
   | 'scheduled.title'
@@ -1252,6 +1262,13 @@ export const translations: Translations = {
     hi: 'उनन्नत संदेश सुवidhaएँ — रिकाश में',
     be: 'Пашыраныя магчымасці паведамленняў — у распрацоўцы',
     fr: 'Fonctions avancées des messages — bientôt disponibles',
+  },
+  // Сетка ввода 4×4 (тик. 1797273800): подпись «скоро»-ячеек панели отправки.
+  // Локалей две, как у menu.moreThemes: для остальных языков t() отдаёт
+  // английскую форму.
+  'input.soon': {
+    ru: 'Скоро',
+    en: 'Coming soon',
   },
   'input.placeholder': {
     ru: 'Напишите сообщение... (или / для команд)',
@@ -3570,9 +3587,40 @@ export const translations: Translations = {
     ru: 'Скоро',
     en: 'Coming soon',
   },
-  'menu.themeSoonHint': {
-    ru: 'Платные и кастомные темы появятся в следующем обновлении.',
-    en: 'Paid and custom themes are coming in the next update.',
+  // Сетка тем 4×4 (тик. 1797273700, решение владельца 14.12.2026): окно
+  // «Больше тем» — описание того, что появится (популярные динамические темы
+  // и персональные рекомендации) + призыв поддержать разработку. Локалей две,
+  // как у menu.moreThemes: для остальных языков t() отдаёт английскую форму.
+  'menu.themesSoonText': {
+    ru: 'Здесь появятся популярные динамические темы (включая повременную) и персональные рекомендации. Сейчас доступны четыре бесплатные темы.',
+    en: 'Popular dynamic themes (including time-of-day) and personal recommendations will appear here. Four free themes are available now.',
+  },
+  'menu.supportDevelopment': {
+    ru: 'Поддержите разработку донатом — так темы выйдут быстрее',
+    en: 'Support development with a donation — it helps themes ship sooner',
+  },
+  // Сетка языка 4×4 (тик. 1797273600, решение владельца 14.12.2026): кнопка
+  // «Что это?» (ячейки д/е) и прокрутка списка (г/ё). Локалей две, как у
+  // menu.moreThemes: для остальных языков t() отдаёт английскую форму.
+  'menu.langWhatIs': {
+    ru: 'Что это?',
+    en: 'What is this?',
+  },
+  'menu.langWhatIsText': {
+    ru: 'Ячейки 1–9, а–в — 12 языков из 20. Кнопки «г» и «ё» прокручивают список по кругу: все языки закольцованы. Выбери язык — интерфейс сразу переключится.',
+    en: 'Cells 1–9, a–c show 12 of the 20 languages. The «г» and «ё» buttons scroll the list in a ring: all languages wrap around. Pick a language — the interface switches immediately.',
+  },
+  'menu.langPartial': {
+    ru: 'Переводы пока не полные',
+    en: 'Translations are incomplete',
+  },
+  'menu.langBack': {
+    ru: 'Прокрутить список назад',
+    en: 'Scroll the list back',
+  },
+  'menu.langForward': {
+    ru: 'Прокрутить список вперёд',
+    en: 'Scroll the list forward',
   },
   // Пункты секции «Аккаунт» в правом меню (RightMenu). Русские формы — по эталону
   // макета (common.js «Профиль»/«Настройки»; accounts.md §3 «Аккаунты»).

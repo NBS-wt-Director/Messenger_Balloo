@@ -1,32 +1,43 @@
-// MessageInput — панель ввода (тик. 1796027870 C: поле в 3 строки + сетка 3×3)
+// MessageInput — панель ввода (тик. 1797273800: сетка 4×4 + мобильный слайдер)
 //
-// Раскладка по принятому макету mockups/balloo-su/chats.html:
+// РАСКЛАДКА ВЛАДЕЛЬЦА 14.12.2026 (дословно, см. тикет):
+// «отправить одна кнопка справа снизу на 4 плитки. справа над ней на крайней
+// линии - вложения, смайлики. следующая линия - аудиосообщения,
+// видеосообщения. остальные 8 - то что есть и "скоро" сам расставь».
 //
-//   ┌───────────────────────┬─────┬─────┬─────┐
-//   │                       │ 1 📎│ 2 😊│ 3 ⏱ │
-//   │  textarea (3 строки)  ├─────┼─────┼─────┤
-//   │                       │ 4 🎤│ 5 ↘ │ 6   │
-//   │                       ├─────┤ ОТПР │     │
-//   │                       │ 7 ⋯ │ 8 ↗ │ 9   │
-//   └───────────────────────┴─────┴─────┴─────┘
+//   ┌───────────────────────┬────┬────┬────┬────┐
+//   │                       │ 1 ⏱│ 2 ⋯│ 3 🎤│ 4 📎│
+//   │  textarea (3 строки)  ├────┼────┼────┼────┤
+//   │                       │ 5 ⋯│ 6 ⋯│ 7 🎥│ 8 😊│
+//   │                       ├────┼────┤11 12│
+//   │                       ├────┼────┤    │ ← отправка 2×2
+//   │                       │13 ⋯│14 ⋯┤15 16│
+//   └───────────────────────┴────┴────┴────┴────┘
 //
-//   1 — вложения, 2 — смайлики, 3 — отложенные, 4 — аудиосообщение
-//   (двойной клик переключает на видеосообщение), 7 — «ещё» (неактивна,
-//   задел), 5/6/8/9 — одна кнопка отправки 2×2.
+//   1 — отложенные, 2/5/6/9/10/13/14 — «скоро»-заглушки, 3 — аудиосообщение,
+//   4 — вложения, 7 — видеосообщение, 8 — смайлики, 11/12/15/16 — ОДНА кнопка
+//   отправки 2×2 (справа снизу).
 //
-// Кнопка 🖼 «Фото/видео» убрана: она открывала ту же панель вложений, что и
-// 📎 (тик. 1795560005), а в сетке 3×3 для неё нет ячейки. Кнопка 📊
-// «Интерактив» удалена по решению владельца 30.11.2026 (шаг C8) — единственный
-// быстрый путь к формам вложений теперь slash-команды (:57-63).
+// Аудио и видео — РАЗДЕЛЬНЫЕ кнопки (тик. 1797273800): прежнее переключение
+// двойным кликом (тик. 1796027870 C6) убрано, в сетке для видео есть своя
+// ячейка. Типы вложений (опрос/квиз/списки/персонали/контакт) отдельных
+// кнопок НЕ получают — путь прежний: 📎 панель вложений и slash-команды.
+//
+// МОБИЛЬНЫЕ (≤600px) — другая вёрстка: отправка справа на высоту поля ввода
+// + кнопок, слева — ТЕ ЖЕ 12 кнопок листаемым слайдером (без кнопок
+// переключения). Активные кнопки — к правому краю, по умолчанию слайдер
+// открыт на правом краю; затухание у края показывает, что можно листать.
+//
+// Кнопка 🖼 «Фото/видео» убрана (тик. 1795560005), 📊 «Интерактив» — по
+// решению владельца 30.11.2026 (шаг C8): быстрый путь к формам вложений —
+// slash-команды (:57-63 ниже).
 //
 // Стили — packages/web/src/styles/chat.css (.input-area--grid, .input-area__pad).
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useI18n } from '@/components/providers/I18nProvider';
 
-export type RecordingMode = 'audio' | 'video';
-
-interface MessageInputProps {
+export interface MessageInputProps {
   onSend: (content: string, type: string) => void;
   /** открытие панели вложений (тик. 1792124253) */
   onAttachClick?: () => void;
@@ -53,8 +64,46 @@ interface MessageInputProps {
    * форму вложения. Без обработчика — прежнее поведение (отправка текстом).
    */
   onSlashCommand?: (cmd: string) => void;
-  /** Шаг C7: сколько отложенных на этот чат — бейдж на ячейке 3. */
+  /** Шаг C7: сколько отложенных на этот чат — бейдж на ячейке 1. */
   scheduledCount?: number;
+}
+
+/**
+ * Ячейки панели (порядок = DOM = порядок на мобильном слайдере).
+ * `cell` — номер ячейки в сетке 4×4 (нумерация владельца, 1…16).
+ *
+ * Порядок для мобильного слайдера: «скоро»-заглушки слева, активные кнопки —
+ * к правому краю (решение владельца: «что уже есть - к правому краю»).
+ */
+type PadAction = 'scheduled' | 'soon' | 'voice' | 'attach' | 'video' | 'emoji' | 'more';
+
+interface PadCellDef {
+  action: PadAction;
+  cell: number;
+}
+
+export const INPUT_PAD_CELLS: PadCellDef[] = [
+  { action: 'soon', cell: 5 },
+  { action: 'soon', cell: 6 },
+  { action: 'soon', cell: 9 },
+  { action: 'soon', cell: 10 },
+  { action: 'soon', cell: 13 },
+  { action: 'soon', cell: 14 },
+  { action: 'more', cell: 2 },
+  { action: 'scheduled', cell: 1 },
+  { action: 'video', cell: 7 },
+  { action: 'voice', cell: 3 },
+  { action: 'emoji', cell: 8 },
+  { action: 'attach', cell: 4 },
+];
+
+/**
+ * Позиция ячейки в сетке 4×4: колонка/строка по номеру (1…16).
+ * Колонки сдвинуты на +1: первая колонка `.input-area__grid` — поле ввода,
+ * сетка кнопок живёт в колонках 2…5.
+ */
+function cellPosition(cell: number): { gridColumn: number; gridRow: number } {
+  return { gridColumn: ((cell - 1) % 4) + 2, gridRow: Math.ceil(cell / 4) };
 }
 
 /**
@@ -88,20 +137,56 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   const [content, setContent] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [showSlashHint, setShowSlashHint] = useState(false);
-  const [recMode, setRecMode] = useState<RecordingMode>('audio');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
+  const padRef = useRef<HTMLDivElement>(null);
+
+  // Мобильный слайдер (тик. 1797273800): затухание у того края, за которым
+  // ещё есть кнопки. На десктопе .input-area__pad — display:contents (нет
+  // собственного бокса), прокрутки нет → затухания нет.
+  const [padFade, setPadFade] = useState<'none' | 'left' | 'right'>('none');
+
+  const syncPadFade = useCallback(() => {
+    const el = padRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    if (max <= 4) {
+      setPadFade('none');
+      return;
+    }
+    const atLeft = el.scrollLeft <= 4;
+    const atRight = el.scrollLeft >= max - 4;
+    if (atLeft) setPadFade('right');
+    else if (atRight) setPadFade('left');
+    else setPadFade('none');
+  }, []);
+
+  // «По умолчанию открыт правый край»: активные кнопки видны сразу.
+  useEffect(() => {
+    const el = padRef.current;
+    if (!el) return;
+    el.scrollLeft = el.scrollWidth;
+    syncPadFade();
+    el.addEventListener('scroll', syncPadFade, { passive: true });
+    window.addEventListener('resize', syncPadFade);
+    return () => {
+      el.removeEventListener('scroll', syncPadFade);
+      window.removeEventListener('resize', syncPadFade);
+    };
+  }, [syncPadFade]);
 
   // Эмодзи-панель — тот же набор, что в макете (A1.1)
   const emojis = ['😀', '😂', '🥰', '😍', '🤩', '😎', '🤔', '😢', '😡', '🤮', '👍', '👎', '❤', '🔥', '🎉', '💯', '✅', '❌', '⭐', '👋', '🙏', '💪', '🤝', '🚀'];
 
-  // Auto-resize textarea: не ниже 3 строк, потолок MAX_HEIGHT (шаг C2)
+  // Auto-resize textarea: не ниже 3 строк, потолок MAX_HEIGHT (шаг C2).
+  // Высота задаётся через minHeight, а не height: на десктопе поле растянуто
+  // по высоте сетки 4×4 (height: 100% в chat.css), на мобильном — по контенту.
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
+    el.style.minHeight = '';
     const next = Math.min(el.scrollHeight, MAX_HEIGHT);
-    el.style.height = Math.max(next, LINE_PX * MIN_LINES) + 'px';
+    el.style.minHeight = Math.max(next, LINE_PX * MIN_LINES) + 'px';
   }, [content]);
 
   // Закрытие панелей по клику вне
@@ -172,44 +257,15 @@ export const MessageInput: React.FC<MessageInputProps> = ({
     textareaRef.current?.focus();
   };
 
-  /** Ячейка 4: двойной клик переключает аудио ↔ видео. */
-  const handleModeToggle = useCallback(() => {
-    setRecMode((m) => (m === 'audio' ? 'video' : 'audio'));
-  }, []);
+  // Тик. 1797273800: аудио и видео — РАЗДЕЛЬНЫЕ кнопки, двойной клик-
+  // переключение (тик. 1796027870 C6) больше не нужно.
+  const handleVoiceClick = useCallback(() => {
+    onVoiceClick?.();
+  }, [onVoiceClick]);
 
-  /**
-   * Ячейка 4: одиночный клик запускает запись в текущем режиме.
-   * Таймер нужен, чтобы двойной клик (смена режима) не открыл модалку записи.
-   */
-  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (clickTimer.current) clearTimeout(clickTimer.current);
-    },
-    []
-  );
-
-  const handleRecordClick = useCallback(() => {
-    if (clickTimer.current) return;
-    clickTimer.current = setTimeout(() => {
-      clickTimer.current = null;
-      if (recMode === 'video') onVideoClick?.();
-      else onVoiceClick?.();
-    }, 240);
-  }, [recMode, onVoiceClick, onVideoClick]);
-
-  const handleRecordDoubleClick = useCallback(() => {
-    if (clickTimer.current) {
-      clearTimeout(clickTimer.current);
-      clickTimer.current = null;
-    }
-    handleModeToggle();
-  }, [handleModeToggle]);
-
-  const recTitle =
-    recMode === 'video'
-      ? `${t('input.video')} · ${t('input.videoSwitchHint')}`
-      : `${t('input.voice')} · ${t('input.voiceSwitchHint')}`;
+  const handleVideoClick = useCallback(() => {
+    onVideoClick?.();
+  }, [onVideoClick]);
 
   return (
     <div ref={areaRef} className="input-area input-area--grid" style={{ position: 'relative' }}>
@@ -256,74 +312,137 @@ export const MessageInput: React.FC<MessageInputProps> = ({
           />
         </div>
 
-        <div className="input-area__pad" data-testid="input-pad">
-          {/* 1 — вложения */}
-          <button
-            className="input-area__btn"
-            data-testid="attach-btn"
-            title={t('input.attach')}
-            onClick={() => onAttachClick?.()}
-          >
-            📎
-          </button>
-
-          {/* 2 — смайлики */}
-          <button
-            className="input-area__btn"
-            data-testid="emoji-btn"
-            title={t('input.emoji')}
-            onClick={() => setShowEmoji(!showEmoji)}
-          >
-            {isTyping ? '⏳' : '😊'}
-          </button>
-
-          {/* 3 — отложенные сообщения (шаг C7) */}
-          <button
-            className="input-area__btn"
-            data-testid="scheduled-btn"
-            title={t('input.scheduled')}
-            onClick={() => onScheduleClick?.(content)}
-          >
-            ⏱
-            {scheduledCount > 0 && (
-              <span className="input-area__btn-badge" data-testid="scheduled-badge">
-                {scheduledCount > 99 ? '•••' : scheduledCount}
-              </span>
-            )}
-          </button>
-
-          {/* 4 — аудио; двойной клик переключает на видео (шаг C6) */}
-          <button
-            className={`input-area__btn${recMode === 'video' ? ' input-area__btn--video' : ''}`}
-            data-testid="record-btn"
-            data-mode={recMode}
-            title={recTitle}
-            onClick={handleRecordClick}
-            onDoubleClick={handleRecordDoubleClick}
-          >
-            {recMode === 'video' ? '🎥' : '🎤'}
-          </button>
-
-          {/* 7 — «ещё»: неактивная, задел на будущие возможности (шаг C7 UI) */}
-          <button
-            className="input-area__btn input-area__btn--more"
-            data-testid="more-btn"
-            title={`${t('input.more')} — ${t('input.moreSoon')}`}
-            disabled
-          >
-            ⋯
-          </button>
-
-          {/* 5/6/8/9 — отправка (2×2) */}
-          <button
-            className="input-area__btn input-area__btn--send"
-            data-testid="send-btn"
-            title={t('message.send')}
-            onClick={handleSend}
-          >
-            ➤
-          </button>
+        {/* 12 ячеек действий. На десктопе .input-area__pad — сетка 4×4,
+            позиции задаёт cellPosition(); на мобильных тот же DOM становится
+            листаемым слайдером (порядок = DOM = слева «скоро», справа активные). */}
+        <div
+          ref={padRef}
+          className={`input-area__pad${padFade === 'none' ? '' : ` input-area__pad--fade-${padFade}`}`}
+          data-testid="input-pad"
+        >
+          {INPUT_PAD_CELLS.map(({ action, cell }) => {
+            const style = cellPosition(cell);
+            switch (action) {
+              case 'attach':
+                return (
+                  <button
+                    key={cell}
+                    className="input-area__btn"
+                    style={style}
+                    data-testid="attach-btn"
+                    data-cell={cell}
+                    title={t('input.attach')}
+                    onClick={() => onAttachClick?.()}
+                  >
+                    📎
+                  </button>
+                );
+              case 'emoji':
+                return (
+                  <button
+                    key={cell}
+                    className="input-area__btn"
+                    style={style}
+                    data-testid="emoji-btn"
+                    data-cell={cell}
+                    title={t('input.emoji')}
+                    onClick={() => setShowEmoji(!showEmoji)}
+                  >
+                    {isTyping ? '⏳' : '😊'}
+                  </button>
+                );
+              case 'scheduled':
+                return (
+                  <button
+                    key={cell}
+                    className="input-area__btn"
+                    style={style}
+                    data-testid="scheduled-btn"
+                    data-cell={cell}
+                    title={t('input.scheduled')}
+                    onClick={() => onScheduleClick?.(content)}
+                  >
+                    ⏱
+                    {scheduledCount > 0 && (
+                      <span className="input-area__btn-badge" data-testid="scheduled-badge">
+                        {scheduledCount > 99 ? '•••' : scheduledCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              case 'voice':
+                return (
+                  <button
+                    key={cell}
+                    className="input-area__btn"
+                    style={style}
+                    data-testid="voice-btn"
+                    data-cell={cell}
+                    title={t('input.voice')}
+                    onClick={handleVoiceClick}
+                  >
+                    🎤
+                  </button>
+                );
+              case 'video':
+                return (
+                  <button
+                    key={cell}
+                    className="input-area__btn input-area__btn--video"
+                    style={style}
+                    data-testid="video-btn"
+                    data-cell={cell}
+                    title={t('input.video')}
+                    onClick={handleVideoClick}
+                  >
+                    🎥
+                  </button>
+                );
+              case 'more':
+                return (
+                  <button
+                    key={cell}
+                    className="input-area__btn input-area__btn--more"
+                    style={style}
+                    data-testid="more-btn"
+                    data-cell={cell}
+                    title={`${t('input.more')} — ${t('input.moreSoon')}`}
+                    disabled
+                  >
+                    ⋯
+                  </button>
+                );
+              default:
+                // «скоро»-заглушка: серая, неактивна (решение владельца —
+                // расстановку свободных ячеек оставить на усмотрение).
+                return (
+                  <button
+                    key={cell}
+                    className="input-area__btn input-area__btn--soon"
+                    style={style}
+                    data-testid={`soon-btn-${cell}`}
+                    data-cell={cell}
+                    title={t('input.soon')}
+                    disabled
+                    aria-disabled="true"
+                  >
+                    ⋯
+                  </button>
+                );
+            }
+          })}
         </div>
+
+        {/* Отправка — ОДНА кнопка: на десктопе 2×2 справа снизу (ячейки
+            11/12/15/16), на мобильных — справа на высоту поля + кнопок. */}
+        <button
+          className="input-area__btn input-area__btn--send"
+          data-testid="send-btn"
+          title={t('message.send')}
+          onClick={handleSend}
+        >
+          ➤
+        </button>
       </div>
     </div>
   );

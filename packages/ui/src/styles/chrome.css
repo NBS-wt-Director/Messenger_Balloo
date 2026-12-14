@@ -245,19 +245,38 @@ body {
   display: none;
 }
 
+/* Выпадашка языка (тик. 1797273600, мобильная правка — 1797273700).
+   Внутри — сетка 4×4 (LanguagePickerGrid): 4 колонки ячеек требуют ширины,
+   поэтому на десктопе min-width 280px от правого края триггера. На узких
+   экранах (≤600px) выпадашка растягивается от края до края под шапкой:
+   иначе её левый край вылезает за вьюпорт (кнопка стоит не у самого края —
+   рядом 🐞 и аватарка). top:56px — высота шапки; у .topbar есть
+   backdrop-filter, поэтому fixed отсчитывается от шапки (как у .right-menu). */
+.lang-switcher__dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  padding: 8px;
+  min-width: 280px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  z-index: 1000;
+}
+
 /* ThemeSwitcher: базовые размеры кнопок (мобильные уменьшаются в @media ниже) */
 .theme-switcher__btn {
   padding: 6px 8px;
   font-size: 14px;
 }
 
-/* ---------- Сетка тем 3×3 (тик. 1796969460) ----------
-   Раскладка: 1 Светлая, 2 Тёмная, 3 неактивная (mvp2), 4 Наша, 7 Уральская,
-   5/6/8/9 — одна кнопка «Больше тем». Позиции ячеек задаёт компонент
-   (grid-column/grid-row инлайном), здесь — только внешний вид. */
+/* ---------- Сетка тем 4×4 (тик. 1797273700) ----------
+   Раскладка: 1/2/5/6 — активные темы; 3/4/7/8/9/а/г/д — серые «⋯ Скоро»
+   (mvp3); б/в/е/ё — одна кнопка «Больше тем» 2×2. Позиции ячеек задаёт
+   компонент (grid-column/grid-row инлайном), здесь — только внешний вид. */
 .theme-picker {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
 }
@@ -291,9 +310,40 @@ body {
   background: var(--bg-active);
 }
 
-.theme-picker__cell--disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+/* Ячейки «⋯ Скоро» (mvp3): серый фон; по наведению — три точки и подпись. */
+.theme-picker__cell--soon {
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.theme-picker__cell--soon:hover {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+/* Точки и подпись скрыты, пока курсор не на ячейке. */
+.theme-picker__soon-dots,
+.theme-picker__soon-label {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.theme-picker__soon-dots {
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: 2px;
+}
+
+.theme-picker__soon-label {
+  font-size: 10px;
+}
+
+.theme-picker__cell--soon:hover .theme-picker__soon-dots,
+.theme-picker__cell--soon:hover .theme-picker__soon-label,
+.theme-picker__cell--soon:focus-visible .theme-picker__soon-dots,
+.theme-picker__cell--soon:focus-visible .theme-picker__soon-label {
+  opacity: 1;
 }
 
 .theme-picker__cell-icon {
@@ -305,9 +355,10 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* Ячейки 5/6/8/9 — одна большая кнопка «Больше тем». */
+/* Ячейки б/в/е/ё — одна большая кнопка «Больше тем» (2×2). */
 .theme-picker__more {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -347,7 +398,7 @@ body {
   font-size: 13px;
 }
 
-/* Заглушка «Больше тем» (mvp2). Портал в body — как у багрепорта. */
+/* Окно «Больше тем» / «Что это?». Портал в body — как у багрепорта. */
 .theme-picker__backdrop {
   position: fixed;
   inset: 0;
@@ -399,6 +450,126 @@ body {
   margin: 0;
   font-size: 13px;
   color: var(--text-secondary);
+}
+
+/* Призыв поддержать разработку донатом (DonateHint) — общий для окон
+   селекторов темы и языка (тик. 1797273700). */
+.donate-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 0;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 13px;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.donate-hint:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.donate-hint__icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* ---------- Сетка языка 4×4 (тик. 1797273600) ----------
+   Раскладка: строки 1–3 — 12 языковых ячеек (окно из 20 контрактных языков,
+   кольцевая прокрутка); строка 4: г — назад, д/е — одна широкая кнопка
+   «Что это?», ё — вперёд. Позиции ячеек задаёт компонент (grid-column/
+   grid-row инлайном), здесь — только внешний вид. Модалка «Что это?»
+   переиспользует .theme-picker__backdrop/__modal (общие примитивы). */
+.lang-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.lang-picker__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 0;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.lang-picker__cell:hover {
+  border-color: var(--accent);
+}
+
+.lang-picker__cell--active {
+  border-color: var(--accent);
+  background: var(--bg-active);
+}
+
+.lang-picker__cell-label {
+  overflow-wrap: anywhere;
+}
+
+.lang-picker__cell-code {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+
+/* Строка 4: г/ё (прокрутка) и д/е («Что это?») — одна широкая кнопка. */
+.lang-picker__nav,
+.lang-picker__info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 56px;
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 0;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.lang-picker__nav:hover,
+.lang-picker__info:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.lang-picker__info {
+  border-style: dashed;
+}
+
+/* Компактный вид — шапка/подменю: сетка не раздувает topbar. */
+.lang-picker--compact .lang-picker__cell,
+.lang-picker--compact .lang-picker__nav,
+.lang-picker--compact .lang-picker__info {
+  min-height: 42px;
+  padding: 3px;
+  font-size: 10px;
+}
+
+.lang-picker--compact .lang-picker__cell-code {
+  font-size: 8px;
 }
 
 .topbar__menu-btn {
@@ -932,6 +1103,19 @@ body {
 
   .lang-switcher__code {
     display: inline;
+  }
+
+  /* Выпадашка языка — от края до края под шапкой (тик. 1797273700): сетка 4×4
+     шире 280px от кнопки, на узком экране левый край вылезал за вьюпорт. */
+  .lang-switcher__dropdown {
+    position: fixed;
+    top: 56px;
+    left: 8px;
+    right: 8px;
+    margin-top: 0;
+    min-width: 0;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
   }
 
   .theme-switcher__btn {

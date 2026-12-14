@@ -1,38 +1,55 @@
-// ThemePickerGrid — выбор темы сеткой 3×3 (тик. 1796969460, решение владельца
-// 11.12.2026). Раскладка задана владельцем дословно:
+// ThemePickerGrid — выбор темы сеткой 4×4 (тик. 1797273700, решение владельца
+// 14.12.2026). Раскладка задана владельцем дословно:
 //
-//   1 ☀️ Светлая    2 🌙 Тёмная     3 🕐 (неактивна, mvp2)
-//   4 🇷🇺 Наша       5 ⋯             6 ⋯
-//   7 ⛰️ Уральская   8 ⋯             9 ⋯
+//   1 🇷🇺 Наша    2 🌙 Тёмная   3 ⋯ скоро    4 ⋯ повременная (скоро)
+//   5 ☀️ Светлая  6 ⛰️ Урал     7 ⋯ скоро    8 ⋯ скоро
+//   9 ⋯ скоро     а ⋯ скоро    [ б-в-е-ё: «Больше тем» (окно тем) ]
+//   г ⋯ скоро     д ⋯ скоро    [ окно тем ]
 //
-// Ячейки 5/6/8/9 — ОДНА большая кнопка «Больше тем» (иконка «три точки»).
-// До mvp2 она открывает заглушку «Скоро»: платных/кастомных тем ещё нет.
+// 1/2/5/6 — стандартные бесплатные темы (активны). 3/4/7/8 — популярные
+// динамические (неактивны до mvp3; ячейка 4 — «повременная»). 9/а/г/д —
+// персональные рекомендации (mvp3, неактивны). Неактивные ячейки: серый фон,
+// при наведении — «⋯ Скоро». Ячейки б/в/е/ё — ОДНА большая кнопка «Больше
+// тем» 2×2: открывает окно тем (описание того, что появится, + призыв
+// поддержать разработку донатом, DonateHint).
 //
-// API переключения не меняется: клик по ячейке зовёт setTheme из общего стора
-// @balloo/ui (Zustand + cookie balloo-theme). Компонент отвечает только за UI,
-// поэтому его можно ставить и в правом меню, и в настройках, и в профиле.
+// API переключения не меняется: клик по активной ячейке зовёт setTheme из
+// общего стора @balloo/ui (Zustand + cookie balloo-theme). Компонент отвечает
+// только за UI, поэтому его можно ставить и в правом меню, и в настройках,
+// и в профиле.
 
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../providers/I18nProvider';
 import { useUIStore, type Theme } from '../store/uiStore';
+import { DonateHint } from './DonateHint';
 
-/** Ячейка с реальной темой — номер по раскладке владельца. */
+/** Активная (бесплатная) тема — номер по раскладке владельца. */
 export interface ThemeCell {
-  /** Номер ячейки 1…9 (для позиции в сетке и тестов). */
+  /** Номер ячейки 1…16 (для позиции в сетке и тестов). */
   cell: number;
   theme: Theme;
   icon: string;
   labelKey: 'menu.themeLight' | 'menu.themeDark' | 'menu.themeRussian' | 'menu.themeUral';
 }
 
-/** Порядок DOM: 1, 2, 4, 7 — сетка сама разложит по колонкам/строкам. */
+/**
+ * Активные темы — ячейки 1/2/5/6. Порядок DOM не важен: позицию задаёт
+ * grid-column/grid-row инлайном.
+ */
 export const THEME_CELLS: ThemeCell[] = [
-  { cell: 1, theme: 'light', icon: '☀️', labelKey: 'menu.themeLight' },
+  { cell: 1, theme: 'russian', icon: '🇷🇺', labelKey: 'menu.themeRussian' },
   { cell: 2, theme: 'dark', icon: '🌙', labelKey: 'menu.themeDark' },
-  { cell: 4, theme: 'russian', icon: '🇷🇺', labelKey: 'menu.themeRussian' },
-  { cell: 7, theme: 'ural', icon: '⛰️', labelKey: 'menu.themeUral' },
+  { cell: 5, theme: 'light', icon: '☀️', labelKey: 'menu.themeLight' },
+  { cell: 6, theme: 'ural', icon: '⛰️', labelKey: 'menu.themeUral' },
 ];
+
+/**
+ * Неактивные ячейки «⋯ Скоро» (mvp3): 3/4/7/8 — популярные динамические
+ * (4 — повременная), 9/а/г/д — персональные рекомендации.
+ * Нумерация владельца: 9, а=10, б=11, в=12, г=13, д=14, е=15, ё=16.
+ */
+export const THEME_SOON_CELLS: number[] = [3, 4, 7, 8, 9, 10, 13, 14];
 
 export interface ThemePickerGridProps {
   /** Вызывается после переключения темы — чтобы закрыть подменю/модалку. */
@@ -43,9 +60,10 @@ export interface ThemePickerGridProps {
   className?: string;
 }
 
-/** Заглушка модалки «Больше тем» (mvp2). Портал в body — как у багрепорта:
- *  у `.topbar` backdrop-filter делает шапку containing block для fixed. */
-function MoreThemesPlaceholder({ onClose }: { onClose: () => void }) {
+/** Окно «Больше тем» (кнопка б/в/е/ё): что появится + призыв поддержать
+ *  донатом. Портал в body — как у багрепорта и селектора языка: у `.topbar`
+ *  backdrop-filter делает шапку containing block для fixed. */
+function MoreThemesModal({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
 
   useEffect(() => {
@@ -72,19 +90,43 @@ function MoreThemesPlaceholder({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="theme-picker__modal-icon" aria-hidden="true">
-          ⋯
+          🎨
         </div>
         <h3 className="theme-picker__modal-title" id="theme-picker-soon-title">
           {t('menu.moreThemes')}
         </h3>
         <span className="theme-picker__badge">{t('menu.themeSoon')}</span>
-        <p className="theme-picker__modal-text">{t('menu.themeSoonHint')}</p>
+        <p className="theme-picker__modal-text">{t('menu.themesSoonText')}</p>
+        {/* Призыв поддержать разработку донатом — тот же блок, что в окне языка. */}
+        <DonateHint />
         <button type="button" className="btn btn--primary btn--block" onClick={onClose}>
           {t('common.done')}
         </button>
       </div>
     </div>,
     document.body
+  );
+}
+
+/** Ячейка «⋯ Скоро»: серая, при наведении показывает три точки и подпись. */
+function SoonCell({ cell }: { cell: number }) {
+  const { t } = useI18n();
+
+  return (
+    <button
+      type="button"
+      className="theme-picker__cell theme-picker__cell--soon"
+      style={{ gridColumn: ((cell - 1) % 4) + 1, gridRow: Math.ceil(cell / 4) }}
+      disabled
+      aria-disabled="true"
+      title={t('menu.themeSoon')}
+      data-testid={`theme-cell-${cell}`}
+    >
+      <span className="theme-picker__soon-dots" aria-hidden="true">
+        ⋯
+      </span>
+      <span className="theme-picker__soon-label">{t('menu.themeSoon')}</span>
+    </button>
   );
 }
 
@@ -113,7 +155,7 @@ export function ThemePickerGrid({ onSelect, compact = false, className }: ThemeP
           role="radio"
           aria-checked={theme === cell.theme}
           className={`theme-picker__cell${theme === cell.theme ? ' theme-picker__cell--active' : ''}`}
-          style={{ gridColumn: ((cell.cell - 1) % 3) + 1, gridRow: Math.ceil(cell.cell / 3) }}
+          style={{ gridColumn: ((cell.cell - 1) % 4) + 1, gridRow: Math.ceil(cell.cell / 4) }}
           onClick={() => select(cell.theme)}
           data-testid={`theme-cell-${cell.cell}`}
         >
@@ -124,28 +166,16 @@ export function ThemePickerGrid({ onSelect, compact = false, className }: ThemeP
         </button>
       ))}
 
-      {/* Ячейка 3 — неактивна: темы «время суток / время года» зарезервированы
-          под mvp2, поэтому кнопка disabled, но остаётся видимой. */}
-      <button
-        type="button"
-        className="theme-picker__cell theme-picker__cell--disabled"
-        style={{ gridColumn: 3, gridRow: 1 }}
-        disabled
-        aria-disabled="true"
-        title={t('menu.themeSoon')}
-        data-testid="theme-cell-3"
-      >
-        <span className="theme-picker__cell-icon" aria-hidden="true">
-          🕐
-        </span>
-        <span className="theme-picker__cell-label">{t('menu.themeSoon')}</span>
-      </button>
+      {/* Неактивные ячейки «⋯ Скоро» (mvp3). */}
+      {THEME_SOON_CELLS.map((cell) => (
+        <SoonCell key={cell} cell={cell} />
+      ))}
 
-      {/* Ячейки 5/6/8/9 — одна большая кнопка «Больше тем». */}
+      {/* Ячейки б/в/е/ё — одна большая кнопка «Больше тем» 2×2. */}
       <button
         type="button"
         className="theme-picker__more"
-        style={{ gridColumn: '2 / span 2', gridRow: '2 / span 2' }}
+        style={{ gridColumn: '2 / span 2', gridRow: '3 / span 2' }}
         onClick={() => setMoreOpen(true)}
         data-testid="theme-more-btn"
       >
@@ -155,7 +185,7 @@ export function ThemePickerGrid({ onSelect, compact = false, className }: ThemeP
         <span className="theme-picker__more-label">{t('menu.moreThemes')}</span>
       </button>
 
-      {moreOpen && <MoreThemesPlaceholder onClose={() => setMoreOpen(false)} />}
+      {moreOpen && <MoreThemesModal onClose={() => setMoreOpen(false)} />}
     </div>
   );
 }

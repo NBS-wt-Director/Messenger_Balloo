@@ -1,12 +1,14 @@
 // LanguageSwitcher — переключатель языков (20 языков, контракт data_schema.json)
 // Вынесено из packages/web в @balloo/ui (тик. №1) — визуал тот же (инлайн-стили).
+// Тик. 1797273600: внутри дропдауна — единая сетка языка 4×4 (LanguagePickerGrid)
+// вместо списка строк: выбор языка одинаков во всех местах.
 
 import React, { useState, useRef, useEffect } from 'react';
-import { useUIStore, SUPPORTED_LANGUAGES, type Language } from '../store/uiStore';
+import { useUIStore, SUPPORTED_LANGUAGES } from '../store/uiStore';
+import { LanguagePickerGrid } from './LanguagePickerGrid';
 
 export function LanguageSwitcher() {
   const language = useUIStore((s) => s.language);
-  const setLanguage = useUIStore((s) => s.setLanguage);
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -47,49 +49,9 @@ export function LanguageSwitcher() {
       </button>
 
       {isOpen && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '100%',
-            right: 0,
-            marginTop: '4px',
-            background: 'var(--bg-primary)',
-            border: '1px solid var(--border-color)',
-            maxHeight: '300px',
-            overflowY: 'auto',
-            minWidth: '160px',
-            zIndex: 1000,
-          }}
-        >
-          {SUPPORTED_LANGUAGES.map((lang) => (
-            <div
-              key={lang.code}
-              onClick={() => {
-                setLanguage(lang.code);
-                setIsOpen(false);
-              }}
-              style={{
-                padding: '8px 12px',
-                cursor: 'pointer',
-                fontSize: '13px',
-                color: language === lang.code ? 'var(--accent)' : 'var(--text-primary)',
-                background: language === lang.code ? 'var(--bg-hover)' : 'transparent',
-                fontWeight: language === lang.code ? 600 : 400,
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: '8px',
-              }}
-              onMouseEnter={(e) => {
-                if (language !== lang.code) e.currentTarget.style.background = 'var(--bg-hover)';
-              }}
-              onMouseLeave={(e) => {
-                if (language !== lang.code) e.currentTarget.style.background = 'transparent';
-              }}
-            >
-              <span>{lang.nativeName}</span>
-              <span style={{ color: 'var(--text-muted)', fontSize: '11px' }}>{lang.name}</span>
-            </div>
-          ))}
+        <div className="lang-switcher__dropdown">
+          {/* Единая сетка языка 4×4 (тик. 1797273600): выбор закрывает дропдаун. */}
+          <LanguagePickerGrid compact onSelect={() => setIsOpen(false)} />
         </div>
       )}
     </div>

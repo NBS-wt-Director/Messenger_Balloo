@@ -1,5 +1,10 @@
 // UserCard — карточка пользователя в сайдбаре
 // Аватар + имя + статус
+//
+// Тик. 1797186282: клик по карточке (аватарке/имени) открывает личный профиль.
+// Раньше карточка была некликабельной — владелец на приёмке прямо попросил:
+// «по левой панельки — аватарка тоже кликабельна. клик по ней открывает
+// личный профиль». Сделано кнопкой (доступность: фокус, Enter/Space).
 
 import React from 'react';
 import type { AuthUser } from '@/store/authStore';
@@ -7,9 +12,11 @@ import type { AuthUser } from '@/store/authStore';
 interface UserCardProps {
   user: AuthUser;
   collapsed?: boolean;
+  /** Тик. 1797186282: переход в личный профиль. */
+  onClick?: () => void;
 }
 
-export function UserCard({ user, collapsed = false }: UserCardProps) {
+export function UserCard({ user, collapsed = false, onClick }: UserCardProps) {
   const displayName = user.displayName || user.username || 'User';
   const initials = displayName
     .split(' ')
@@ -19,15 +26,25 @@ export function UserCard({ user, collapsed = false }: UserCardProps) {
     .slice(0, 2);
 
   return (
-    <div
+    <button
+      type="button"
       className="sidebar-user-card"
+      onClick={onClick}
+      title={collapsed ? displayName : undefined}
+      aria-label={`${displayName} — профиль`}
       style={{
         display: 'flex',
         alignItems: 'center',
         gap: '12px',
         padding: '12px 16px',
         borderBottom: '1px solid var(--border-color)',
+        background: 'none',
+        color: 'inherit',
+        font: 'inherit',
+        textAlign: 'left',
+        width: '100%',
         flexShrink: 0,
+        cursor: onClick ? 'pointer' : 'default',
       }}
     >
       {/* Avatar */}
@@ -115,6 +132,6 @@ export function UserCard({ user, collapsed = false }: UserCardProps) {
           </div>
         </div>
       )}
-    </div>
+    </button>
   );
 }

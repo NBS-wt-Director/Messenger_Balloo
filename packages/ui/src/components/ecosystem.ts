@@ -39,6 +39,18 @@ export function mainSiteUrl(path: string, host?: string): string {
   return `${MAIN_ORIGIN}/#${path}`;
 }
 
+/**
+ * Ссылка на страницу донатов главного SPA (тик. 1797273700). Всегда hash-URL:
+ * страница живёт за hash-роутером (маршрут /donat), поэтому и на главном
+ * хосте нужен `#/donat`, а не `/donat` (иначе полная перезагрузка без hash
+ * откроет главную). На поддоменах — абсолютный URL balloo.su.
+ */
+export function donateUrl(host?: string): string {
+  const h = host ?? (typeof window !== 'undefined' ? window.location.hostname : '');
+  if (!isBallooProdHost(h)) return '#/donat';
+  return `${MAIN_ORIGIN}/#/donat`;
+}
+
 // ─── Лого-меню разделов (TopbarMenu) ────────────────────────────────────────
 
 /**

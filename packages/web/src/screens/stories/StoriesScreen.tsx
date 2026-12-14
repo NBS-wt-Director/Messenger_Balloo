@@ -17,6 +17,7 @@ import { StoriesInfoModal } from './StoriesInfoModal';
 import { DEMO_STORIES } from './demoStories';
 import type { DemoStory } from './demoStories';
 import { useStoriesStore } from '@/store/storiesStore';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import './stories.css';
 
 // --- Types ---
@@ -252,70 +253,38 @@ function StoryFrameRenderer({
 }) {
   const hasMusic = Boolean(frame.musicUrl);
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 12,
-        width: '100%',
-      }}
-    >
+    <div className="story-frame">
       {/* Квадратная основа кадра */}
-      <div
-        style={{
-          position: 'relative',
-          width: 'min(92vw, 62vh)',
-          aspectRatio: '1 / 1',
-          background: '#000',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="story-frame__base">
         {frame.type === 'image' ? (
           <img
+            className="story-frame__media"
             src={frame.mediaUrl}
             alt={frame.text || ''}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
         ) : (
           <video
+            className="story-frame__media"
             src={frame.mediaUrl}
             autoPlay
             playsInline
             loop
             muted={hasMusic}
             onEnded={onVideoEnded}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
         )}
         {hasMusic && (
-          <div
-            style={{
-              position: 'absolute',
-              top: 8,
-              right: 8,
-              background: 'rgba(0,0,0,0.55)',
-              color: '#fff',
-              fontSize: 12,
-              padding: '4px 8px',
-            }}
-          >
-            🎵 музыка кадра
-          </div>
+          <div className="story-frame__music-badge">🎵 музыка кадра</div>
         )}
       </div>
 
       {/* Текст под кадром (контрастная пара цвет/фон) */}
       {frame.text && (
         <div
+          className="story-frame__text"
           style={{
             color: frame.textColor || '#FFFFFF',
             background: frame.bgColor || 'transparent',
-            padding: '10px 18px',
-            maxWidth: 'min(92vw, 62vh)',
-            textAlign: 'center',
-            fontSize: 16,
-            lineHeight: 1.4,
           }}
         >
           {frame.text}
@@ -324,47 +293,26 @@ function StoryFrameRenderer({
 
       {/* Вложения кадра: контакт / ссылка / групповой чат */}
       {(frame.contactUserId || frame.linkUrl || frame.groupChatId) && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div className="story-frame__attachments">
           {frame.contactUserId && (
-            <span
-              style={{
-                background: 'rgba(255,255,255,0.12)',
-                color: '#fff',
-                fontSize: 13,
-                padding: '6px 12px',
-              }}
-            >
-              👤 Контакт Balloo
-            </span>
+            <span className="story-frame__attach">👤 Контакт Balloo</span>
           )}
           {frame.groupChatId && (
             <a
+              className="story-frame__attach"
               href={`#/chat/${frame.groupChatId}`}
               onClick={(e) => e.stopPropagation()}
-              style={{
-                background: 'rgba(255,255,255,0.12)',
-                color: '#fff',
-                fontSize: 13,
-                padding: '6px 12px',
-                textDecoration: 'none',
-              }}
             >
               💬 Групповой чат (бесплатно)
             </a>
           )}
           {frame.linkUrl && (
             <a
+              className="story-frame__attach"
               href={frame.linkUrl}
               target="_blank"
               rel="noreferrer noopener"
               onClick={(e) => e.stopPropagation()}
-              style={{
-                background: 'rgba(255,255,255,0.12)',
-                color: '#fff',
-                fontSize: 13,
-                padding: '6px 12px',
-                textDecoration: 'none',
-              }}
             >
               🔗 {frame.linkLabel || frame.linkUrl}
             </a>
@@ -500,8 +448,20 @@ function StoryViewer({
     }
   };
 
-  const handleLeftClick = () => advanceStory(-1);
-  const handleRightClick = () => advanceStory(1);
+  // Тик. 1797139687: тап по зонам листает КАДРЫ текущей истории (раньше тап
+  // сразу переключал историю — кадры в мультикадровой истории были недоступны
+  // назад). Следующая/предыдущая история — свайпом.
+  const backFrame = useCallback(() => {
+    if (frameIndex > 0) {
+      setFrameIndex((i) => i - 1);
+    } else {
+      advanceStory(-1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frameIndex, advanceStory]);
+
+  const handleLeftClick = () => backFrame();
+  const handleRightClick = () => advanceFrame();
 
   if (!currentStory || !currentUser || !currentFrame) {
     return null;
@@ -510,15 +470,11 @@ function StoryViewer({
   return (
     <div className="story-viewer-overlay">
       {/* Progress bars — по КАДРАМ истории */}
-      <div className="story-viewer__progress" style={{ marginBottom: 8 }}>
+      <div className="story-viewer__progress">
         {frames.map((_, i) => (
           <div
             key={i}
             className="story-viewer__progress-bar"
-            style={{
-              flex: 1,
-              marginRight: i < frames.length - 1 ? 2 : 0,
-            }}
           >
             {i === frameIndex ? (
               <div
@@ -528,7 +484,6 @@ function StoryViewer({
             ) : i < frameIndex ? (
               <div
                 className="story-viewer__progress-fill story-viewer__progress-fill--done"
-                style={{ width: '100%' }}
               />
             ) : null}
           </div>
@@ -538,17 +493,16 @@ function StoryViewer({
       {/* Header */}
       <div className="story-viewer__header">
         <div className="story-viewer__user">
-          <div
-            className={`avatar avatar--sm ${currentUser.avatarUrl ? '' : 'avatar--bordered avatar--status-online'}`}
-          >
-            {currentUser.avatarUrl ? (
-              <img
-                src={currentUser.avatarUrl}
-                alt={currentUser.displayName}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
-            ) : (
-              <div className="avatar__inner">
+          {/* Аватар в хедере — октагон с градиентным рингом (макет common.css:
+              .story-viewer__avatar / __avatar-inner) */}
+          <div className="story-viewer__avatar">
+            <div className="story-viewer__avatar-inner">
+              {currentUser.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.displayName}
+                />
+              ) : (
                 <span>
                   {currentUser.displayName
                     .split(' ')
@@ -557,14 +511,12 @@ function StoryViewer({
                     .toUpperCase()
                     .slice(0, 2)}
                 </span>
-              </div>
-            )}
+              )}
+            </div>
           </div>
           <div>
-            <div className="font-bold" style={{ fontSize: 14 }}>
-              {currentUser.displayName}
-            </div>
-            <div className="text-muted" style={{ fontSize: 12 }}>
+            <div className="story-viewer__user-name">{currentUser.displayName}</div>
+            <div className="story-viewer__user-time">
               {new Date(currentStory.createdAt).toLocaleTimeString('ru-RU', {
                 hour: '2-digit',
                 minute: '2-digit',
@@ -572,7 +524,7 @@ function StoryViewer({
             </div>
           </div>
         </div>
-        <div className="topbar__actions-btn" onClick={onClose}>
+        <div className="story-viewer__close" onClick={onClose} role="button" title="Закрыть">
           ✕
         </div>
       </div>
@@ -582,7 +534,6 @@ function StoryViewer({
         className="story-viewer__content"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        style={{ position: 'relative' }}
       >
         <div
           className="story-viewer__tap-zone story-viewer__tap-zone--left"
@@ -596,7 +547,6 @@ function StoryViewer({
         <div
           className="story-viewer__media"
           style={{
-            background: '#0d0d0d',
             transform:
               swipeDir === 'left'
                 ? 'translateX(-100%)'
@@ -615,7 +565,7 @@ function StoryViewer({
 
       {/* Footer: счётчик просмотров (реакции/комментарии — MVP2) */}
       <div className="story-viewer__footer">
-        <div className="text-muted" style={{ fontSize: 12 }}>
+        <div>
           👁 {currentStory.viewCount} · кадр {frameIndex + 1} из {frames.length}
         </div>
       </div>
@@ -627,6 +577,7 @@ function StoryViewer({
 
 function StoriesScreen() {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const refreshStoriesBadge = useStoriesStore((s) => s.refresh);
   const [users, setUsers] = useState<StoryUser[]>([]);
   const [viewer, setViewer] = useState<{
@@ -663,6 +614,22 @@ function StoriesScreen() {
   }, []);
 
   const handleOpenStory = (userId: string, storyIndex: number) => {
+    // Тик. 1797139687 (подзадача 4, решение владельца 14.12.2026):
+    // «просмотрщик в отдельном подокне для не мобильных». На десктопе история
+    // открывается отдельным окном `#/story-view?story=<id>`; на мобильных —
+    // прежний полноэкранный оверлей.
+    const user = users.find((u) => u.id === userId);
+    const story = user?.stories[storyIndex];
+    if (!isMobile && story) {
+      const hash = `#/story-view?story=${encodeURIComponent(story.id)}`;
+      const popup = window.open(
+        `${window.location.pathname}${hash}`,
+        'balloo-story-view',
+        'width=560,height=860,menubar=no,toolbar=no'
+      );
+      if (popup) return;
+      // Popup заблокирован браузером — открываем прежним оверлеем.
+    }
     setViewer({ userId, storyIndex });
   };
 

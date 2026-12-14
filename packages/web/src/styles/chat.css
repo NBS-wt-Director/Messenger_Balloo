@@ -634,7 +634,11 @@
   gap: 8px;
 }
 
-/* Тик. 1796027870 C: сетка 3×3 (см. макет mockups/balloo-su/chats.html) */
+/* Тик. 1797273800: сетка 4×4 (решение владельца 14.12.2026).
+   Колонки: 1 — поле ввода, 2…5 — сетка кнопок 4×4.
+   Раскладка: 1 ⏱ · 2 ⋯ · 3 🎤 · 4 📎 / 5 ⋯ · 6 ⋯ · 7 🎥 · 8 😊 /
+   9 ⋯ · 10 ⋯ · [11-12 send] / 13 ⋯ · 14 ⋯ · [15-16 send].
+   Позиции ячеек задаёт компонент (grid-column/grid-row инлайном). */
 .input-area--grid {
   display: block;
   padding: 10px 12px;
@@ -642,12 +646,15 @@
 
 .input-area__grid {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
+  grid-template-columns: 1fr repeat(4, 40px);
+  grid-template-rows: repeat(4, 40px);
+  gap: 6px;
   align-items: stretch;
 }
 
 .input-area__field-col {
+  grid-column: 1;
+  grid-row: 1 / 5;
   min-width: 0;
   display: flex;
 }
@@ -655,8 +662,11 @@
 .input-area__field {
   width: 100%;
   flex: 1;
-  min-height: 72px;    /* 3 строки по 14px/1.5 + padding */
-  max-height: 168px;   /* ~7 строк, дальше — скролл */
+  /* Поле растянуто по высоте сетки 4×4; минимальная высота (3 строки)
+     приходит из компонента через minHeight. */
+  height: 100%;
+  min-height: 72px;
+  max-height: none;
   padding: 10px 14px;
   background: var(--bg-tertiary);
   border: 1px solid var(--border-color);
@@ -665,18 +675,17 @@
   resize: vertical;
   outline: none;
   transition: border-color 0.15s;
-  height: auto;
 }
 
 .input-area__field:focus {
   border-color: var(--accent);
 }
 
+/* Панель действий: на десктопе display:contents — кнопки становятся прямыми
+   grid-элементами .input-area__grid и встают по номерам ячеек. На мобильных
+   (≤600px) тот же узел превращается в листаемый слайдер. */
 .input-area__pad {
-  display: grid;
-  grid-template-columns: repeat(3, 40px);
-  grid-template-rows: repeat(3, 40px);
-  gap: 6px;
+  display: contents;
 }
 
 .input-area__btn {
@@ -702,9 +711,11 @@
   border-color: var(--accent);
 }
 
+/* Отправка — ОДНА кнопка на 4 плитки (2×2 справа снизу): колонки 4–5,
+   строки 3–4 внешней сетки (ячейки 11/12/15/16 раскладки владельца). */
 .input-area__btn--send {
-  grid-column: 2 / 4;
-  grid-row: 2 / 4;
+  grid-column: 4 / 6;
+  grid-row: 3 / 5;
   width: auto;
   height: auto;
   font-size: 22px;
@@ -715,7 +726,8 @@
   background: rgba(45, 184, 77, 0.12);
 }
 
-.input-area__btn--more {
+.input-area__btn--more,
+.input-area__btn--soon {
   color: var(--text-muted);
   opacity: 0.55;
   cursor: not-allowed;
@@ -723,6 +735,19 @@
 
 .input-area__btn--video {
   color: var(--danger);
+}
+
+/* Подсказка «можно листать» (мобильный слайдер): затухание у того края,
+   за которым ещё есть кнопки. Класс ставит MessageInput по факту прокрутки;
+   на десктопе .input-area__pad — display:contents, бокса нет, эффекта нет. */
+.input-area__pad--fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px);
+  mask-image: linear-gradient(to right, transparent 0, #000 28px);
+}
+
+.input-area__pad--fade-right {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 28px);
+  mask-image: linear-gradient(to left, transparent 0, #000 28px);
 }
 
 .input-area__btn-badge {
@@ -741,16 +766,19 @@
   pointer-events: none;
 }
 
-/* Адаптив (тик. 1796322339, требование владельца 03.12.2026): ≤600px панель
- * кнопок уходит в ОДНУ СТРОКУ НАД полем ввода; порядок — как в DOM
- * MessageInput.tsx (📎 первой, ➤ последней). Сетка 3×3 остаётся только на
- * десктопе (макет mockups/balloo-su/chats.html). */
+/* Адаптив (тик. 1797273800, решение владельца 14.12.2026): ≤600px вёрстка
+ * ДРУГАЯ — отправка справа на высоту поля ввода + кнопок, слева те же 12
+ * кнопок листаемым слайдером (без кнопок переключения). Активные кнопки —
+ * к правому краю, по умолчанию слайдер открыт на правом краю (ставит
+ * MessageInput: scrollLeft = scrollWidth). */
 @media (max-width: 600px) {
   .input-area__grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
     grid-template-areas:
-      "pad"
-      "field";
+      "field send"
+      "pad   send";
+    gap: 6px;
   }
   .input-area__field-col {
     grid-area: field;
@@ -761,19 +789,27 @@
     flex-direction: row;
     align-items: stretch;
     gap: 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    /* Полосу прокрутки прячем: «листается» показывает затухание у края. */
+    scrollbar-width: none;
+  }
+  .input-area__pad::-webkit-scrollbar {
+    display: none;
   }
   .input-area__pad .input-area__btn {
-    flex: 1 1 0;
-    min-width: 0;
-    width: auto;
+    flex: 0 0 auto;
+    width: 40px;
     height: 40px;
+    scroll-snap-align: end;
   }
-  /* Отправка больше не 2×2 — обычная ячейка строки, но акцент и крупнее глиф */
-  .input-area__pad .input-area__btn--send {
-    grid-column: auto;
-    grid-row: auto;
-    width: auto;
-    height: 40px;
+  /* Отправка — справа, сквозная по двум строкам: высота = поле + кнопки. */
+  .input-area__grid > .input-area__btn--send {
+    grid-area: send;
+    width: 56px;
+    height: auto;
+    min-height: 40px;
     font-size: 20px;
   }
 }
@@ -782,15 +818,20 @@
   .input-area--grid {
     padding: 8px 8px;
   }
+  .input-area__grid {
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
   .input-area__pad {
     gap: 4px;
   }
   .input-area__pad .input-area__btn {
+    width: 32px;
     height: 32px;
     font-size: 15px;
   }
-  .input-area__pad .input-area__btn--send {
-    height: 32px;
+  .input-area__grid > .input-area__btn--send {
+    width: 44px;
     font-size: 18px;
   }
   .input-area__field-col .input-area__field {
