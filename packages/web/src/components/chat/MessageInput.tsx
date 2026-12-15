@@ -9,7 +9,7 @@
 //   ┌────────────────────────────────────────────┬──────┐
 //   │ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⏱ 🎥 🎤 😊 📎   (полоса,     │  ℹ   │ ← полукнопка
 //   ├────────────────────────────────────────────┤      │   описание чата
-//   │  textarea (3 строки)                       ├──────┤   / профиль
+//   │  textarea (ровно 3 строки)                ├──────┤   / профиль
 //   │                                            │  ➤   │ ← отправка 40×40
 //   │                                            ├──────┤
 //   │                                            │  ⇄   │ ← полукнопка,
@@ -105,12 +105,13 @@ export const INPUT_PAD_CELLS: PadCellDef[] = [
 ];
 
 /**
- * Высота поля (шаг C2): минимум — 3 строки, потолок поднят с прежних 120px
- * до 168px (~7 строк), дальше textarea скроллит своё содержимое.
+ * Высота поля — ФИКСИРОВАННО 3 строки (тик. 1797314243 баг 6, решение
+ * владельца 15.12.2026: «3 строки поле ввода. не больше и не меньше»).
+ * Раньше поле росло до 7 строк (шаг C2) — на мобильном это выглядело как
+ * «поле всегда выше кнопок». Теперь лишние строки прокручиваются внутри поля.
+ * Высота задаётся в CSS (chat.css, .input-area__field).
  */
-const LINE_PX = 21;
-const MIN_LINES = 3;
-const MAX_HEIGHT = 168;
+export const FIELD_LINES = 3;
 
 export const SLASH_COMMANDS = [
   { cmd: 'poll', desc: 'Создать опрос (вопрос;вариант1;вариант2;...)' },
@@ -196,16 +197,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   // Эмодзи-панель — тот же набор, что в макете (A1.1)
   const emojis = ['😀', '😂', '🥰', '😍', '🤩', '😎', '🤔', '😢', '😡', '🤮', '👍', '👎', '❤', '🔥', '🎉', '💯', '✅', '❌', '⭐', '👋', '🙏', '💪', '🤝', '🚀'];
 
-  // Auto-resize textarea: не ниже 3 строк, потолок MAX_HEIGHT (шаг C2).
-  // Высота задаётся через minHeight, а не height: на десктопе поле растянуто
-  // по высоте сетки 4×4 (height: 100% в chat.css), на мобильном — по контенту.
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.minHeight = '';
-    const next = Math.min(el.scrollHeight, MAX_HEIGHT);
-    el.style.minHeight = Math.max(next, LINE_PX * MIN_LINES) + 'px';
-  }, [content]);
+  // Высота поля фиксирована — 3 строки (см. FIELD_LINES): авто-ресайз не нужен,
+  // лишние строки прокручиваются внутри поля (height задаёт chat.css).
 
   // Закрытие панелей по клику вне
   useEffect(() => {
@@ -463,7 +456,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
             className="input-area__field"
             data-testid="input-field"
             placeholder={t('input.placeholder')}
-            rows={MIN_LINES}
+            rows={FIELD_LINES}
             value={content}
             onChange={(e) => {
               setContent(e.target.value);

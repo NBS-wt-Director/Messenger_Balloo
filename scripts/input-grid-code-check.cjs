@@ -138,6 +138,15 @@ function fileUri(rel) {
         channel: rect(channel),
         channelDisabled: channel.disabled === true,
         fieldRows: field.rows,
+        // Ожидаемая высота поля = 3 строки: line-height из CSS (21px на
+        // десктопе, 18px на ≤360px) × 3 + padding + рамка.
+        fieldExpectedH: Math.round(
+          parseFloat(getComputedStyle(field).lineHeight) * 3 +
+            parseFloat(getComputedStyle(field).paddingTop) +
+            parseFloat(getComputedStyle(field).paddingBottom) +
+            parseFloat(getComputedStyle(field).borderTopWidth) +
+            parseFloat(getComputedStyle(field).borderBottomWidth)
+        ),
         scrollable: pad.scrollWidth > pad.clientWidth + 4,
         scrollLeft: Math.round(pad.scrollLeft),
         scrollMax: Math.round(pad.scrollWidth - pad.clientWidth),
@@ -154,9 +163,11 @@ function fileUri(rel) {
     const seen = boxes.btns.filter((b) => b.w > 0 && b.h > 0);
     if (seen.length !== 12) problems.push(`${label}: видно ${seen.length} ячеек панели из 12`);
 
-    // Поле — минимум 3 строки
+    // Поле — ровно 3 строки (тик. 1797314243 баг 6: «не больше и не меньше»).
     if (boxes.fieldRows !== 3) problems.push(`${label}: textarea rows=${boxes.fieldRows}, ожидалось 3`);
-    if (boxes.field.h < 60) problems.push(`${label}: высота поля ${boxes.field.h}px < 3 строк`);
+    if (boxes.field.h !== boxes.fieldExpectedH) {
+      problems.push(`${label}: высота поля ${boxes.field.h}px ≠ 3 строки (${boxes.fieldExpectedH}px)`);
+    }
 
     // Ячейки панели не накладываются друг на друга
     for (let i = 0; i < seen.length; i++) {

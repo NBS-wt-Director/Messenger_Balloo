@@ -641,7 +641,7 @@
    ┌──────────────────────────────────────────┬──────┐
    │ полоса кнопок (скролл, активные справа)  │  ℹ   │
    ├──────────────────────────────────────────┤      │
-   │ textarea                                 ├──────┤
+   │ textarea (ровно 3 строки)                ├──────┤
    │                                          │  ➤   │ 40×40, по центру
    │                                          ├──────┤
    │                                          │  ⇄   │ disabled (MVP3)
@@ -666,22 +666,29 @@
   grid-area: field;
   min-width: 0;
   display: flex;
+  /* Строка сетки растёт только если поле выше 3 строк; поле фиксировано,
+     поэтому высота строки = высоте поля. */
+  align-items: flex-start;
 }
 
+/* Тик. 1797314243 (баг 6, решение владельца 15.12.2026): высота поля —
+ * ровно 3 строки, «не больше и не меньше». Фиксированная line-height
+ * (21px) даёт предсказуемый расчёт: 3×21 + padding 20 + рамка 2 = 85px.
+ * Лишние строки прокручиваются внутри поля. */
 .input-area__field {
   width: 100%;
   flex: 1;
-  /* Поле растянуто по высоте своей строки сетки; минимальная высота
-     (3 строки) приходит из компонента через minHeight. */
-  height: 100%;
-  min-height: 72px;
-  max-height: none;
+  height: 85px;
+  min-height: 85px;
+  max-height: 85px;
+  line-height: 21px;
+  overflow-y: auto;
+  resize: none;
   padding: 10px 14px;
   background: var(--bg-tertiary);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   font-size: 14px;
-  resize: vertical;
   outline: none;
   transition: border-color 0.15s;
 }
@@ -873,7 +880,13 @@
     font-size: 10px;
   }
   .input-area__field-col .input-area__field {
-    min-height: 66px;
+    /* 3 строки по 18px + padding 16 + рамка 2 = 72px (тик. 1797314243 баг 6) */
+    height: 72px;
+    min-height: 72px;
+    max-height: 72px;
+    line-height: 18px;
+    padding: 8px 10px;
+    font-size: 13px;
   }
 }
 

@@ -365,3 +365,51 @@ describe('Порядок кнопок панели ввода — слайдер
     expect(css).not.toContain('scroll-btn');
   });
 });
+
+// Тик. 1797314243 (баг 6, решение владельца 15.12.2026): «3 строки поле
+// ввода. не больше и не меньше» — высота фиксирована, авто-ресайза нет.
+describe('MessageInput — высота поля ровно 3 строки (тик. 1797314243 баг 6)', () => {
+  it('CSS: высота поля фиксирована — 85px = 3×21 + padding 20 + рамка 2', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chat.css'), 'utf8');
+    const start = css.indexOf('.input-area__field {');
+    const rules = css.slice(start, css.indexOf('}', start));
+
+    expect(rules).toContain('line-height: 21px;');
+    expect(rules).toContain('height: 85px;');
+    expect(rules).toContain('min-height: 85px;');
+    expect(rules).toContain('max-height: 85px;');
+    // Растягивание по сетке (прежнее поведение) убрано.
+    expect(rules).not.toContain('height: 100%');
+    expect(rules).not.toContain('max-height: none');
+    expect(rules).not.toContain('resize: vertical');
+  });
+
+  it('CSS ≤360px: те же 3 строки (72px = 3×18 + padding 16 + рамка 2)', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chat.css'), 'utf8');
+    const mobile = css.slice(css.indexOf('@media (max-width: 360px)'));
+    const start = mobile.indexOf('.input-area__field-col .input-area__field {');
+    const rules = mobile.slice(start, mobile.indexOf('}', start));
+
+    expect(rules).toContain('line-height: 18px;');
+    expect(rules).toContain('height: 72px;');
+    expect(rules).toContain('max-height: 72px;');
+  });
+
+  it('textarea: rows=3 и инлайн-высота не ставится (авто-ресайза больше нет)', async () => {
+    const { FIELD_LINES } = await import('../../components/chat/MessageInput');
+    expect(FIELD_LINES).toBe(3);
+
+    renderInput();
+    expect(field().rows).toBe(3);
+    expect(field().style.height).toBe('');
+    expect(field().style.minHeight).toBe('');
+  });
+
+  it('длинный текст не меняет высоту поля (scrollHeight игнорируется)', () => {
+    renderInput();
+    fireEvent.change(field(), { target: { value: 'a\n'.repeat(20) } });
+    expect(field().style.height).toBe('');
+    expect(field().style.minHeight).toBe('');
+    expect(field().value.split('\n').length).toBe(21);
+  });
+});
