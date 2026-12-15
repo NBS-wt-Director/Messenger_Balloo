@@ -11,6 +11,8 @@ import { MessageBubble } from './MessageBubble';
 interface MessageListProps {
   chatId: string;
   onReact?: (messageId: string, emoji: string) => void;
+  /** Кнопка «Реакция» (😊): открыть ReactionPicker с якорем на кнопке. */
+  onOpenReactionPicker?: (messageId: string, anchor: HTMLElement) => void;
   onReply?: (message: MessageWithSender) => void;
   onEdit?: (messageId: string, content: string) => void;
   onDelete?: (messageId: string) => void;
@@ -44,6 +46,7 @@ const HEADER_HEIGHT = 36; // date separator
 export const MessageList = React.memo<MessageListProps>(({
   chatId,
   onReact,
+  onOpenReactionPicker,
   onReply,
   onEdit,
   onDelete,
@@ -101,6 +104,7 @@ export const MessageList = React.memo<MessageListProps>(({
                 message={msg}
                 isOwn={isOwn}
                 onReact={onReact}
+                onOpenReactionPicker={onOpenReactionPicker}
                 onReply={onReply}
                 onEdit={onEdit}
                 onDelete={onDelete}
@@ -120,7 +124,7 @@ export const MessageList = React.memo<MessageListProps>(({
         </div>
       );
     },
-    [groupedMessages, onReact, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment, onShowAttachmentDetails, selectionMode, selectedIds, onToggleSelect, onCreateChat, onReplyPrivately, chatType]
+    [groupedMessages, onReact, onOpenReactionPicker, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment, onShowAttachmentDetails, selectionMode, selectedIds, onToggleSelect, onCreateChat, onReplyPrivately, chatType]
   );
 
   // Count total items (groups)

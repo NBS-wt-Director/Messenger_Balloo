@@ -242,8 +242,8 @@ export function RightMenu({
         role="menu"
         aria-hidden={!open}
       >
-        {/* Язык */}
-        <div className="right-menu__section-label">Язык / Language</div>
+        {/* Язык — один пункт-кнопка (тик. 1797314243: дубль section-label убран,
+            владелец видел два «Языка»: label + пункт с тем же текстом). */}
         <div
           className={`right-menu__item${submenu === 'lang' ? ' right-menu__item--active' : ''}`}
           role="menuitem"
@@ -262,8 +262,7 @@ export function RightMenu({
           <LanguagePickerGrid compact onSelect={() => setSubmenu(null)} />
         </div>
 
-        {/* Тема */}
-        <div className="right-menu__section-label">Тема</div>
+        {/* Тема — один пункт-кнопка (тик. 1797314243: дубль «Темы» убран). */}
         <div
           className={`right-menu__item${submenu === 'theme' ? ' right-menu__item--active' : ''}`}
           role="menuitem"

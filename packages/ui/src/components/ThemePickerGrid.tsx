@@ -49,7 +49,9 @@ export const THEME_CELLS: ThemeCell[] = [
  * (4 — повременная), 9/а/г/д — персональные рекомендации.
  * Нумерация владельца: 9, а=10, б=11, в=12, г=13, д=14, е=15, ё=16.
  */
-export const THEME_SOON_CELLS: number[] = [3, 4, 7, 8, 9, 10, 13, 14];
+/* Ячейка 10 исключена: её место занимает кнопка «Больше тем» (11/12/15/16).
+   Было [3,4,7,8,9,10,13,14] — «скоро»-ячейка 10 лежала ПОД кнопкой (тик. 1797314243). */
+export const THEME_SOON_CELLS: number[] = [3, 4, 7, 8, 9, 13, 14];
 
 export interface ThemePickerGridProps {
   /** Вызывается после переключения темы — чтобы закрыть подменю/модалку. */
@@ -175,7 +177,9 @@ export function ThemePickerGrid({ onSelect, compact = false, className }: ThemeP
       <button
         type="button"
         className="theme-picker__more"
-        style={{ gridColumn: '2 / span 2', gridRow: '3 / span 2' }}
+        /* Ячейки б/в/е/ё = 11/12/15/16 → колонки 3–4, строки 3–4.
+           Было «2 / span 2»: кнопка накрывала «скоро»-ячейку 10 (тик. 1797314243). */
+        style={{ gridColumn: '3 / span 2', gridRow: '3 / span 2' }}
         onClick={() => setMoreOpen(true)}
         data-testid="theme-more-btn"
       >

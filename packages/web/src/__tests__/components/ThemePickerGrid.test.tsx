@@ -54,13 +54,14 @@ describe('ThemePickerGrid — раскладка 4×4', () => {
     for (const n of [1, 2, 5, 6]) {
       expect(cell(container, n).className).not.toContain('theme-picker__cell--soon');
     }
-    // Неактивные «Скоро»: 3/4/7/8/9/а(10)/г(13)/д(14).
-    expect(THEME_SOON_CELLS).toEqual([3, 4, 7, 8, 9, 10, 13, 14]);
+    // Неактивные «Скоро»: 3/4/7/8/9/г(13)/д(14). Ячейка 10 (б) занята кнопкой
+    // «Больше тем» (тик. 1797314243: раньше она лежала под кнопкой).
+    expect(THEME_SOON_CELLS).toEqual([3, 4, 7, 8, 9, 13, 14]);
     for (const n of THEME_SOON_CELLS) {
       expect(cell(container, n).className).toContain('theme-picker__cell--soon');
     }
-    // Все 16 позиций заняты: 12 ячеек + одна кнопка 2×2 (4 позиции).
-    expect(container.querySelectorAll('[data-testid^="theme-cell-"]').length).toBe(12);
+    // Все 16 позиций заняты: 11 ячеек + одна кнопка 2×2 (4 позиции).
+    expect(container.querySelectorAll('[data-testid^="theme-cell-"]').length).toBe(11);
     expect(container.querySelector('[data-testid="theme-more-btn"]')).not.toBeNull();
   });
 
@@ -116,7 +117,9 @@ describe('ThemePickerGrid — раскладка 4×4', () => {
     const { container } = renderGrid();
     const more = container.querySelector('[data-testid="theme-more-btn"]') as HTMLElement;
 
-    expect(more.style.gridColumn).toBe('2 / span 2');
+    // Ячейки б/в/е/ё = 11/12/15/16 → колонки 3–4 (тик. 1797314243: было
+    // «2 / span 2» — кнопка накрывала «скоро»-ячейку 10).
+    expect(more.style.gridColumn).toBe('3 / span 2');
     expect(more.style.gridRow).toBe('3 / span 2');
     expect(more.textContent).toContain('Больше тем');
   });

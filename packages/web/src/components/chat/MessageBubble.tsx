@@ -25,6 +25,8 @@ interface MessageBubbleProps {
   message: MessageWithSender;
   isOwn: boolean;
   onReact?: (messageId: string, emoji: string) => void;
+  /** Кнопка «Реакция» (😊): открыть ReactionPicker с якорем на кнопке. */
+  onOpenReactionPicker?: (messageId: string, anchor: HTMLElement) => void;
   onReply?: (message: MessageWithSender) => void;
   onEdit?: (messageId: string, content: string) => void;
   onDelete?: (messageId: string) => void;
@@ -88,6 +90,7 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
   message,
   isOwn,
   onReact,
+  onOpenReactionPicker,
   onReply,
   onEdit,
   onDelete,
@@ -721,7 +724,7 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
             <button
               className="message__action-btn"
               title="Реакция"
-              onClick={() => onReact?.(message.id, '👍')}
+              onClick={(e) => onOpenReactionPicker?.(message.id, e.currentTarget)}
             >
               😊
             </button>

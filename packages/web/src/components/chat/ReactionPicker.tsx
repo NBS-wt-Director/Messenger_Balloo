@@ -39,6 +39,9 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
 
   const position = getPosition();
 
+  // Без якоря позиционировать не от чего — не рисуем в (0,0)
+  if (!anchorElement) return null;
+
   return (
     <div
       ref={pickerRef}

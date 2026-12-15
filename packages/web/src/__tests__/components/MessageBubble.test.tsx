@@ -626,4 +626,47 @@ describe('MessageBubble', () => {
       expect(screen.queryByTitle('Написать')).toBeNull();
     });
   });
+
+  // Кнопка «Реакция» (😊) открывает ReactionPicker через onOpenReactionPicker,
+  // а не ставит 👍 сразу; клик по готовому reaction-chip по-прежнему вызывает onReact.
+  describe('кнопка «Реакция» открывает picker', () => {
+    it('клик по 😊 вызывает onOpenReactionPicker с id сообщения и anchor-кнопкой', () => {
+      const onOpenReactionPicker = vi.fn();
+      const onReact = vi.fn();
+      const { container } = render(
+        <MessageBubble
+          message={baseMessage}
+          isOwn={false}
+          onReact={onReact}
+          onOpenReactionPicker={onOpenReactionPicker}
+        />
+      );
+      // Действия появляются по наведению (showActions).
+      fireEvent.mouseEnter(container.querySelector('.message')!);
+      const btn = screen.getByTitle('Реакция');
+      fireEvent.click(btn);
+
+      expect(onOpenReactionPicker).toHaveBeenCalledTimes(1);
+      expect(onOpenReactionPicker.mock.calls[0][0]).toBe('msg1');
+      expect(onOpenReactionPicker.mock.calls[0][1]).toBe(btn);
+      // Прямой onReact по кнопке больше не вызывается.
+      expect(onReact).not.toHaveBeenCalled();
+    });
+
+    it('клик по существующему reaction-chip по-прежнему вызывает onReact', () => {
+      const onReact = vi.fn();
+      const msgWithReactions = {
+        ...baseMessage,
+        reactions: [{ emoji: '👍', userId: 'user2' }],
+      };
+      const { container } = render(
+        <MessageBubble message={msgWithReactions} isOwn={false} onReact={onReact} />
+      );
+      const chip = container.querySelector('.message__reaction')!;
+      expect(chip).toBeInTheDocument();
+      fireEvent.click(chip);
+      expect(onReact).toHaveBeenCalledTimes(1);
+      expect(onReact).toHaveBeenCalledWith('msg1', '👍');
+    });
+  });
 });

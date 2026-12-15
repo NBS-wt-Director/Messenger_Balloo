@@ -101,6 +101,7 @@ export const ChatViewScreen: React.FC = () => {
   const [replyTo, setReplyTo] = useState<{ id: string; author: string; content: string; avatarUrl?: string } | null>(null);
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const [reactionAnchor, setReactionAnchor] = useState<HTMLElement | null>(null);
+  const [reactionMessageId, setReactionMessageId] = useState<string | null>(null);
   // Тик. 1793873744: прежде здесь был useState typingTimeout, который больше
   // нигде не использовался — набор текста наружу не сообщался. Теперь refs:
   // таймер стопа и флаг «typing.start уже отправлен в этой сессии набора».
@@ -807,6 +808,11 @@ export const ChatViewScreen: React.FC = () => {
               <MessageList
                 chatId={chatId}
                 onReact={handleReact}
+                onOpenReactionPicker={(id, el) => {
+                  setReactionMessageId(id);
+                  setReactionAnchor(el);
+                  setShowReactionPicker(true);
+                }}
                 onReply={handleReply}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
@@ -1016,9 +1022,9 @@ export const ChatViewScreen: React.FC = () => {
           )}
 
           {/* Reaction picker */}
-          {showReactionPicker && (
+          {showReactionPicker && reactionMessageId && (
             <ReactionPicker
-              messageId={chatId}
+              messageId={reactionMessageId}
               onSelect={handleReact}
               anchorElement={reactionAnchor}
               onClose={() => setShowReactionPicker(false)}

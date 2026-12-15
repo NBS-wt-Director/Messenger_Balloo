@@ -60,7 +60,7 @@ vi.mock('@/store/chatStore', () => ({
 // вызывает onReact с тестовыми аргументами — так проверяем именно логику
 // handleReact (toggle + оптимистичный стор), а не рендер пузыря.
 vi.mock('@/components/chat/MessageList', () => ({
-  MessageList: ({ onReact, onRespondAttachment }: any) => (
+  MessageList: ({ onReact, onRespondAttachment, onOpenReactionPicker }: any) => (
     <div data-testid="message-list">
       <button
         data-testid="react-add"
@@ -73,6 +73,12 @@ vi.mock('@/components/chat/MessageList', () => ({
         onClick={() => onReact?.('m1', '🔥')}
       >
         remove
+      </button>
+      <button
+        data-testid="open-reaction-picker"
+        onClick={(e) => onOpenReactionPicker?.('m1', e.currentTarget)}
+      >
+        picker
       </button>
     </div>
   ),
@@ -223,5 +229,30 @@ describe('ChatViewScreen — реакции (тик. 1796027870 B)', () => {
     await waitFor(() =>
       expect(h.store.applyReactionUpdate).toHaveBeenCalledWith('c1', 'm1', 'u2', '🔥', 'remove')
     );
+  });
+
+  // Регресс: ReactionPicker никогда не открывался (setShowReactionPicker не
+  // вызывался), а при рендере в messageId передавался chatId вместо id
+  // сообщения. Кнопка «Реакция» должна открыть picker для m1.
+  it('клик по «Реакция» открывает ReactionPicker и ставит реакцию для id сообщения', async () => {
+    h.msg.reactions = [];
+    const { getByTestId } = renderChat();
+    await openSocket();
+
+    fireEvent.click(getByTestId('open-reaction-picker'));
+
+    // Picker отрисован с якорем (anchor ≠ null — guard не срабатывает)
+    expect(document.querySelector('.reaction-float')).toBeInTheDocument();
+
+    // Выбор эмодзи уходит в handleReact с messageId сообщения ('m1'), а не chatId
+    // (ищем внутри picker — ❤ встречается и в emoji-panel ввода)
+    const picker = document.querySelector('.reaction-float')!;
+    const heart = Array.from(picker.querySelectorAll('button')).find(
+      (b) => b.textContent === '❤'
+    )!;
+    fireEvent.click(heart);
+    await waitFor(() => expect(h.reactToMessage).toHaveBeenCalledWith('m1', '❤'));
+    expect(h.reactToMessage).not.toHaveBeenCalledWith('c1', '❤');
+    expect(h.store.applyReactionUpdate).toHaveBeenCalledWith('c1', 'm1', CURRENT_USER, '❤', 'add');
   });
 });
