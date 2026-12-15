@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { ensureMutualContacts } from './userService';
 import { roomManager } from '../ws/room-manager';
+import { copyGlobalReactionsToChat } from './reactionService';
 
 const prisma = new PrismaClient();
 
@@ -250,6 +251,10 @@ export const createChat = async (ownerId: string, input: CreateChatInput) => {
       skipDuplicates: true,
     });
   }
+
+  // Тик. 1797324754 (решение п.3): набор реакций чата — копия глобального
+  // при создании группы/канала; дальше чат может менять его у себя.
+  await copyGlobalReactionsToChat(chat.id);
 
   return {
     id: chat.id,

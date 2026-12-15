@@ -28,6 +28,15 @@ import {
   cancelScheduled,
 } from '../controllers/scheduledController';
 import { authRequired } from '../middleware/auth';
+import {
+  chatListReactions,
+  chatAddReaction,
+  chatDeleteReaction,
+  chatReactionStats,
+  chatListAdmins,
+  chatSetAdminPermissions,
+} from '../controllers/reactionController';
+import { requireChatAdminPermission } from '../middleware/permissions';
 
 // ============================================================
 // POST /api/chats — создание чата (group/channel)
@@ -129,5 +138,21 @@ router.get('/:id/export', authRequired, exportChat);
 router.post('/:id/scheduled', authRequired, createScheduled);
 router.get('/:id/scheduled', authRequired, getScheduled);
 router.delete('/:id/scheduled/:scheduledId', authRequired, cancelScheduled);
+
+// ============================================================
+// Реакции чата/канала (тик. 1797324754)
+// GET    /api/chats/:id/reactions — набор чата для пикера (участнику)
+// POST   /api/chats/:id/reactions — добавить эмодзи (reactions.manage)
+// DELETE /api/chats/:id/reactions/:reactionId — удалить неиспользуемый (reactions.manage)
+// GET    /api/chats/:id/reactions/stats — статистика чата (reactions.manage)
+// GET    /api/chats/:id/reactions/admins — админы чата и их права
+// PUT    /api/chats/:id/reactions/admins/:userId — выдать права (только owner)
+// ============================================================
+router.get('/:id/reactions', authRequired, chatListReactions);
+router.get('/:id/reactions/stats', authRequired, requireChatAdminPermission('reactions.manage'), chatReactionStats);
+router.get('/:id/reactions/admins', authRequired, chatListAdmins);
+router.post('/:id/reactions', authRequired, requireChatAdminPermission('reactions.manage'), chatAddReaction);
+router.delete('/:id/reactions/:reactionId', authRequired, requireChatAdminPermission('reactions.manage'), chatDeleteReaction);
+router.put('/:id/reactions/admins/:userId', authRequired, chatSetAdminPermissions);
 
 export { router };

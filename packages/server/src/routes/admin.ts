@@ -36,6 +36,16 @@ import {
   setUserRoleCtrl,
 } from '../controllers/teamApplicationController';
 import { authRequired, adminOnly, superadminOnly } from '../middleware/auth';
+import { requireAdminPermission } from '../middleware/permissions';
+import {
+  adminListReactions,
+  adminAddReaction,
+  adminDeleteReaction,
+  adminReactionStats,
+  adminReactionChats,
+  adminListPermissions,
+  adminSetPermissions,
+} from '../controllers/reactionController';
 
 const router = Router() as import('express').Router;
 
@@ -123,6 +133,23 @@ router.get('/metrics', authRequired, adminOnly, getMetrics);
 // GET /api/admin/audit-logs — логи действий
 router.get('/audit-logs', authRequired, adminOnly, listAuditLogs);
 router.get('/employees', authRequired, adminOnly, listEmployees);
+
+// ----------------------------------------------------------
+// Реакции: глобальный набор и статистика (тик. 1797324754).
+// Доступ: superadmin и admin с правом reactions.manage.
+// ----------------------------------------------------------
+router.get('/reactions', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminListReactions);
+router.post('/reactions', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminAddReaction);
+router.get('/reactions/stats', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminReactionStats);
+router.get('/reactions/chats', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminReactionChats);
+router.delete('/reactions/:reactionId', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminDeleteReaction);
+
+// ----------------------------------------------------------
+// Права администраторов узла «Админ» (тик. 1797324754).
+// Список — superadmin (полный) или admin (свои коды); выдача — только superadmin.
+// ----------------------------------------------------------
+router.get('/permissions', authRequired, adminOnly, adminListPermissions);
+router.put('/permissions/:userId', authRequired, adminOnly, adminSetPermissions);
 
 // ----------------------------------------------------------
 // Заявки в команду Balloo (тик. 1795888510)

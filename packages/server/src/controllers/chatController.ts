@@ -21,6 +21,7 @@ import { ensureMutualContacts } from '../services/userService';
 import { notifyInviteAccepted } from '../services/notificationService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { internalError } from '../middleware/errorHandler';
+import { syncChatAdminRole } from '../services/reactionService';
 
 const prisma = new PrismaClient();
 
@@ -519,6 +520,11 @@ export const updateMemberRole = async (req: AuthenticatedRequest, res: Response,
       data: { role },
     });
 
+    // Тик. 1797324754 (решение п.9): owner выдаёт права администраторам чата —
+    // роль admin/moderator получает дефолтный набор модулей, снятие роли
+    // убирает запись прав.
+    await syncChatAdminRole(chatId, memberUserId, role);
+
     res.json({ message: `Роль участника изменена на ${role}` });
   } catch (error: any) {
     internalError(res, error, 'chatController.updateMemberRole');
@@ -566,11 +572,14 @@ export const removeAdmin = async (req: AuthenticatedRequest, res: Response, next
         where: { userId_chatId: { userId: adminId, chatId } },
         data: { role: 'admin' },
       });
+      await syncChatAdminRole(chatId, adminId, 'admin');
       res.json({ message: 'Роль owner изменена на admin' });
     } else {
       await prisma.userChat.delete({
         where: { userId_chatId: { userId: adminId, chatId } },
       });
+      // Тик. 1797324754: удалённый из чата теряет права администратора.
+      await syncChatAdminRole(chatId, adminId, 'member');
       res.json({ message: 'Админ удалён из чата' });
     }
   } catch (error: any) {

@@ -11,6 +11,9 @@ import {
   emptyResponses,
   INTERACTIVE_ATTACHMENT_TYPES,
 } from './attachmentResponseService';
+// Тик. 1797324754: append-only журнал реакций (история ранних реакций,
+// источник статистики «эмодзи → количество + прирост»).
+import { recordReactionEvent } from './reactionService';
 
 const prisma = new PrismaClient();
 
@@ -893,6 +896,17 @@ export const addReaction = async (userId: string, messageId: string, emoji: stri
     };
   }
 
+  // Тик. 1797324754 (решение п.7): append-only журнал — каждое появление и
+  // замена реакции сохраняется с самого первого. replace — когда пользователь
+  // сменил эмодзи своей реакции.
+  await recordReactionEvent({
+    messageId,
+    chatId: message.chatId,
+    userId,
+    emoji,
+    action: existing ? (existing.emoji === emoji ? 'add' : 'replace') : 'add',
+  });
+
   // Тик. 1796027870 B1: REST-путь не рассылал WS — другие участники видели
   // реакцию только после перезагрузки чата. Рассылаем reaction.update в
   // комнату чата (кроме автора). Ошибку не поднимаем (то же правило, что
@@ -934,6 +948,14 @@ export const removeReaction = async (userId: string, messageId: string, emoji: s
       select: { chatId: true },
     });
     if (message) {
+      // Тик. 1797324754: снятие реакции — событие в append-only журнале.
+      await recordReactionEvent({
+        messageId,
+        chatId: message.chatId,
+        userId,
+        emoji,
+        action: 'remove',
+      });
       const event = serializeWsMessage({
         type: 'reaction.update',
         chatId: message.chatId,

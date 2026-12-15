@@ -18,6 +18,7 @@ export * from './utils/bugSanitize';
 export * from './constants/languages';
 export * from './constants/themes';
 export * from './constants/points';
+export * from './constants/permissions';
 
 // i18n
 export * from './i18n/translations';
