@@ -210,6 +210,8 @@ model User {
     inviteAcceptancesMade  InviteAcceptance[] @relation("InviteAcceptedInviter")
     teamApplications       TeamApplication[] @relation("TeamApplicationUser")
     reviewedTeamApplications TeamApplication[] @relation("TeamApplicationReviewer")
+    adminPermissions       AdminPermission?
+    chatAdminPermissions   ChatAdminPermission[]
 
     @@map("users")
 }
@@ -394,6 +396,8 @@ model Chat {
   drafts       Draft[]
   calls        Call[]
   scheduledMessages ScheduledMessage[]
+  reactionEmojis ChatReaction[]
+  adminPermissions ChatAdminPermission[]
 
   @@index([createdAt])
   @@map("chats")
@@ -1300,6 +1304,97 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ============================================================
+// Реакции: наборы и права (тик. 1797324754, решения 15.12.2026)
+// ============================================================
+
+// Права администратора узла «Админ» (глобально). Выдаёт superadmin.
+// permissions — список кодов модулей: reactions.manage, users.manage,
+// chats.manage, content.manage, support.manage, reports.manage,
+// audit.view, settings.manage.
+model AdminPermission {
+  id          String   @id @default(cuid()) @db.VarChar(25)
+  userId      String   @unique
+  permissions String[] @default([])
+  createdAt   BigInt   @default(0)
+  updatedAt   BigInt   @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("admin_permissions")
+}
+
+// Права администратора чата/канала: чат — пользователь — роль — права по
+// модулям. Выдаёт owner чата. permissions — коды: reactions.manage,
+// members.manage, roles.manage, messages.moderate, media.manage,
+// settings.manage, bots.manage, export.manage.
+model ChatAdminPermission {
+  id          String   @id @default(cuid()) @db.VarChar(25)
+  chatId      String
+  userId      String
+  role        String   @default("moderator") @db.VarChar(20) // owner | admin | moderator
+  permissions String[] @default([])
+  createdAt   BigInt   @default(0)
+  updatedAt   BigInt   @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, userId])
+  @@index([chatId])
+  @@index([userId])
+  @@map("chat_admin_permissions")
+}
+
+// Глобальный набор реакций (по всему Balloo). position задаёт порядок:
+// первые 10 — «быстрые», остальные — «ещё» в пикере. Стартовые 20 эмодзи
+// из прежнего захардкоженного ReactionPicker — сид миграции.
+model GlobalReaction {
+  id        String @id @default(cuid()) @db.VarChar(25)
+  emoji     String @unique @db.VarChar(20)
+  position  Int    @default(0)
+  createdAt BigInt @default(0)
+
+  @@index([position])
+  @@map("global_reactions")
+}
+
+// Набор реакций чата/канала. Копируется из глобального при создании
+// группы/канала (наследования нет — решение владельца 15.12.2026 п.3),
+// дальше живёт независимо; чат может его менять у себя (п.8/п.10).
+model ChatReaction {
+  id        String @id @default(cuid()) @db.VarChar(25)
+  chatId    String
+  emoji     String @db.VarChar(20)
+  position  Int    @default(0)
+  createdAt BigInt @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, emoji])
+  @@index([chatId, position])
+  @@map("chat_reactions")
+}
+
+// Append-only журнал реакций (тик. 1797324754, решение п.7): каждое
+// появление/замена/снятие реакции. Хранит историю ранних реакций с самого
+// первого; источник статистики (эмодзи → количество + прирост).
+// Показ в UI — MVP2. Без внешних ключей: история переживает удаление.
+model ReactionEvent {
+  id        String @id @default(cuid()) @db.VarChar(25)
+  messageId String
+  chatId    String
+  userId    String
+  emoji     String @db.VarChar(20)
+  action    String @db.VarChar(10) // add | replace | remove
+  createdAt BigInt @default(0)
+
+  @@index([chatId, createdAt])
+  @@index([emoji, createdAt])
+  @@index([createdAt])
+  @@map("reaction_events")
 }
 
 model FeatureFlag {
