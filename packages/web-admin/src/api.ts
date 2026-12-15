@@ -96,6 +96,49 @@ export interface TeamApplication {
   lastMessageAt: number | null;
 }
 
+// --- Реакции и права администраторов (тик. 1797324754) ---
+
+export interface ReactionEmoji {
+  id: string;
+  emoji: string;
+  position: number;
+  /** How many times this emoji was already used (0 → can be deleted). */
+  usageCount: number;
+}
+
+export type ReactionPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
+
+export interface ReactionStatItem {
+  emoji: string;
+  count: number;
+  /** Growth against the previous period (equals count for period=all). */
+  growth: number;
+}
+
+export interface CustomReactionChat {
+  chatId: string;
+  name: string | null;
+  type: string;
+  memberCount: number;
+  added: string[];
+  removed: string[];
+}
+
+export interface AdminPermissionsRow {
+  userId: string;
+  username: string | null;
+  displayName: string | null;
+  role: string;
+  permissions: string[];
+}
+
+export interface AdminPermissionsResponse {
+  admins: AdminPermissionsRow[];
+  modules: string[];
+  /** Only for a regular admin: module codes granted by superadmin. */
+  myPermissions?: string[];
+}
+
 export const adminApi = {
   /** Текущий пользователь по cookie основного домена (SSO). */
   getMe: () => request<AdminUser>('/api/users/me'),
@@ -136,4 +179,35 @@ export const adminApi = {
       method: 'PATCH',
       data: { role },
     }),
+
+  /** Global reaction set (right: reactions.manage, superadmin always). */
+  listReactions: () => request<{ emojis: ReactionEmoji[] }>('/api/admin/reactions'),
+
+  addReaction: (emoji: string) =>
+    request<ReactionEmoji>('/api/admin/reactions', {
+      method: 'POST',
+      data: { emoji },
+    }),
+
+  deleteReaction: (reactionId: string) =>
+    request<{ emoji: string }>(`/api/admin/reactions/${reactionId}`, {
+      method: 'DELETE',
+    }),
+
+  reactionStats: (period: ReactionPeriod) =>
+    request<{ period: ReactionPeriod; items: ReactionStatItem[] }>(
+      `/api/admin/reactions/stats?period=${encodeURIComponent(period)}`
+    ),
+
+  /** Chats with an overridden reaction set — list only, no reset. */
+  reactionChats: () => request<{ chats: CustomReactionChat[] }>('/api/admin/reactions/chats'),
+
+  /** superadmin: all admins; regular admin: own module codes only. */
+  listAdminPermissions: () => request<AdminPermissionsResponse>('/api/admin/permissions'),
+
+  setAdminPermissions: (userId: string, permissions: string[]) =>
+    request<{ userId: string; permissions: string[] }>(
+      `/api/admin/permissions/${userId}`,
+      { method: 'PUT', data: { permissions } }
+    ),
 };

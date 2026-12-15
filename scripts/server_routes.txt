@@ -1,4 +1,5 @@
 DELETE /api/accounts/:userId
+DELETE /api/admin/reactions/:reactionId
 DELETE /api/archive/:id
 DELETE /api/auth/devices/:deviceId
 DELETE /api/blocked/channels/:id
@@ -9,6 +10,7 @@ DELETE /api/bots/:id
 DELETE /api/chats/:id
 DELETE /api/chats/:id/admins/:adminId
 DELETE /api/chats/:id/members/:userId
+DELETE /api/chats/:id/reactions/:reactionId
 DELETE /api/chats/:id/scheduled/:scheduledId
 DELETE /api/devices/:id
 DELETE /api/devices/browser-push
@@ -49,6 +51,10 @@ GET /api/admin/employees
 GET /api/admin/feature-flags
 GET /api/admin/groups/media-requests
 GET /api/admin/metrics
+GET /api/admin/permissions
+GET /api/admin/reactions
+GET /api/admin/reactions/chats
+GET /api/admin/reactions/stats
 GET /api/admin/reports
 GET /api/admin/support/tickets
 GET /api/admin/support/tickets/:id
@@ -83,6 +89,9 @@ GET /api/chats/:chatId/messages/search
 GET /api/chats/:id
 GET /api/chats/:id/attachments
 GET /api/chats/:id/export
+GET /api/chats/:id/reactions
+GET /api/chats/:id/reactions/admins
+GET /api/chats/:id/reactions/stats
 GET /api/chats/:id/scheduled
 GET /api/chats/:id/settings
 GET /api/chats/notes
@@ -187,6 +196,7 @@ PATCH /api/users/me/onboarding
 POST /api/accounts/switch
 POST /api/admin/announcements
 POST /api/admin/feature-flags/:id/toggle
+POST /api/admin/reactions
 POST /api/admin/reports/:id/resolve
 POST /api/admin/support/tickets/:id/reply
 POST /api/admin/team-applications/:id/accept
@@ -232,6 +242,7 @@ POST /api/chats/:chatId/messages
 POST /api/chats/:id/invite
 POST /api/chats/:id/leave
 POST /api/chats/:id/members
+POST /api/chats/:id/reactions
 POST /api/chats/:id/scheduled
 POST /api/chats/invite/:code
 POST /api/client-errors
@@ -308,11 +319,13 @@ POST /api/users/contacts/:userId
 POST /api/users/me/password
 POST /api/users/me/password/send-code
 PUT /api/admin/groups/media-requests/:id
+PUT /api/admin/permissions/:userId
 PUT /api/blog/channels/:id
 PUT /api/blog/posts/:id
 PUT /api/chats/:id
 PUT /api/chats/:id/admins/:adminId/role
 PUT /api/chats/:id/members/:userId/role
+PUT /api/chats/:id/reactions/admins/:userId
 PUT /api/features/:id
 PUT /api/hiring/applications/:id/status
 PUT /api/hiring/departments/:id

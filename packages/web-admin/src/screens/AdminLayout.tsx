@@ -42,6 +42,9 @@ const NAV_ITEMS = [
   { path: '/service-status', label: 'Статус сервиса', icon: '🚦' },
   { separator: true },
   { path: '/audit-logs', label: 'Логи действий', icon: '📋' },
+  // Тик. 1797324754: реакции и права администраторов узла «Админ»
+  { path: '/reactions', label: 'Реакции', icon: '😊' },
+  { path: '/admin-permissions', label: 'Права админов', icon: '🔑' },
   { path: '/system-settings', label: 'Настройки системы', icon: '⚙️' },
 ];
 
@@ -73,6 +76,8 @@ const BREADCRUMBS: Record<string, string> = {
   '/files-stats': 'Файлы (статистика)',
   '/service-status': 'Статус сервиса',
   '/audit-logs': 'Логи действий',
+  '/reactions': 'Реакции',
+  '/admin-permissions': 'Права администраторов',
   '/system-settings': 'Настройки системы',
   '/install': 'Установка',
 };

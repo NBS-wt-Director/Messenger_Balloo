@@ -102,6 +102,13 @@ const AdminServiceStatusScreen = lazy(() =>
 const TeamApplicationsScreen = lazy(() =>
   import('./screens/TeamApplicationsScreen').then((m) => ({ default: m.TeamApplicationsScreen }))
 );
+// Тик. 1797324754: реакции и права администраторов узла «Админ»
+const ReactionsScreen = lazy(() =>
+  import('./screens/ReactionsScreen').then((m) => ({ default: m.ReactionsScreen }))
+);
+const AdminPermissionsScreen = lazy(() =>
+  import('./screens/AdminPermissionsScreen').then((m) => ({ default: m.AdminPermissionsScreen }))
+);
 
 // Layout
 const AdminLayout = lazy(() =>
@@ -166,6 +173,8 @@ export default function App() {
               <Route path="files-stats" element={<AdminFilesScreen />} />
               <Route path="service-status" element={<AdminServiceStatusScreen />} />
               <Route path="audit-logs" element={<AuditLogsScreen />} />
+              <Route path="reactions" element={<ReactionsScreen />} />
+              <Route path="admin-permissions" element={<AdminPermissionsScreen />} />
               <Route path="system-settings" element={<SystemSettingsScreen />} />
             </Route>
 
