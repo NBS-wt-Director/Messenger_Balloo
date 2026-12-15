@@ -1280,4 +1280,64 @@ export const api = {
     }>(`/api/notifications?limit=${limit}`),
   readNotification: (id: string) =>
     request<{ success: boolean }>(`/api/notifications/${id}/read`, { method: 'POST' }),
+
+  // Реакции чата/канала (тик. 1797324754): набор для пикера и управление
+  // набором (право reactions.manage; owner — всегда).
+  getChatReactions: (chatId: string) =>
+    request<ChatReactionsResponse>(`/api/chats/${chatId}/reactions`),
+  addChatReaction: (chatId: string, emoji: string) =>
+    request<ChatReactionItem>(`/api/chats/${chatId}/reactions`, {
+      method: 'POST',
+      data: { emoji },
+    }),
+  deleteChatReaction: (chatId: string, reactionId: string) =>
+    request<{ emoji: string }>(`/api/chats/${chatId}/reactions/${reactionId}`, {
+      method: 'DELETE',
+    }),
+  getChatReactionStats: (chatId: string, period: ReactionPeriod = 'day') =>
+    request<{ period: ReactionPeriod; items: ReactionStatItem[] }>(
+      `/api/chats/${chatId}/reactions/stats?period=${period}`
+    ),
+  getChatReactionAdmins: (chatId: string) =>
+    request<{ admins: ChatReactionAdmin[]; modules: string[] }>(
+      `/api/chats/${chatId}/reactions/admins`
+    ),
+  setChatReactionAdminPermissions: (chatId: string, userId: string, permissions: string[]) =>
+    request<{ chatId: string; userId: string; permissions: string[] }>(
+      `/api/chats/${chatId}/reactions/admins/${userId}`,
+      { method: 'PUT', data: { permissions } }
+    ),
 };
+
+// Реакции (тик. 1797324754)
+export type ReactionPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
+
+export interface ChatReactionItem {
+  id: string;
+  emoji: string;
+  position: number;
+  usageCount: number;
+}
+
+export interface ChatReactionsResponse {
+  source: 'chat' | 'global';
+  emojis: ChatReactionItem[];
+  canManage: boolean;
+  myPermissions: string[];
+  myRole: string;
+}
+
+export interface ReactionStatItem {
+  emoji: string;
+  count: number;
+  growth: number;
+}
+
+export interface ChatReactionAdmin {
+  userId: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  role: string;
+  permissions: string[];
+}

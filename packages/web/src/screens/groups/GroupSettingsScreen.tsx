@@ -10,11 +10,13 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { ContactPickerModal } from '@/components/chat/ContactPickerModal';
+import { ChatReactionsSection } from '@/components/chat/ChatReactionsSection';
 
 type SettingsTab =
   | 'general'
   | 'members'
   | 'roles'
+  | 'reactions'
   | 'templates'
   | 'media'
   | 'corporate'
@@ -45,6 +47,7 @@ const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
   { id: 'general', label: 'Основное', icon: '⚙️' },
   { id: 'members', label: 'Участники', icon: '👥' },
   { id: 'roles', label: 'Роли', icon: '🔑' },
+  { id: 'reactions', label: 'Реакции', icon: '😊' },
   { id: 'templates', label: 'Шаблоны', icon: '📝' },
   { id: 'media', label: 'СМИ', icon: '📰' },
   { id: 'corporate', label: 'Корпоративные', icon: '🏢' },
@@ -561,6 +564,14 @@ function GroupSettingsScreen() {
                 </table>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* --- Reactions (тик. 1797324754) --- */}
+        {activeTab === 'reactions' && chatId && (
+          <div>
+            <h1 className="text-2xl font-bold mb-6">Реакции</h1>
+            <ChatReactionsSection chatId={chatId} />
           </div>
         )}
 

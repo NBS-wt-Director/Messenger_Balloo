@@ -1,20 +1,49 @@
-// ReactionPicker — picker реакций (быстрый выбор эмодзи)
+// ReactionPicker — picker реакций (быстрый выбор эмодзи).
+// Тик. 1797324754 (решение п.5): набор берётся из API чата (chatId) —
+// быстрые 10 + «ещё» (остальные); при недоступности API — прежний
+// захардкоженный набор (fallback).
 
 import React, { useState, useRef, useEffect } from 'react';
+import { api } from '@/services/api';
 
 interface ReactionPickerProps {
   onSelect: (messageId: string, emoji: string) => void;
   messageId: string;
   anchorElement: HTMLElement | null;
   onClose: () => void;
+  /** Набор реакций этого чата (GET /api/chats/:id/reactions). */
+  chatId?: string;
 }
 
-const QUICK_EMOJIS = ['👍', '❤', '🔥', '😂', '😮', '😢', '🤮', '👎', '🎉', '💯'];
-const MORE_EMOJIS = ['😍', '🤩', '😎', '🤔', '🙏', '💪', '🚀', '⭐', '✅', '❌'];
+const FALLBACK_QUICK = ['👍', '❤', '🔥', '😂', '😮', '😢', '🤮', '👎', '🎉', '💯'];
+const FALLBACK_MORE = ['😍', '🤩', '😎', '🤔', '🙏', '💪', '🚀', '⭐', '✅', '❌'];
 
-export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messageId, anchorElement, onClose }) => {
+export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messageId, anchorElement, onClose, chatId }) => {
   const [showMore, setShowMore] = useState(false);
+  const [quickEmojis, setQuickEmojis] = useState<string[]>(FALLBACK_QUICK);
+  const [moreEmojis, setMoreEmojis] = useState<string[]>(FALLBACK_MORE);
   const pickerRef = useRef<HTMLDivElement>(null);
+
+  // Набор чата из API; ошибка/отсутствие — остаётся fallback-набор.
+  useEffect(() => {
+    if (!chatId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.getChatReactions(chatId);
+        if (cancelled || !res?.emojis?.length) return;
+        const all = res.emojis.map((e) => e.emoji);
+        setQuickEmojis(all.slice(0, 10));
+        setMoreEmojis(all.slice(10));
+        setShowMore(false);
+      } catch {
+        // fallback — прежний захардкоженный набор
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [chatId]);
 
   // Close on outside click
   useEffect(() => {
@@ -61,7 +90,7 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
         maxWidth: '280px',
       }}
     >
-      {(showMore ? [...QUICK_EMOJIS, ...MORE_EMOJIS] : QUICK_EMOJIS).map((emoji) => (
+      {(showMore ? [...quickEmojis, ...moreEmojis] : quickEmojis).map((emoji) => (
         <button
           key={emoji}
           className="reaction-float__btn"
@@ -89,7 +118,7 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
           {emoji}
         </button>
       ))}
-      {!showMore && MORE_EMOJIS.length > 0 && (
+      {!showMore && moreEmojis.length > 0 && (
         <button
           style={{
             fontSize: '14px',

@@ -1032,6 +1032,7 @@ export const ChatViewScreen: React.FC = () => {
               onSelect={handleReact}
               anchorElement={reactionAnchor}
               onClose={() => setShowReactionPicker(false)}
+              chatId={chatId}
             />
           )}
         </>

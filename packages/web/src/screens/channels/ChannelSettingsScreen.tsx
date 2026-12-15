@@ -9,8 +9,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { ContactPickerModal } from '@/components/chat/ContactPickerModal';
+import { ChatReactionsSection } from '@/components/chat/ChatReactionsSection';
 
-type ChannelSettingsTab = 'general' | 'admins' | 'bots' | 'discussion' | 'danger';
+type ChannelSettingsTab = 'general' | 'admins' | 'reactions' | 'bots' | 'discussion' | 'danger';
 
 interface ChannelAdmin {
   id: string;
@@ -41,6 +42,7 @@ const ROLE_LABELS: Record<ChannelAdmin['role'], string> = {
 const TABS: Array<{ id: ChannelSettingsTab; label: string; icon: string }> = [
   { id: 'general', label: 'Основное', icon: '⚙️' },
   { id: 'admins', label: 'Администраторы', icon: '👥' },
+  { id: 'reactions', label: 'Реакции', icon: '😊' },
   { id: 'bots', label: 'Боты', icon: '🤖' },
   { id: 'discussion', label: 'Обсуждение', icon: '💬' },
   { id: 'danger', label: 'Удалить', icon: '🗑️' },
@@ -612,6 +614,14 @@ function ChannelSettingsScreen() {
                 </label>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* --- Reactions (тик. 1797324754) --- */}
+        {activeTab === 'reactions' && chatId && (
+          <div>
+            <h1 className="text-2xl font-bold mb-6">Реакции</h1>
+            <ChatReactionsSection chatId={chatId} />
           </div>
         )}
 
