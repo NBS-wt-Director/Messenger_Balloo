@@ -5,7 +5,9 @@
 (`f82d12c..22ba43a`). Батч D берёт фактический `origin/main`, поэтому при
 появлении новых docs-коммитов цель сдвинется — важно только то, что в диапазоне
 нет правок `packages/server`/`packages/shared/prisma` сверх перечисленных выше.
-**Статус:** этапы A–B выполнены; батчи C–G — команды владельцу (SSH у ассистента нет).
+**Статус:** этапы A–B выполнены; батчи C–G **выполнены владельцем** (вывод
+приведён в «Результат батча»); остались 3 команды добора G (бэкап БД, проверка
+миграции, логи server) и приёмка H.
 
 ## Что едет на прод
 
@@ -205,13 +207,124 @@ docker compose -f docker-compose.local.yml --env-file .env.production up -d --no
 
 - **Этап A (префлайт):** `pnpm test` → `TEST_EXIT:0`; `pnpm build` → `BUILD_EXIT:0`;
   `pnpm db:migrate` → «34 migrations found … No pending migrations to apply».
-- **Этап B (push):** `git push origin main` → `f82d12c..ab02e67  main -> main`.
-  **Цель деплоя: `ab02e67`.**
+- **Этап B (push):** `git push origin main` → `f82d12c..0179e9d  main -> main`.
+  **Цель деплоя: `0179e9d`.**
 - **Read-only замер прода до деплоя:** `web=200`, бандль `index-kqGWLJ5i.js`,
   `api_stories=200`, `admin=200`.
-- Батчи C–G: команды в этом тикете, выполняет владелец (SSH у ассистента нет).
-  Ожидается вывод в раздел «Результат батча» ниже.
 
-## Результат батча
+### 15.12.2026 — батчи C–G (выполнены владельцем)
 
-(заполняется выводом сервера владельца)
+- C: `cfr_balloo`, `HEAD=f82d12c`, 52G свободно, контейнеры как в «Результат».
+- D: `f82d12c..0179e9d`, `HEAD=0179e9d`.
+- E: теги отката созданы; **бэкап БД не выполнен** — `role "postgres" does not
+  exist` (пользователь БД = `balloo`); добор — в «Результат батча».
+- F: 5 образов собраны, `BUILD_TAG=0179e9d`, guard `STALE_ASSETS` пройден.
+- F2: server → web → web-admin пересозданы.
+- G: `restart=0` у всех трёх; миграция в образе server; маркеры `reactions/admins`
+  (web) и `reactions.manage`/`AdminPermissionsScreen` (web-admin) найдены;
+  бандль `index-kqGWLJ5i.js` → `index-Bkf-hbq7.js`.
+- Read-only проверка прода с локальной машины: `web=200`, `admin=200`,
+  `admin_reactions=401`, `chat_reactions=401`, `admin_permissions=401`.
+
+**Вывод: код `0179e9d` на проде подтверждён выводом сервера (батч G) + read-only
+curl.** Полный статус — после добора G (бэкап/миграция/логи) и приёмки H.
+
+## Результат батча (вывод сервера владельца, 15.12.2026)
+
+**Цель деплоя: `0179e9d`** (HEAD сервера после D — совпадает с `origin/main`).
+
+### C — факты (до)
+
+```text
+cfr_balloo; HEAD=f82d12c; / 52G свободно
+balloo-web Up 8 hours; balloo-server Up 2 days (healthy);
+balloo-web-admin/web-download/web-history/features Up 3 days;
+balloo-postgres/redis/minio Up 5 weeks (healthy)
+бандль до: assets/index-kqGWLJ5i.js
+```
+
+### D — код
+
+```text
+f82d12c..0179e9d  main -> origin/main
+HEAD = 0179e9d   (M docker/prod/.env.production — локальная правка секрета, сохранена)
+```
+
+### E — откатные теги + бэкап
+
+- Теги `balloo/server:$TAG`, `balloo/web:$TAG`, `balloo/web-admin:$TAG` созданы
+  (`TAG=rollback-<дата-время>`).
+- ⚠️ **Бэкап БД НЕ выполнен:** `pg_dump -U postgres` → `FATAL: role "postgres" does not exist`
+  (в БД пользователь `${POSTGRES_USER:-balloo}` = `balloo`). Добор — ниже.
+
+### F — сборки (BUILD_TAG=0179e9d, guard STALE_ASSETS пройден)
+
+```text
+Image balloo/server:local    Built (manifest sha256:80395c81ff95…)
+Image balloo/web-assets:local Built (manifest sha256:f42c797fa5af…)
+Image balloo/web-nodes:local  Built (manifest sha256:f1fb5ed8d0dc…)
+Image balloo/web:local       Built (manifest sha256:f956ab60d616…)
+Image balloo/web-admin:local Built (manifest sha256:62fc7a9b9ece…)
+[web nginx_base 4/4] RUN test "$(cat /tmp/BUILD_TAG)" = "0179e9d" || { echo "STALE_ASSETS…" }  → пройдено
+```
+
+### F2 — пересоздание (API → web)
+
+```text
+Container balloo-server Started   (19.3s)
+Container balloo-web Started      (7.3s)
+Container balloo-web-admin Started (8.5s)
+```
+
+### G — доказательства (вывод сервера)
+
+```text
+server     sha256:80395c81ff95… restart=0
+web        sha256:f956ab60d616… restart=0
+web-admin  sha256:62fc7a9b9ece… restart=0
+/app/packages/shared/prisma/migrations: 20261215000000_reactions_permissions ✓
+balloo-web: /usr/share/nginx/html/assets/index-Bkf-hbq7.js (маркер reactions/admins) ✓
+balloo-web-admin: assets/AdminPermissionsScreen-BfAd8xVl.js (маркер reactions.manage) ✓
+бандль после: assets/index-Bkf-hbq7.js (было index-kqGWLJ5i.js) ✓
+```
+
+**Read-only проверка прода с локальной машины (15.12.2026, после деплоя):**
+
+```text
+web=200                        https://balloo.su/   (assets/index-Bkf-hbq7.js)
+admin=200                      https://admin.balloo.su/
+admin_reactions=401            https://api.balloo.su/api/admin/reactions
+chat_reactions=401             https://api.balloo.su/api/chats/x/reactions
+admin_permissions=401          https://api.balloo.su/api/admin/permissions
+```
+
+(401 без JWT = маршрут смонтирован и защищён; 404 означал бы отсутствие маршрута.)
+
+### Не доехало в батче (добор — 3 команды владельца)
+
+1. **Бэкап БД** (E) — не выполнен из-за роли `postgres`.
+2. **Проверка миграции в БД** (`global_reactions = 20`, строка в `_prisma_migrations`).
+3. **Здоровье server после миграции** (логи entrypoint).
+
+```bash
+cd /data/balloo/repo/docker/prod
+# 1. бэкап правильным пользователем
+TAG=rollback-$(date +%Y%m%d-%H%M%S)
+docker exec balloo-postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > /data/balloo/backups/pre-$TAG.sql.gz
+ls -la /data/balloo/backups | tail -2
+# 2. миграция применена
+docker exec balloo-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*) from global_reactions;"'
+docker exec balloo-postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select migration_name, finished_at from _prisma_migrations order by finished_at desc limit 2;"'
+# 3. здоровье и логи
+docker ps --format '{{.Names}}	{{.Status}}' | grep -E 'balloo-(server|web|web-admin)'
+docker logs --tail 30 balloo-server 2>&1 | grep -iE 'migrat|reactions|error' | tail -10
+```
+
+Ожидаемо: файл дампа >0 байт; `global_reactions` = **20**; свежая строка
+`20261215000000_reactions_permissions`; `balloo-server Up … (healthy)`,
+`balloo-web`/`balloo-web-admin` Up, `restart=0`; в логах — миграция применена,
+ошибок нет.
+
+## Этап H — приёмка (владелец) — после добора G
+
+Чек-лист — выше в разделе «Этап H — браузерная приёмка».
