@@ -182,6 +182,10 @@ export type TranslationKey =
   // --- Сетка ввода 4×4 (тик. 1797273800) ---
   | 'input.soon'
   | 'input.placeholder'
+  // --- Полукнопки правой колонки панели ввода (тик. 1797314243) ---
+  | 'input.chatInfo'
+  | 'input.peerProfile'
+  | 'input.channelSoon'
   // --- Отложенные сообщения (тик. 1796027870 C7) ---
   | 'scheduled.title'
   | 'scheduled.empty'
@@ -1269,6 +1273,21 @@ export const translations: Translations = {
   'input.soon': {
     ru: 'Скоро',
     en: 'Coming soon',
+  },
+  // Полукнопки правой колонки панели ввода (тик. 1797314243, баг 4):
+  // над кнопкой отправки — описание чата (группы) / профиль собеседника (п2п),
+  // под кнопкой — задел MVP3 «выбор канала отправки» (неактивна).
+  'input.chatInfo': {
+    ru: 'Описание чата',
+    en: 'Chat description',
+  },
+  'input.peerProfile': {
+    ru: 'Профиль собеседника',
+    en: "Peer's profile",
+  },
+  'input.channelSoon': {
+    ru: 'Выбор канала отправки (скоро)',
+    en: 'Send channel picker (coming soon)',
   },
   'input.placeholder': {
     ru: 'Напишите сообщение... (или / для команд)',

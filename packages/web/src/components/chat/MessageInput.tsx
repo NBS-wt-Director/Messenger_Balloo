@@ -1,32 +1,31 @@
-// MessageInput — панель ввода (тик. 1797273800: сетка 4×4 + мобильный слайдер)
+// MessageInput — панель ввода (тик. 1797314243 баг 4: «вверху кнопки, внизу поле»)
 //
-// РАСКЛАДКА ВЛАДЕЛЬЦА 14.12.2026 (дословно, см. тикет):
-// «отправить одна кнопка справа снизу на 4 плитки. справа над ней на крайней
-// линии - вложения, смайлики. следующая линия - аудиосообщения,
-// видеосообщения. остальные 8 - то что есть и "скоро" сам расставь».
+// РАСКЛАДКА ВЛАДЕЛЬЦА 15.12.2026 (дословно, см. тикет 1797314243 п.4/п.7):
+// «вверху кнопки, внизу поле ввода. Кнопка отправки — квадратная по высоте всех
+// кнопок, по центру правой колонки; над ней полукнопка (описание чата для групп
+// / профиль собеседника для п2п); под ней полукнопка — неактивна (MVP3: выбор
+// канала отправки)».
 //
-//   ┌───────────────────────┬────┬────┬────┬────┐
-//   │                       │ 1 ⏱│ 2 ⋯│ 3 🎤│ 4 📎│
-//   │  textarea (3 строки)  ├────┼────┼────┼────┤
-//   │                       │ 5 ⋯│ 6 ⋯│ 7 🎥│ 8 😊│
-//   │                       ├────┼────┤11 12│
-//   │                       ├────┼────┤    │ ← отправка 2×2
-//   │                       │13 ⋯│14 ⋯┤15 16│
-//   └───────────────────────┴────┴────┴────┴────┘
+//   ┌────────────────────────────────────────────┬──────┐
+//   │ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⏱ 🎥 🎤 😊 📎   (полоса,     │  ℹ   │ ← полукнопка
+//   ├────────────────────────────────────────────┤      │   описание чата
+//   │  textarea (3 строки)                       ├──────┤   / профиль
+//   │                                            │  ➤   │ ← отправка 40×40
+//   │                                            ├──────┤
+//   │                                            │  ⇄   │ ← полукнопка,
+//   └────────────────────────────────────────────┴──────┘   disabled (MVP3)
 //
-//   1 — отложенные, 2/5/6/9/10/13/14 — «скоро»-заглушки, 3 — аудиосообщение,
-//   4 — вложения, 7 — видеосообщение, 8 — смайлики, 11/12/15/16 — ОДНА кнопка
-//   отправки 2×2 (справа снизу).
+// До тикета 1797314243 была сетка 4×4 (тик. 1797273800): поле ввода слева на
+// всю высоту, кнопки справа — владелец принял это как «перевёрнутую панель».
 //
 // Аудио и видео — РАЗДЕЛЬНЫЕ кнопки (тик. 1797273800): прежнее переключение
-// двойным кликом (тик. 1796027870 C6) убрано, в сетке для видео есть своя
-// ячейка. Типы вложений (опрос/квиз/списки/персонали/контакт) отдельных
-// кнопок НЕ получают — путь прежний: 📎 панель вложений и slash-команды.
+// двойным кликом (тик. 1796027870 C6) убрано. Типы вложений (опрос/квиз/списки/
+// персонали/контакт) отдельных кнопок НЕ получают — путь прежний: 📎 панель
+// вложений и slash-команды.
 //
-// МОБИЛЬНЫЕ (≤600px) — другая вёрстка: отправка справа на высоту поля ввода
-// + кнопок, слева — ТЕ ЖЕ 12 кнопок листаемым слайдером (без кнопок
-// переключения). Активные кнопки — к правому краю, по умолчанию слайдер
-// открыт на правом краю; затухание у края показывает, что можно листать.
+// МОБИЛЬНЫЕ (≤600px) — та же раскладка, полоса кнопок — листаемый слайдер
+// (без кнопок переключения). Активные кнопки — к правому краю, по умолчанию
+// слайдер открыт на правом краю; затухание у края показывает, что можно листать.
 //
 // Кнопка 🖼 «Фото/видео» убрана (тик. 1795560005), 📊 «Интерактив» — по
 // решению владельца 30.11.2026 (шаг C8): быстрый путь к формам вложений —
@@ -66,6 +65,14 @@ export interface MessageInputProps {
   onSlashCommand?: (cmd: string) => void;
   /** Шаг C7: сколько отложенных на этот чат — бейдж на ячейке 1. */
   scheduledCount?: number;
+  /**
+   * Тик. 1797314243 (баг 4): верхняя полукнопка правой колонки — описание
+   * чата (группы/канала) или профиль собеседника (п2п). Что именно открыть,
+   * решает родитель.
+   */
+  onChatInfoClick?: () => void;
+  /** Тип активного чата — от него зависит подпись верхней полукнопки. */
+  chatType?: 'direct' | 'group' | 'channel';
 }
 
 /**
@@ -98,15 +105,6 @@ export const INPUT_PAD_CELLS: PadCellDef[] = [
 ];
 
 /**
- * Позиция ячейки в сетке 4×4: колонка/строка по номеру (1…16).
- * Колонки сдвинуты на +1: первая колонка `.input-area__grid` — поле ввода,
- * сетка кнопок живёт в колонках 2…5.
- */
-function cellPosition(cell: number): { gridColumn: number; gridRow: number } {
-  return { gridColumn: ((cell - 1) % 4) + 2, gridRow: Math.ceil(cell / 4) };
-}
-
-/**
  * Высота поля (шаг C2): минимум — 3 строки, потолок поднят с прежних 120px
  * до 168px (~7 строк), дальше textarea скроллит своё содержимое.
  */
@@ -132,6 +130,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   onSlashCommand,
   isTyping = false,
   scheduledCount = 0,
+  onChatInfoClick,
+  chatType,
 }) => {
   const { t } = useI18n();
   const [content, setContent] = useState('');
@@ -141,9 +141,9 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   const areaRef = useRef<HTMLDivElement>(null);
   const padRef = useRef<HTMLDivElement>(null);
 
-  // Мобильный слайдер (тик. 1797273800): затухание у того края, за которым
-  // ещё есть кнопки. На десктопе .input-area__pad — display:contents (нет
-  // собственного бокса), прокрутки нет → затухания нет.
+  // Полоса кнопок (тик. 1797273800, 1797314243): затухание у того края,
+  // за которым ещё есть кнопки. Прокрутка появляется, когда 12 кнопок не
+  // влезают в ширину (узкое окно / мобильный).
   const [padFade, setPadFade] = useState<'none' | 'left' | 'right'>('none');
 
   const syncPadFade = useCallback(() => {
@@ -162,14 +162,32 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   }, []);
 
   // «По умолчанию открыт правый край»: активные кнопки видны сразу.
+  //
+  // Тик. 1797314243 (баг 5): на первом кадре scrollWidth ещё не посчитан
+  // (раскладка/шрифты не применены), поэтому одного присваивания в useEffect
+  // мало — на мобильном слайдер оставался у левого края. Повторяем через
+  // requestAnimationFrame (два кадра = после первого layout) и через timeout
+  // (поздние шрифты/иконки). Повтор не мешает пользователю: он срабатывает
+  // в первые ~100 мс после монтирования.
   useEffect(() => {
     const el = padRef.current;
     if (!el) return;
-    el.scrollLeft = el.scrollWidth;
-    syncPadFade();
+    let raf = 0;
+    let timer = 0;
+    const openAtRightEdge = () => {
+      el.scrollLeft = el.scrollWidth;
+      syncPadFade();
+    };
+    openAtRightEdge();
+    raf = requestAnimationFrame(() => {
+      requestAnimationFrame(openAtRightEdge);
+    });
+    timer = window.setTimeout(openAtRightEdge, 120);
     el.addEventListener('scroll', syncPadFade, { passive: true });
     window.addEventListener('resize', syncPadFade);
     return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
       el.removeEventListener('scroll', syncPadFade);
       window.removeEventListener('resize', syncPadFade);
     };
@@ -291,29 +309,11 @@ export const MessageInput: React.FC<MessageInputProps> = ({
         ))}
       </div>
 
-      {/* Сетка: слева поле ввода, справа 9 ячеек (отправка — 2×2) */}
+      {/* Тик. 1797314243 (баг 4): кнопки — полосой сверху, поле ввода — снизу.
+          Справа колонка: полукнопка (описание чата / профиль) → отправка 40×40
+          → полукнопка выбора канала отправки (неактивна, MVP3). */}
       <div className="input-area__grid">
-        <div className="input-area__field-col">
-          <textarea
-            ref={textareaRef}
-            className="input-area__field"
-            data-testid="input-field"
-            placeholder={t('input.placeholder')}
-            rows={MIN_LINES}
-            value={content}
-            onChange={(e) => {
-              setContent(e.target.value);
-              setShowSlashHint(e.target.value.startsWith('/'));
-              // Тик. 1793873744: о наборе текста сообщает родитель (WS typing.start).
-              // Пустое поле не считается «печатает» — собеседнику не о чём показывать.
-              if (e.target.value) onTyping?.();
-            }}
-            onKeyDown={handleKeyDown}
-          />
-        </div>
-
-        {/* 12 ячеек действий. На десктопе .input-area__pad — сетка 4×4,
-            позиции задаёт cellPosition(); на мобильных тот же DOM становится
+        {/* 12 ячеек действий. На мобильном (≤600px) тот же DOM становится
             листаемым слайдером (порядок = DOM = слева «скоро», справа активные). */}
         <div
           ref={padRef}
@@ -321,14 +321,12 @@ export const MessageInput: React.FC<MessageInputProps> = ({
           data-testid="input-pad"
         >
           {INPUT_PAD_CELLS.map(({ action, cell }) => {
-            const style = cellPosition(cell);
             switch (action) {
               case 'attach':
                 return (
                   <button
                     key={cell}
                     className="input-area__btn"
-                    style={style}
                     data-testid="attach-btn"
                     data-cell={cell}
                     title={t('input.attach')}
@@ -342,7 +340,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn"
-                    style={style}
                     data-testid="emoji-btn"
                     data-cell={cell}
                     title={t('input.emoji')}
@@ -356,7 +353,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn"
-                    style={style}
                     data-testid="scheduled-btn"
                     data-cell={cell}
                     title={t('input.scheduled')}
@@ -375,7 +371,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn"
-                    style={style}
                     data-testid="voice-btn"
                     data-cell={cell}
                     title={t('input.voice')}
@@ -389,7 +384,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn input-area__btn--video"
-                    style={style}
                     data-testid="video-btn"
                     data-cell={cell}
                     title={t('input.video')}
@@ -403,7 +397,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn input-area__btn--more"
-                    style={style}
                     data-testid="more-btn"
                     data-cell={cell}
                     title={`${t('input.more')} — ${t('input.moreSoon')}`}
@@ -419,7 +412,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn input-area__btn--soon"
-                    style={style}
                     data-testid={`soon-btn-${cell}`}
                     data-cell={cell}
                     title={t('input.soon')}
@@ -433,16 +425,56 @@ export const MessageInput: React.FC<MessageInputProps> = ({
           })}
         </div>
 
-        {/* Отправка — ОДНА кнопка: на десктопе 2×2 справа снизу (ячейки
-            11/12/15/16), на мобильных — справа на высоту поля + кнопок. */}
-        <button
-          className="input-area__btn input-area__btn--send"
-          data-testid="send-btn"
-          title={t('message.send')}
-          onClick={handleSend}
-        >
-          ➤
-        </button>
+        {/* Правая колонка: полукнопка → отправка (квадрат по высоте кнопок)
+            → полукнопка канала отправки (MVP3, неактивна). */}
+        <div className="input-area__side">
+          <button
+            className="input-area__half"
+            data-testid="chat-info-btn"
+            title={chatType === 'direct' ? t('input.peerProfile') : t('input.chatInfo')}
+            onClick={() => onChatInfoClick?.()}
+          >
+            ℹ
+          </button>
+
+          <button
+            className="input-area__btn input-area__btn--send"
+            data-testid="send-btn"
+            title={t('message.send')}
+            onClick={handleSend}
+          >
+            ➤
+          </button>
+
+          <button
+            className="input-area__half input-area__half--soon"
+            data-testid="channel-btn"
+            title={t('input.channelSoon')}
+            disabled
+            aria-disabled="true"
+          >
+            ⇄
+          </button>
+        </div>
+
+        <div className="input-area__field-col">
+          <textarea
+            ref={textareaRef}
+            className="input-area__field"
+            data-testid="input-field"
+            placeholder={t('input.placeholder')}
+            rows={MIN_LINES}
+            value={content}
+            onChange={(e) => {
+              setContent(e.target.value);
+              setShowSlashHint(e.target.value.startsWith('/'));
+              // Тик. 1793873744: о наборе текста сообщает родитель (WS typing.start).
+              // Пустое поле не считается «печатает» — собеседнику не о чём показывать.
+              if (e.target.value) onTyping?.();
+            }}
+            onKeyDown={handleKeyDown}
+          />
+        </div>
       </div>
     </div>
   );

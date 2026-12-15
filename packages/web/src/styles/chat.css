@@ -634,11 +634,18 @@
   gap: 8px;
 }
 
-/* Тик. 1797273800: сетка 4×4 (решение владельца 14.12.2026).
-   Колонки: 1 — поле ввода, 2…5 — сетка кнопок 4×4.
-   Раскладка: 1 ⏱ · 2 ⋯ · 3 🎤 · 4 📎 / 5 ⋯ · 6 ⋯ · 7 🎥 · 8 😊 /
-   9 ⋯ · 10 ⋯ · [11-12 send] / 13 ⋯ · 14 ⋯ · [15-16 send].
-   Позиции ячеек задаёт компонент (grid-column/grid-row инлайном). */
+/* Тик. 1797314243 (баг 4, решение владельца 15.12.2026): «вверху кнопки,
+   внизу поле ввода». До этого была сетка 4×4 (тик. 1797273800) с полем слева
+   на всю высоту — владелец принял её как перевёрнутую панель.
+
+   ┌──────────────────────────────────────────┬──────┐
+   │ полоса кнопок (скролл, активные справа)  │  ℹ   │
+   ├──────────────────────────────────────────┤      │
+   │ textarea                                 ├──────┤
+   │                                          │  ➤   │ 40×40, по центру
+   │                                          ├──────┤
+   │                                          │  ⇄   │ disabled (MVP3)
+   └──────────────────────────────────────────┴──────┘ */
 .input-area--grid {
   display: block;
   padding: 10px 12px;
@@ -646,15 +653,17 @@
 
 .input-area__grid {
   display: grid;
-  grid-template-columns: 1fr repeat(4, 40px);
-  grid-template-rows: repeat(4, 40px);
+  grid-template-columns: 1fr 40px;
+  grid-template-rows: 40px auto;
+  grid-template-areas:
+    "pad   pad"
+    "field side";
   gap: 6px;
   align-items: stretch;
 }
 
 .input-area__field-col {
-  grid-column: 1;
-  grid-row: 1 / 5;
+  grid-area: field;
   min-width: 0;
   display: flex;
 }
@@ -662,8 +671,8 @@
 .input-area__field {
   width: 100%;
   flex: 1;
-  /* Поле растянуто по высоте сетки 4×4; минимальная высота (3 строки)
-     приходит из компонента через minHeight. */
+  /* Поле растянуто по высоте своей строки сетки; минимальная высота
+     (3 строки) приходит из компонента через minHeight. */
   height: 100%;
   min-height: 72px;
   max-height: none;
@@ -681,11 +690,63 @@
   border-color: var(--accent);
 }
 
-/* Панель действий: на десктопе display:contents — кнопки становятся прямыми
-   grid-элементами .input-area__grid и встают по номерам ячеек. На мобильных
-   (≤600px) тот же узел превращается в листаемый слайдер. */
+/* Полоса кнопок сверху. На любой ширине — один ряд с прокруткой: кнопок 12,
+   в узком окне крайние уходят за край. Порядок DOM = порядок полосы:
+   «скоро»-заглушки слева, активные кнопки — к правому краю. */
 .input-area__pad {
-  display: contents;
+  grid-area: pad;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  /* Полосу прокрутки прячем: «листается» показывает затухание у края. */
+  scrollbar-width: none;
+}
+
+.input-area__pad::-webkit-scrollbar {
+  display: none;
+}
+
+/* Правая колонка: полукнопка → отправка (квадрат по высоте кнопок) →
+   полукнопка выбора канала отправки (MVP3, неактивна). */
+.input-area__side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.input-area__half {
+  width: 40px;
+  height: 18px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.input-area__half:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.input-area__half--soon {
+  color: var(--text-muted);
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .input-area__btn {
@@ -711,14 +772,13 @@
   border-color: var(--accent);
 }
 
-/* Отправка — ОДНА кнопка на 4 плитки (2×2 справа снизу): колонки 4–5,
-   строки 3–4 внешней сетки (ячейки 11/12/15/16 раскладки владельца). */
+/* Отправка — ОДНА квадратная кнопка по высоте остальных (40×40), по центру
+   правой колонки (тик. 1797314243 баг 7/4). */
 .input-area__btn--send {
-  grid-column: 4 / 6;
-  grid-row: 3 / 5;
-  width: auto;
-  height: auto;
-  font-size: 22px;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
   color: var(--accent);
 }
 
@@ -737,9 +797,8 @@
   color: var(--danger);
 }
 
-/* Подсказка «можно листать» (мобильный слайдер): затухание у того края,
-   за которым ещё есть кнопки. Класс ставит MessageInput по факту прокрутки;
-   на десктопе .input-area__pad — display:contents, бокса нет, эффекта нет. */
+/* Подсказка «можно листать»: затухание у того края, за которым ещё есть
+   кнопки. Класс ставит MessageInput по факту прокрутки (тик. 1797273800). */
 .input-area__pad--fade-left {
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px);
   mask-image: linear-gradient(to right, transparent 0, #000 28px);
@@ -766,51 +825,22 @@
   pointer-events: none;
 }
 
-/* Адаптив (тик. 1797273800, решение владельца 14.12.2026): ≤600px вёрстка
- * ДРУГАЯ — отправка справа на высоту поля ввода + кнопок, слева те же 12
- * кнопок листаемым слайдером (без кнопок переключения). Активные кнопки —
- * к правому краю, по умолчанию слайдер открыт на правом краю (ставит
- * MessageInput: scrollLeft = scrollWidth). */
+/* Адаптив (тик. 1797314243 баги 4–6). Раскладка та же, что на десктопе
+ * (полоса кнопок сверху, поле снизу, справа колонка ℹ/➤/⇄), отличаются
+ * только размеры: полоса — листаемый слайдер, активные кнопки к правому
+ * краю, по умолчанию открыт правый край (ставит MessageInput). */
 @media (max-width: 600px) {
+  .input-area--grid {
+    padding: 8px 10px;
+  }
   .input-area__grid {
-    grid-template-columns: 1fr auto;
-    grid-template-rows: auto auto;
-    grid-template-areas:
-      "field send"
-      "pad   send";
-    gap: 6px;
-  }
-  .input-area__field-col {
-    grid-area: field;
-  }
-  .input-area__pad {
-    grid-area: pad;
-    display: flex;
-    flex-direction: row;
-    align-items: stretch;
-    gap: 6px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    -webkit-overflow-scrolling: touch;
-    /* Полосу прокрутки прячем: «листается» показывает затухание у края. */
-    scrollbar-width: none;
-  }
-  .input-area__pad::-webkit-scrollbar {
-    display: none;
+    grid-template-columns: 1fr 40px;
   }
   .input-area__pad .input-area__btn {
     flex: 0 0 auto;
     width: 40px;
     height: 40px;
     scroll-snap-align: end;
-  }
-  /* Отправка — справа, сквозная по двум строкам: высота = поле + кнопки. */
-  .input-area__grid > .input-area__btn--send {
-    grid-area: send;
-    width: 56px;
-    height: auto;
-    min-height: 40px;
-    font-size: 20px;
   }
 }
 
@@ -819,7 +849,7 @@
     padding: 8px 8px;
   }
   .input-area__grid {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr 32px;
     gap: 4px;
   }
   .input-area__pad {
@@ -830,9 +860,17 @@
     height: 32px;
     font-size: 15px;
   }
-  .input-area__grid > .input-area__btn--send {
-    width: 44px;
-    font-size: 18px;
+  .input-area__side .input-area__btn--send,
+  .input-area__side .input-area__half {
+    width: 32px;
+  }
+  .input-area__side .input-area__btn--send {
+    height: 32px;
+    font-size: 16px;
+  }
+  .input-area__side .input-area__half {
+    height: 14px;
+    font-size: 10px;
   }
   .input-area__field-col .input-area__field {
     min-height: 66px;

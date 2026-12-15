@@ -872,6 +872,10 @@ export const ChatViewScreen: React.FC = () => {
                 }}
                 scheduledCount={scheduledCount}
                 onSlashCommand={handleSlashCommand}
+                // Тик. 1797314243 (баг 4): верхняя полукнопка правой колонки —
+                // описание чата (группы/канала) или профиль собеседника (п2п).
+                chatType={activeChat?.type}
+                onChatInfoClick={() => setShowInfo(true)}
               />
             </div>
 

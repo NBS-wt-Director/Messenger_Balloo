@@ -144,10 +144,10 @@ describe('MessageInput (сценарий чата)', () => {
 });
 
 // ============================================================
-// Тик. 1797273800: сетка 4×4 (решение владельца 14.12.2026)
+// Тик. 1797314243 (баг 4): «вверху кнопки, внизу поле ввода»
 // ============================================================
-describe('MessageInput — сетка 4×4 (тик. 1797273800)', () => {
-  it('12 ячеек действий + отдельная кнопка отправки', () => {
+describe('MessageInput — раскладка «кнопки сверху, поле снизу» (тик. 1797314243)', () => {
+  it('12 ячеек действий + квадратная кнопка отправки в правой колонке', () => {
     const { container } = renderInput();
 
     expect(screen.getByTestId('input-pad')).toBeInTheDocument();
@@ -160,39 +160,52 @@ describe('MessageInput — сетка 4×4 (тик. 1797273800)', () => {
     }
     expect(container.querySelectorAll('.input-area__pad > [data-cell]').length).toBe(12);
 
-    // Отправка — ОДНА кнопка вне панели: на мобиле она справа на всю высоту.
+    // Отправка — в правой колонке (.input-area__side), а не в полосе кнопок.
     const send = screen.getByTestId('send-btn');
-    expect(send.parentElement?.className).toContain('input-area__grid');
+    expect(send.parentElement?.className).toContain('input-area__side');
   });
 
-  it('раскладка по номерам владельца: 1 ⏱ · 3 🎤 · 4 📎 · 7 🎥 · 8 😊 · отправка 2×2', () => {
-    renderInput();
-
-    const pos = (id: string) => {
-      const el = screen.getByTestId(id) as HTMLElement;
-      return [el.style.gridColumn, el.style.gridRow];
-    };
-
-    // Колонки сдвинуты на +1: первая колонка сетки — поле ввода.
-    expect(pos('scheduled-btn')).toEqual(['2', '1']); // ячейка 1
-    expect(pos('voice-btn')).toEqual(['4', '1']);     // ячейка 3
-    expect(pos('attach-btn')).toEqual(['5', '1']);    // ячейка 4 (крайняя линия)
-    expect(pos('video-btn')).toEqual(['4', '2']);     // ячейка 7
-    expect(pos('emoji-btn')).toEqual(['5', '2']);     // ячейка 8 (крайняя линия)
-  });
-
-  it('кнопки в grid-контейнере, мёртвой кнопки «Интерактив» больше нет (C8)', () => {
+  it('полоса кнопок идёт раньше поля ввода в DOM и в grid-областях', () => {
     const { container } = renderInput();
+    const grid = container.querySelector('.input-area__grid')!;
+    const children = [...grid.children];
 
-    expect(container.querySelector('.input-area--grid')).not.toBeNull();
-    expect(container.querySelector('.input-area__pad')).not.toBeNull();
-    // 📊 «Интерактив» удалена по решению владельца — ячейки в сетке нет
-    expect(screen.queryByTitle('Интерактив')).toBeNull();
-    // 🖼 «Фото/видео» убрана: дублировала 📎
-    expect(screen.queryByTitle(/Фото\/видео/)).toBeNull();
-    // Типы вложений отдельных кнопок НЕ получают (тик. 1797273800)
-    expect(screen.queryByTitle('Опрос')).toBeNull();
-    expect(screen.queryByTitle('Квиз')).toBeNull();
+    const pad = screen.getByTestId('input-pad');
+    const fieldCol = container.querySelector('.input-area__field-col')!;
+    expect(children.indexOf(pad)).toBeLessThan(children.indexOf(fieldCol));
+
+    // CSS-области: «pad pad» сверху, «field side» снизу.
+    expect(pad.parentElement).toBe(grid);
+    expect(fieldCol.parentElement).toBe(grid);
+    expect(screen.getByTestId('send-btn').closest('.input-area__side')?.parentElement).toBe(grid);
+  });
+
+  it('правая колонка: полукнопка ℹ → отправка → полукнопка канала (disabled)', () => {
+    renderInput();
+    const side = screen.getByTestId('send-btn').parentElement!;
+    const order = [...side.children].map((el) => el.getAttribute('data-testid'));
+    expect(order).toEqual(['chat-info-btn', 'send-btn', 'channel-btn']);
+
+    const channel = screen.getByTestId('channel-btn');
+    expect(channel).toBeDisabled();
+    expect(channel).toHaveAttribute('title', 'Выбор канала отправки (скоро)');
+  });
+
+  it('верхняя полукнопка зовёт onChatInfoClick (описание чата / профиль)', () => {
+    const onChatInfoClick = vi.fn();
+    renderInput({ onChatInfoClick, chatType: 'group' });
+
+    fireEvent.click(screen.getByTestId('chat-info-btn'));
+    expect(onChatInfoClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('подпись верхней полукнопки зависит от типа чата: группа → описание, п2п → профиль', () => {
+    const { unmount } = renderInput({ chatType: 'group' });
+    expect(screen.getByTestId('chat-info-btn')).toHaveAttribute('title', 'Описание чата');
+    unmount();
+
+    renderInput({ chatType: 'direct' });
+    expect(screen.getByTestId('chat-info-btn')).toHaveAttribute('title', 'Профиль собеседника');
   });
 
   it('отправка работает кликом по кнопке ➤', () => {
@@ -251,6 +264,20 @@ describe('MessageInput — сетка 4×4 (тик. 1797273800)', () => {
     expect(soon).toBeDisabled();
     expect(soon).toHaveAttribute('title', 'Скоро');
   });
+
+  it('мёртвой кнопки «Интерактив» больше нет, типы вложений — не кнопки (C8)', () => {
+    const { container } = renderInput();
+
+    expect(container.querySelector('.input-area--grid')).not.toBeNull();
+    expect(container.querySelector('.input-area__pad')).not.toBeNull();
+    // 📊 «Интерактив» удалена по решению владельца — ячейки в сетке нет
+    expect(screen.queryByTitle('Интерактив')).toBeNull();
+    // 🖼 «Фото/видео» убрана: дублировала 📎
+    expect(screen.queryByTitle(/Фото\/видео/)).toBeNull();
+    // Типы вложений отдельных кнопок НЕ получают (тик. 1797273800)
+    expect(screen.queryByTitle('Опрос')).toBeNull();
+    expect(screen.queryByTitle('Квиз')).toBeNull();
+  });
 });
 
 // P34: reply-панель вынесена в ReplyPreview (по макету — A1.2 над полем ввода)
@@ -273,9 +300,10 @@ describe('ReplyPreview (панель ответа)', () => {
   });
 });
 
-// Тик. 1797273800: мобильный слайдер — «что уже есть - к правому краю,
-// по умолчанию открыт правый край». Порядок в DOM = порядок в слайдере.
-describe('Порядок кнопок панели ввода — мобильный слайдер (тик. 1797273800)', () => {
+// Тик. 1797273800 + 1797314243 (баг 5): полоса кнопок — «что уже есть -
+// к правому краю, по умолчанию открыт правый край». Порядок DOM = порядок
+// в полосе/слайдере.
+describe('Порядок кнопок панели ввода — слайдер (тик. 1797273800, 1797314243)', () => {
   it('активные кнопки — в конце DOM (правый край слайдера), «скоро» — в начале', () => {
     renderInput();
     const pad = screen.getByTestId('input-pad');
@@ -288,39 +316,52 @@ describe('Порядок кнопок панели ввода — мобильн
     }
     // Последняя — вложения: самая нужная кнопка видна сразу.
     expect(cells[cells.length - 1].getAttribute('data-testid')).toBe('attach-btn');
-    // Отправка — вне слайдера (справа на всю высоту).
+    // Отправка — вне слайдера (в правой колонке).
     expect(pad.contains(screen.getByTestId('send-btn'))).toBe(false);
   });
 
-  it('панель и поле — прямые дети grid-обёртки; отправка — её же ребёнок', () => {
+  it('полоса кнопок и поле — прямые дети grid-обёртки; отправка — в правой колонке', () => {
     const { container } = renderInput();
     const pad = screen.getByTestId('input-pad');
     const fieldCol = container.querySelector('.input-area__field-col');
     const grid = container.querySelector('.input-area__grid');
+    const side = container.querySelector('.input-area__side');
     const send = screen.getByTestId('send-btn');
 
     expect(grid).not.toBeNull();
     expect(fieldCol).not.toBeNull();
-    // Мобильную вёрстку (отправка справа на всю высоту, слайдер слева)
-    // задаёт grid-template-areas в chat.css — DOM-порядок для этого не
-    // меняется, иначе поплыла бы десктопная сетка 4×4.
+    expect(side).not.toBeNull();
+    // Раскладку задают grid-template-areas в chat.css: pad сверху, поле снизу
+    // слева, правая колонка (ℹ/➤/⇄) — справа от поля.
     expect(pad.parentElement).toBe(grid);
     expect(fieldCol!.parentElement).toBe(grid);
-    expect(send.parentElement).toBe(grid);
+    expect(side!.parentElement).toBe(grid);
+    expect(side!.contains(send)).toBe(true);
   });
 
-  it('CSS: десктоп 4 колонки, мобильный — отправка справа + слайдер', () => {
+  // Баг 5: слайдер открывается на правом краю (📎 справа) при монтировании.
+  it('слайдер по умолчанию прокручен вправо (scrollLeft = scrollWidth)', () => {
+    const sw = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+    const cw = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    try {
+      renderInput();
+      const pad = screen.getByTestId('input-pad');
+      expect(pad.scrollLeft).toBe(900);
+    } finally {
+      sw.mockRestore();
+      cw.mockRestore();
+    }
+  });
+
+  it('CSS: кнопки сверху, поле снизу, правая колонка side', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/chat.css'), 'utf8');
 
-    expect(css).toContain('grid-template-columns: 1fr repeat(4, 40px);');
-    expect(css).toContain('grid-template-rows: repeat(4, 40px);');
-
-    const mobile = css.slice(css.indexOf('@media (max-width: 600px)'));
-    expect(mobile).toContain('grid-template-areas:');
-    expect(mobile).toContain('"field send"');
-    expect(mobile).toContain('"pad   send"');
-    expect(mobile).toContain('overflow-x: auto;');
+    expect(css).toContain('grid-template-columns: 1fr 40px;');
+    expect(css).toContain('grid-template-rows: 40px auto;');
+    expect(css).toContain('"pad   pad"');
+    expect(css).toContain('"field side"');
+    expect(css).toContain('overflow-x: auto;');
     // Слайдер без кнопок переключения: только прокрутка.
-    expect(mobile).not.toContain('scroll-btn');
+    expect(css).not.toContain('scroll-btn');
   });
 });

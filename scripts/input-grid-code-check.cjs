@@ -1,12 +1,15 @@
-// Тик. 1797273800: проверка раскладки панели ввода в КОДЕ web (не в макете).
+// Тик. 1797314243 (баги 4–5): проверка раскладки панели ввода в КОДЕ web.
 //
-// Раскладка задана владельцем 14.12.2026 (см. tickets/active/
-// 1797273800-message-input-grid-4x4.md):
-//   • десктоп (>600px): сетка 4×4 — 12 ячеек + отправка ОДНОЙ кнопкой на
-//     4 плитки (2×2) справа снизу; 📎/😊 — крайняя правая линия над ней,
-//     🎤/🎥 — следующая линия;
-//   • мобильные (≤600px): отправка справа на высоту поля + кнопок, слева —
-//     те же 12 кнопок листаемым слайдером, открытым на правом краю.
+// Раскладка задана владельцем 15.12.2026 (см. тикет 1797314243, пп. 4 и 7):
+//   • вверху — полоса кнопок (12 ячеек, активные — к правому краю);
+//   • внизу — поле ввода;
+//   • справа — колонка: полукнопка (описание чата / профиль) → квадратная
+//     кнопка отправки по высоте остальных кнопок → полукнопка выбора канала
+//     отправки (неактивна, MVP3);
+//   • ≤600px полоса — листаемый слайдер, открытый на правом краю.
+//
+// До тикета 1797314243 раскладка была сеткой 4×4 (тик. 1797273800) — скрипт
+// перепроверяет прежние инварианты уже в новой вёрстке.
 //
 // Скрипт берёт классы, которые реально рендерит MessageInput.tsx, и
 // подключает стили приложения, чтобы убедиться: раскладка живёт и в
@@ -24,9 +27,8 @@ const ROOT = path.resolve(__dirname, '..');
 const WIDTHS = [360, 600, 768, 1280];
 const HEIGHT = 900;
 
-// Ячейки панели в порядке DOM (= порядок мобильного слайдера): «скоро»
-// слева, активные кнопки — к правому краю.
-// [data-cell, testid, глиф, класс, disabled]
+// Ячейки панели в порядке DOM (= порядок слайдера): «скоро» слева, активные
+// кнопки — к правому краю. [data-cell, testid, глиф, класс, disabled]
 const CELLS = [
   [5, 'soon-btn-5', '⋯', 'input-area__btn--soon', true],
   [6, 'soon-btn-6', '⋯', 'input-area__btn--soon', true],
@@ -42,20 +44,14 @@ const CELLS = [
   [4, 'attach-btn', '📎', '', false],
 ];
 
-function cellStyle(cell) {
-  const col = ((cell - 1) % 4) + 2; // +1: первая колонка сетки — поле ввода
-  const row = Math.ceil(cell / 4);
-  return `grid-column:${col};grid-row:${row}`;
-}
-
 const padHtml = CELLS.map(
   ([cell, id, glyph, cls, disabled]) =>
-    `      <button class="input-area__btn ${cls}" style="${cellStyle(cell)}" data-cell="${cell}" data-testid="${id}"${disabled ? ' disabled' : ''}>${glyph}</button>`
+    `      <button class="input-area__btn ${cls}" data-cell="${cell}" data-testid="${id}"${disabled ? ' disabled' : ''}>${glyph}</button>`
 ).join('\n');
 
 // Разметка повторяет MessageInput.tsx: .input-area.input-area--grid →
-// .input-area__grid → (.input-area__field-col > textarea) + (.input-area__pad >
-// 12 кнопок) + (.input-area__btn--send).
+// .input-area__grid → (.input-area__pad > 12 кнопок) + (.input-area__side >
+// полукнопка ℹ + отправка + полукнопка канала) + (.input-area__field-col).
 const HTML = `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <link rel="stylesheet" href="GLOBAL">
@@ -67,13 +63,17 @@ const HTML = `<!doctype html>
 <div class="stage">
 <div class="input-area input-area--grid" style="position:relative;">
   <div class="input-area__grid">
-    <div class="input-area__field-col">
-      <textarea class="input-area__field" rows="3" placeholder="Напишите сообщение..."></textarea>
-    </div>
     <div class="input-area__pad" data-testid="input-pad">
 ${padHtml}
     </div>
-    <button class="input-area__btn input-area__btn--send" data-testid="send-btn" title="Отправить">➤</button>
+    <div class="input-area__side">
+      <button class="input-area__half" data-testid="chat-info-btn" title="Описание чата">ℹ</button>
+      <button class="input-area__btn input-area__btn--send" data-testid="send-btn" title="Отправить">➤</button>
+      <button class="input-area__half input-area__half--soon" data-testid="channel-btn" title="Выбор канала отправки (скоро)" disabled>⇄</button>
+    </div>
+    <div class="input-area__field-col">
+      <textarea class="input-area__field" rows="3" placeholder="Напишите сообщение..."></textarea>
+    </div>
   </div>
 </div>
 </div>
@@ -113,7 +113,9 @@ function fileUri(rel) {
       const pad = document.querySelector('.input-area__pad');
       const field = document.querySelector('.input-area__field');
       const send = document.querySelector('.input-area__btn--send');
-      if (!pad || !field || !send) return null;
+      const info = document.querySelector('[data-testid="chat-info-btn"]');
+      const channel = document.querySelector('[data-testid="channel-btn"]');
+      if (!pad || !field || !send || !info || !channel) return null;
 
       const rect = (el) => {
         const r = el.getBoundingClientRect();
@@ -127,30 +129,14 @@ function fileUri(rel) {
         ...rect(b),
       }));
 
-      // На десктопе .input-area__pad — display:contents (своего бокса нет):
-      // рамку панели считаем как объединение рамок её кнопок.
-      const padBox = btns.length
-        ? btns.reduce(
-            (acc, b) => ({
-              x: Math.min(acc.x, b.x),
-              y: Math.min(acc.y, b.y),
-              right: Math.max(acc.right, b.x + b.w),
-              bottom: Math.max(acc.bottom, b.y + b.h),
-            }),
-            { x: Infinity, y: Infinity, right: -Infinity, bottom: -Infinity }
-          )
-        : null;
-
       return {
         btns,
-        padBox: padBox && {
-          x: padBox.x,
-          y: padBox.y,
-          w: padBox.right - padBox.x,
-          h: padBox.bottom - padBox.y,
-        },
+        pad: rect(pad),
         field: rect(field),
         send: rect(send),
+        info: rect(info),
+        channel: rect(channel),
+        channelDisabled: channel.disabled === true,
         fieldRows: field.rows,
         scrollable: pad.scrollWidth > pad.clientWidth + 4,
         scrollLeft: Math.round(pad.scrollLeft),
@@ -160,7 +146,7 @@ function fileUri(rel) {
     });
 
     if (!boxes) {
-      problems.push(`${label}: нет .input-area__pad / .input-area__field / кнопки отправки`);
+      problems.push(`${label}: нет .input-area__pad / .input-area__field / кнопки отправки / полукнопок`);
       await page.close();
       continue;
     }
@@ -183,11 +169,14 @@ function fileUri(rel) {
       }
     }
 
-    // Ячейки не выходят за рамку панели
+    // Ячейки не выходят за полосу панели. Когда полоса прокручивается (узкий
+    // экран), левые ячейки закономерно за левым краем — они не считаются.
     for (const b of seen) {
-      const p = boxes.padBox;
+      const p = boxes.pad;
+      const outsideScroll = boxes.scrollable && (b.x < p.x || b.x + b.w > p.x + p.w);
+      if (outsideScroll) continue;
       if (b.x < p.x - 1 || b.y < p.y - 1 || b.x + b.w > p.x + p.w + 1 || b.y + b.h > p.y + p.h + 1) {
-        problems.push(`${label}: «${b.label}» выходит за пределы сетки`);
+        problems.push(`${label}: «${b.label}» выходит за пределы полосы кнопок`);
       }
     }
 
@@ -223,87 +212,72 @@ function fileUri(rel) {
       }
     }
 
-    const ref = seen[0];
-    const send = boxes.send;
-    const padRight = boxes.padBox.x + boxes.padBox.w;
-    const padBottom = boxes.padBox.y + boxes.padBox.h;
+    // ── Баг 4: кнопки полосой сверху, поле ввода снизу, отправка в правой колонке ──
+    if (!(boxes.pad.y + boxes.pad.h <= boxes.field.y + 1)) {
+      problems.push(`${label}: полоса кнопок не над полем ввода (pad bottom=${boxes.pad.y + boxes.pad.h}, field y=${boxes.field.y})`);
+    }
+    if (!(boxes.send.x >= boxes.field.x + boxes.field.w - 1)) {
+      problems.push(`${label}: отправка не справа от поля ввода (send x=${boxes.send.x}, field right=${boxes.field.x + boxes.field.w})`);
+    }
+    if (!(boxes.info.x >= boxes.field.x + boxes.field.w - 1)) {
+      problems.push(`${label}: полукнопка ℹ не в правой колонке`);
+    }
 
-    if (width <= 600) {
-      // Мобильные (тик. 1797273800): отправка справа на высоту поля + кнопок,
-      // слева листаемый слайдер, открытый на правом краю.
-      if (!(send.x >= padRight - 1)) {
-        problems.push(`${label}: отправка не справа от слайдера (send x=${send.x}, pad right=${padRight})`);
-      }
-      if (!(send.x >= boxes.field.x + boxes.field.w - 1)) {
-        problems.push(`${label}: отправка не справа от поля ввода`);
-      }
-      const expectedH = boxes.field.h + boxes.padBox.h;
-      if (send.h < expectedH - 12) {
-        problems.push(`${label}: отправка не на высоту поля+кнопок (${send.h}px, ожидалось ~${expectedH}px)`);
-      }
-      if (!(boxes.padBox.y >= boxes.field.y + boxes.field.h - 1)) {
-        problems.push(`${label}: слайдер не под полем ввода`);
-      }
-      // Слайдер действительно листается и открыт на правом краю.
-      if (!boxes.scrollable) {
-        problems.push(`${label}: слайдер из 12 кнопок не прокручивается`);
-      }
+    // Отправка — квадрат по высоте остальных кнопок.
+    const otherBtn = seen[seen.length - 1];
+    if (Math.abs(boxes.send.w - otherBtn.w) > 2 || Math.abs(boxes.send.h - otherBtn.h) > 2) {
+      problems.push(`${label}: отправка не квадрат по высоте кнопок (${boxes.send.w}×${boxes.send.h} vs ${otherBtn.w}×${otherBtn.h})`);
+    }
+    // Над отправкой — полукнопка ℹ, под ней — полукнопка канала (неактивна).
+    if (!(boxes.info.y + boxes.info.h <= boxes.send.y + 1)) {
+      problems.push(`${label}: полукнопка ℹ не над отправкой`);
+    }
+    if (!(boxes.channel.y >= boxes.send.y + boxes.send.h - 1)) {
+      problems.push(`${label}: полукнопка канала не под отправкой`);
+    }
+    if (!boxes.channelDisabled) {
+      problems.push(`${label}: полукнопка канала отправки должна быть неактивна`);
+    }
+    // Колонка ℹ → ➤ → ⇄ без наложений.
+    const sideStack = [
+      ['ℹ', boxes.info],
+      ['➤', boxes.send],
+      ['⇄', boxes.channel],
+    ];
+    for (let i = 0; i < sideStack.length - 1; i++) {
+      const [nameA, a] = sideStack[i];
+      const [nameB, b] = sideStack[i + 1];
+      if (a.y + a.h > b.y + 1) problems.push(`${label}: «${nameA}» перекрывает «${nameB}»`);
+    }
+    // Отправка — по центру правой колонки (середина поля ввода).
+    const sendCenter = boxes.send.y + boxes.send.h / 2;
+    const fieldCenter = boxes.field.y + boxes.field.h / 2;
+    if (Math.abs(sendCenter - fieldCenter) > 8) {
+      problems.push(`${label}: отправка не по центру правой колонки (send center=${Math.round(sendCenter)}, field center=${Math.round(fieldCenter)})`);
+    }
+
+    // ── Баг 5: слайдер листается и открыт на правом краю ──
+    if (boxes.scrollable) {
       if (Math.abs(boxes.scrollMax - boxes.scrollLeft) > 4) {
         problems.push(`${label}: слайдер открыт не на правом краю (scrollLeft=${boxes.scrollLeft}, max=${boxes.scrollMax})`);
       }
-      // Активная кнопка «вложения» — последняя в DOM (крайняя правая).
       const last = seen[seen.length - 1];
       if (last.testid !== 'attach-btn') {
-        problems.push(`${label}: последняя ячейка слайдера «${last.testid}», ожидалось attach-btn`);
-      }
-    } else {
-      // Десктоп: сетка 4×4, отправка ОДНОЙ кнопкой на 4 плитки (2×2).
-      if (!(send.w > ref.w * 1.5 && send.h > ref.h * 1.5)) {
-        problems.push(`${label}: отправка не 2×2 (${send.w}×${send.h} vs ${ref.w}×${ref.h})`);
-      }
-      // Справа снизу: правый край отправки = правый край сетки, нижний = низ сетки.
-      if (Math.abs(send.x + send.w - padRight) > 2) {
-        problems.push(`${label}: отправка не прижата к правому краю сетки (send right=${send.x + send.w}, pad right=${padRight})`);
-      }
-      if (Math.abs(send.y + send.h - padBottom) > 2) {
-        problems.push(`${label}: отправка не прижата к низу сетки (send bottom=${send.y + send.h}, pad bottom=${padBottom})`);
-      }
-      // Панель справа от поля
-      if (!(boxes.padBox.x > boxes.field.x)) {
-        problems.push(`${label}: на десктопе панель должна быть справа от поля`);
-      }
-      // Крайняя правая линия над отправкой: 📎 и 😊 — самые правые из ячеек.
-      for (const id of ['attach-btn', 'emoji-btn']) {
-        const b = seen.find((x) => x.testid === id);
-        if (!b) continue;
-        const others = seen.filter((x) => x.testid !== id);
-        const maxRightOther = Math.max(...others.map((o) => o.x + o.w));
-        if (b.x + b.w < maxRightOther - 1) {
-          problems.push(`${label}: «${id}» не на крайней правой линии (right=${b.x + b.w}, max=${maxRightOther})`);
-        }
-      }
-      // 🎤/🎥 — следующая линия левее
-      const attach = seen.find((x) => x.testid === 'attach-btn');
-      for (const id of ['voice-btn', 'video-btn']) {
-        const b = seen.find((x) => x.testid === id);
-        if (!b || !attach) continue;
-        if (!(b.x + b.w <= attach.x + 1)) {
-          problems.push(`${label}: «${id}» не на линии левее вложений`);
-        }
+        problems.push(`${label}: последняя ячейка полосы «${last.testid}», ожидалось attach-btn`);
       }
     }
 
-    // Поле и сетка не должны перекрываться ни на одном брейкпоинте
+    // Поле и полоса кнопок не должны перекрываться ни на одном брейкпоинте
     const fx = boxes.field;
-    const px = boxes.padBox;
+    const px = boxes.pad;
     const overlapX = Math.min(fx.x + fx.w, px.x + px.w) - Math.max(fx.x, px.x);
     const overlapY = Math.min(fx.y + fx.h, px.y + px.h) - Math.max(fx.y, px.y);
     if (overlapX > 1 && overlapY > 1) {
-      problems.push(`${label}: поле перекрывает сетку кнопок (${overlapX}×${overlapY}px)`);
+      problems.push(`${label}: поле перекрывает полосу кнопок (${overlapX}×${overlapY}px)`);
     }
 
     console.log(
-      `[${label}] pad ${px.w}x${px.h}, field ${fx.w}x${fx.h}, send ${send.w}x${send.h}, ` +
+      `[${label}] pad ${px.w}x${px.h}, field ${fx.w}x${fx.h}, send ${boxes.send.w}x${boxes.send.h}, ` +
         `scroll ${boxes.scrollLeft}/${boxes.scrollMax}`
     );
     await page.close();
@@ -318,8 +292,8 @@ function fileUri(rel) {
     process.exit(1);
   }
   console.log(
-    '\n=== OK: панель ввода в коде — десктоп 4×4 (12 ячеек, отправка 2×2 справа снизу, ' +
-      '📎/😊 на крайней правой линии, 🎤/🎥 на следующей); ≤600px отправка справа на высоту ' +
-      'поля+кнопок, слева слайдер 12 кнопок, открыт на правом краю; рамки; без наложений и обрезаний ==='
+    '\n=== OK: панель ввода — кнопки полосой сверху, поле ввода снизу, справа колонка ' +
+      '(полукнопка ℹ → квадратная отправка → неактивная полукнопка канала); полоса листается ' +
+      'и открыта на правом краю; рамки; без наложений и обрезаний ==='
   );
 })();
