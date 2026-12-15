@@ -230,6 +230,31 @@ pnpm docker:logs
 → E (откатные теги + бэкап БД) → F (сборка + `up -d --no-deps --force-recreate`)
 → G (доказательства) → H (браузерная приёмка владельца).
 
+> ⚠️ **Web-деплой = ДВА шага сборки, иначе код не доедет (инцидент 15.12.2026,
+> тик. `1797271200`).** С тикета `1796900310` `vite build` живёт в стадии `assets_web`
+> (сервис `web-assets`, профиль `build`, образ `balloo/web-assets:local`), а финальная
+> стадия `web` только копирует готовый dist: `FROM ${WEB_ASSETS_IMAGE}` +
+> `COPY --from=web_dist …/dist`. Поэтому `docker compose build web` **не пересобирает
+> бандль** — получается новый nginx поверх старого dist (признак: контейнер recreated,
+> `restart=0`, новый imageid, но хэш `assets/index-*.js` тот же). Правильно:
+>
+> ```bash
+> export BUILD_TAG=$(git -C /data/balloo/repo rev-parse --short HEAD)
+> docker compose -f docker-compose.local.yml --env-file .env.production \
+>   --profile build build web-assets          # или web-nodes для admin/features/history/download
+> docker compose -f docker-compose.local.yml --env-file .env.production build web
+> docker compose -f docker-compose.local.yml --env-file .env.production up -d --no-deps --force-recreate web
+> ```
+>
+> `BUILD_TAG` обязан быть задан **в обеих** командах: защита `STALE_ASSETS`
+> (`docker/Dockerfile.web:173`) при незаполненном `BUILD_TAG` сравнивает `unknown`
+> с `unknown` и молча проходит. Правки в `packages/ui/*` требуют пересборки и
+> `web-nodes` (их импортирует `web-admin`).
+>
+> Маркер «новый код доехал» — хэш `assets/index-*.js` в `curl -s http://127.0.0.1:8090/`
+> изменился; grep по префиксу классов (`story-view`) даёт ложные срабатывания, если
+> такие классы уже были в старом dist.
+
 **Запрещено:** `docker compose down`/`rm`/`network prune`; `up -d --build` на весь
 стек; `systemctl restart docker`; `git clean -fd`/`reset --hard`; `docker builder
 prune -a`; миграции/`prisma db push` «на всякий случай».
