@@ -9,19 +9,30 @@
 //   БЕЗ дополнительных кнопок;
 // - вложения кадра: музыка (звук кадра отключается), текст (контрастная пара,
 //   под кадром), контакт, ссылка (MVP2 — 5 баллов), групповой чат (бесплатно).
+//
+// Тикет 1797663655 (B-7): срок жизни (24 ч / 48 ч / 7 дней), черновик
+// (localStorage), лимит файла 10 МБ (было 50 МБ). Шрифт/стикеры/«разрешить
+// ответы» — «позже»: нет полей в API (нужны серверные изменения).
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { CONTRAST_PAIRS } from './contrastPairs';
+import {
+  DEFAULT_STORY_TTL_ID,
+  STORY_TTL_OPTIONS,
+  computeStoryExpiresAt,
+  validateStoryMediaFile,
+  saveStoryDraft,
+  loadStoryDraft,
+  clearStoryDraft,
+} from './storyDraft';
 import './stories.css';
 
 type Visibility = 'all' | 'friends' | 'self' | 'selective';
 
 /** Базовый лимит кадров (MVP2: сверх — платно, 3 балла за кадр) */
 const MAX_FRAMES = 5;
-/** Срок жизни истории — 24 часа */
-const STORY_TTL_SEC = 24 * 3600;
 
 interface DraftFrame {
   id: string;
@@ -88,6 +99,9 @@ function StoryCreateScreen() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Тикет 1797663655 (B-7): срок жизни истории + уведомление (черновик)
+  const [ttlId, setTtlId] = useState<string>(DEFAULT_STORY_TTL_ID);
+  const [notice, setNotice] = useState('');
 
   // Тикет 1792072292: выборочный доступ
   const [visibility, setVisibility] = useState<Visibility>('all');
@@ -140,6 +154,58 @@ function StoryCreateScreen() {
       .catch(() => setChats([]));
   }, []);
 
+  // Тикет 1797663655 (B-7): восстановление черновика при монтировании.
+  // Хранятся только сериализуемые настройки (текст, пара, ссылка, видимость,
+  // срок, аудитория); медиафайлы не персистентны — их нужно приложить заново.
+  useEffect(() => {
+    const draft = loadStoryDraft();
+    if (!draft) return;
+    const knownVisibility: Visibility[] = ['all', 'friends', 'self', 'selective'];
+    if (knownVisibility.includes(draft.visibility as Visibility)) {
+      setVisibility(draft.visibility as Visibility);
+    }
+    setTtlId(draft.ttlId);
+    setSelectedContacts(new Set(Array.isArray(draft.audienceUserIds) ? draft.audienceUserIds : []));
+    setSelectedGroups(new Set(Array.isArray(draft.audienceGroupIds) ? draft.audienceGroupIds : []));
+    setFrames(() => {
+      const restored = (draft.frames ?? []).slice(0, MAX_FRAMES).map((df) => ({
+        ...newFrame(),
+        text: typeof df.text === 'string' ? df.text : '',
+        textPair:
+          typeof df.textPair === 'number' && df.textPair >= 0 && df.textPair < CONTRAST_PAIRS.length
+            ? df.textPair
+            : null,
+        linkUrl: typeof df.linkUrl === 'string' ? df.linkUrl : '',
+      }));
+      return restored.length > 0 ? restored : [newFrame()];
+    });
+    const hadMedia = (draft.frames ?? []).some((f) => f?.hasMedia);
+    setNotice(
+      hadMedia
+        ? 'Черновик восстановлен. Медиафайлы приложите заново.'
+        : 'Черновик восстановлен.'
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Тикет 1797663655 (B-7): «💾 Черновик» — сохранить настройки в localStorage
+  const handleSaveDraft = () => {
+    const ok = saveStoryDraft({
+      frames: frames.map((f) => ({
+        text: f.text,
+        textPair: f.textPair,
+        linkUrl: f.linkUrl,
+        hasMedia: Boolean(f.file),
+      })),
+      visibility,
+      ttlId,
+      audienceUserIds: Array.from(selectedContacts),
+      audienceGroupIds: Array.from(selectedGroups),
+    });
+    setError('');
+    setNotice(ok ? 'Черновик сохранён' : 'Не удалось сохранить черновик');
+  };
+
   const toggleContact = (id: string) => {
     setSelectedContacts((prev) => {
       const next = new Set(prev);
@@ -163,15 +229,11 @@ function StoryCreateScreen() {
     const selected = e.target.files?.[0];
     if (!selected) return;
 
-    const maxSize = 50 * 1024 * 1024; // 50MB
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/webm'];
-
-    if (!allowedTypes.includes(selected.type)) {
-      setError('Неподдерживаемый тип файла');
-      return;
-    }
-    if (selected.size > maxSize) {
-      setError('Файл слишком большой (макс. 50 МБ)');
+    // Тикет 1797663655 (B-7): лимит 10 МБ (было 50 МБ) — см. storyDraft.ts
+    const validation = validateStoryMediaFile(selected);
+    if (!validation.ok) {
+      setError(validation.message);
+      e.target.value = '';
       return;
     }
 
@@ -320,12 +382,15 @@ function StoryCreateScreen() {
 
       await api.post('/api/stories', {
         frames: payloadFrames,
-        expiresAt: Math.floor(Date.now() / 1000) + STORY_TTL_SEC,
+        // Тикет 1797663655 (B-7): срок выбирается пользователем (24 ч / 48 ч / 7 дней)
+        expiresAt: computeStoryExpiresAt(ttlId),
         visibility,
         audienceUserIds: audienceIds,
         audienceGroupIds,
       });
 
+      // Тикет 1797663655 (B-7): после публикации черновик больше не нужен
+      clearStoryDraft();
       navigate('/stories');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Ошибка создания истории';
@@ -349,6 +414,15 @@ function StoryCreateScreen() {
           ←
         </button>
         <h2 style={{ margin: 0, fontSize: 18 }}>Новая история</h2>
+        {/* Тикет 1797663655 (B-7): «💾 Черновик» по макету (Отмена / Черновик / Опубликовать) */}
+        <button
+          className="btn btn--secondary btn--sm"
+          onClick={handleSaveDraft}
+          disabled={loading}
+          style={{ minWidth: 80 }}
+        >
+          💾 Черновик
+        </button>
         <button
           className="btn btn--primary btn--sm"
           onClick={handleSubmit}
@@ -358,6 +432,15 @@ function StoryCreateScreen() {
           {loading ? '...' : 'Опубликовать'}
         </button>
       </div>
+
+      {/* Notice (черновик сохранён/восстановлен) — тикет 1797663655 */}
+      {notice && (
+        <div className="card" style={{ margin: '0 16px 12px', padding: '10px 14px' }}>
+          <div className="text-muted" style={{ fontSize: 13 }}>
+            ℹ️ {notice}
+          </div>
+        </div>
+      )}
 
       {/* Error */}
       {error && (
@@ -706,6 +789,28 @@ function StoryCreateScreen() {
             <option value="self">Только я</option>
             <option value="selective">Выборочный доступ</option>
           </select>
+        </div>
+
+        {/* Тикет 1797663655 (B-7): срок жизни истории (HTML-макет: «Время хранения») */}
+        <div style={{ marginBottom: 12 }}>
+          <label className="form-label" style={{ display: 'block', marginBottom: 6 }}>
+            ⏳ Время жизни
+          </label>
+          <select
+            className="form-select"
+            value={ttlId}
+            onChange={(e) => setTtlId(e.target.value)}
+            style={{ width: '100%', padding: '8px 12px' }}
+          >
+            {STORY_TTL_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <div className="text-muted" style={{ fontSize: 12, marginTop: 4 }}>
+            История автоматически удалится после истечения срока
+          </div>
         </div>
 
         {visibility === 'selective' && (
