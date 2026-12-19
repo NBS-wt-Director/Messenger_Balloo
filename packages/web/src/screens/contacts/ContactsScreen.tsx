@@ -6,6 +6,8 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { usePresenceStore, seedPresenceFromRest } from '@/store/presenceStore';
 import { ContactGroupsPanel } from './ContactGroupsScreen';
+import { ContactDetailsCard } from './ContactDetailsCard';
+import { MyGroupsPanel } from './MyGroupsPanel';
 
 interface Contact {
   id: string;
@@ -27,6 +29,11 @@ export default function ContactsScreen() {
   const [blockedUsers, setBlockedUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Тик. 1797663651 B-9: раскрытая (полная) карточка контакта.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Тик. 1797663651 B-9: в списке результатов поиска пользователь может не
+  // состоять в контактах — кнопка «в контакты» должна быть «Добавить».
+  const [searchResults, setSearchResults] = useState(false);
 
   // Тикет 1795560001: presence из presenceStore (WS) либо из REST-ответа (поле online).
   // Раньше сравнивали contact.status === 'online', но сервер отдаёт lifecycle-enum
@@ -43,6 +50,7 @@ export default function ContactsScreen() {
       setLoading(true);
       const data = await api.getContacts();
       setContacts(data || []);
+      setSearchResults(false);
       // Тикет 1795560001: засеиваем presence из REST-ответа,
       // пока WS-события не пришли.
       seedPresenceFromRest(data || []);
@@ -75,8 +83,12 @@ export default function ContactsScreen() {
       return;
     }
     try {
-      const results = await api.searchUsers(query);
-      setContacts(results || []);
+      // Сервер отдаёт { profiles, pagination } (userService.searchUsers),
+      // а не массив — раньше сюда попадал объект и .filter падал.
+      const results: any = await api.searchUsers(query);
+      const list: any[] = Array.isArray(results) ? results : results?.profiles ?? [];
+      setContacts(list);
+      setSearchResults(true);
     } catch {
       // fallback
     }
@@ -223,7 +235,24 @@ export default function ContactsScreen() {
                 {filteredContacts.length} контактов
               </p>
               <div className="list">
-                {filteredContacts.map(contact => (
+                {filteredContacts.map(contact => {
+                  // Тик. 1797663651 B-9: клик по короткой карточке раскрывает
+                  // полную (ContactDetailsCard) вместо строки списка.
+                  if (expandedId === contact.id) {
+                    return (
+                      <ContactDetailsCard
+                        key={contact.id}
+                        contact={contact}
+                        online={isContactOnline(contact)}
+                        isContact={!searchResults}
+                        isBlocked={blockedUsers.some((u: any) => u.id === contact.id)}
+                        onCollapse={() => setExpandedId(null)}
+                        onContactsChanged={fetchContacts}
+                        onBlockedChanged={fetchBlocked}
+                      />
+                    );
+                  }
+                  return (
                   <div
                     key={contact.id}
                     className="card mb-3"
@@ -235,28 +264,44 @@ export default function ContactsScreen() {
                     }}
                   >
                     <div
-                      className={`avatar avatar--md avatar--bordered avatar--status-${
-                        isContactOnline(contact) ? 'online' : 'offline'
-                      } avatar--ctx-contact`}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Открыть карточку: ${contact.displayName || contact.username}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '12px',
+                        flex: 1,
+                        minWidth: 0,
+                        cursor: 'pointer',
+                      }}
+                      onClick={() => setExpandedId(contact.id)}
+                      onKeyDown={(e) => e.key === 'Enter' && setExpandedId(contact.id)}
                     >
-                      <div className="avatar__inner">
-                        {contact.avatarUrl ? (
-                          <img src={contact.avatarUrl} alt={contact.displayName || contact.username} />
-                        ) : (
-                          <span>{getInitials(contact.displayName || contact.username)}</span>
-                        )}
+                      <div
+                        className={`avatar avatar--md avatar--bordered avatar--status-${
+                          isContactOnline(contact) ? 'online' : 'offline'
+                        } avatar--ctx-contact`}
+                      >
+                        <div className="avatar__inner">
+                          {contact.avatarUrl ? (
+                            <img src={contact.avatarUrl} alt={contact.displayName || contact.username} />
+                          ) : (
+                            <span>{getInitials(contact.displayName || contact.username)}</span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                        {contact.displayName || contact.username}
-                      </div>
-                      <div className="text-sm text-secondary">
-                        {isContactOnline(contact)
-                          ? 'в сети'
-                          : contact.lastSeen
-                          ? `был ${contact.lastSeen}`
-                          : 'не в сети'}
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                          {contact.displayName || contact.username}
+                        </div>
+                        <div className="text-sm text-secondary">
+                          {isContactOnline(contact)
+                            ? 'в сети'
+                            : contact.lastSeen
+                            ? `был ${contact.lastSeen}`
+                            : 'не в сети'}
+                        </div>
                       </div>
                     </div>
                     <div className="flex gap-2" style={{ display: 'flex', gap: '8px' }}>
@@ -283,7 +328,8 @@ export default function ContactsScreen() {
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -298,9 +344,23 @@ export default function ContactsScreen() {
         </>
       )}
 
-      {/* Группы контактов (тик. 1796458062 F1, решение Q12): та же панель, что
-          на роуте /contact-groups, — реальные данные, без заглушки «тикет #29». */}
-      {activeTab === 'groups' && <ContactGroupsPanel embedded />}
+      {/* Тик. 1797663651 B-2: «Мои группы» — реальные группы, в которых состоит
+           пользователь (GET /api/chats, type=group), с переходом в группу.
+           Раньше вкладка была заглушкой «в разработке». */}
+      {activeTab === 'groups' && (
+        <>
+          <p className="page-subtitle" style={{ marginBottom: '0.75rem' }}>
+            Группы, в которых вы состоите
+          </p>
+          <MyGroupsPanel />
+          <h2 className="card__title" style={{ marginTop: '1.5rem', marginBottom: '0.75rem' }}>
+            👥 Группы контактов
+          </h2>
+          {/* Группы контактов (тик. 1796458062 F1, решение Q12): та же панель,
+              что на роуте /contact-groups, — реальные данные, без заглушки. */}
+          <ContactGroupsPanel embedded />
+        </>
+      )}
 
       {/* Blocked tab */}
       {activeTab === 'blocked' && (
