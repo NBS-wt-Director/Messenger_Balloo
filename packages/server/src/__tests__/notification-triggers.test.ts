@@ -10,6 +10,8 @@
 import request from 'supertest';
 import { PrismaClient } from '@prisma/client';
 import { app, registerTestUser } from './helpers';
+import { roomManager } from '../ws/room-manager';
+import { __clearAllRingTimers } from '../services/callService';
 
 const prisma = new PrismaClient();
 
@@ -22,6 +24,8 @@ const kindsOf = async (userId: string) =>
 
 describe('Триггеры notification.new (тик. 1796817226 B1)', () => {
   afterAll(async () => {
+    // Тик. 1797603501: ringing-таймеры не должны переживать тест.
+    __clearAllRingTimers();
     await prisma.$disconnect();
   });
 
@@ -79,6 +83,10 @@ describe('Триггеры notification.new (тик. 1796817226 B1)', () => {
   it('POST /api/calls: вызываемый получает уведомление call', async () => {
     const caller = await registerTestUser();
     const callee = await registerTestUser();
+
+    // Тик. 1797603501: вызываемый должен быть онлайн (presence WS-сервера),
+    // иначе звонок отклоняется с CALLEE_OFFLINE (ответ 39).
+    roomManager.setUserPresence(callee.id, callee.username, 'online');
 
     const res = await request(app)
       .post('/api/calls')

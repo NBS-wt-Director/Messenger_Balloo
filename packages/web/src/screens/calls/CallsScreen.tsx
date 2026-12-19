@@ -160,28 +160,37 @@ function CallsScreen() {
     setLoading(true);
     setError(false);
     try {
-      const data = await api.get<any[]>(
-        `/api/calls?filter=${callFilter || 'all'}&page=${pageNum}&limit=${limit}`
-      );
-      // Transform server response to CallItem shape
-      const transformed: CallItem[] = (data || []).map((item: any) => ({
-        id: item.id,
-        chatId: item.chatId || item.groupId || '',
-        chatName: item.chatName || item.name || 'Без имени',
-        chatAvatar: item.chatAvatar || item.avatarUrl || null,
-        chatInitials: (item.chatInitials || item.name || '??')
-          .split(' ')
-          .map((n: string) => n[0])
-          .join('')
-          .toUpperCase()
-          .slice(0, 2),
-        type: item.type === 'video' ? 'video' : 'audio',
-        direction: item.direction || 'incoming',
-        status: item.status || (item.direction === 'missed' ? 'missed' : 'accepted'),
-        duration: item.duration || '0:00',
-        startTime: item.startTime || item.time || '--:--',
-        date: item.date || '',
-      }));
+      // Тик. 1797603507: сервер отдаёт { calls, pagination }; формат записи —
+      // { id, contactName, contactAvatar, type(incoming|outgoing|missed),
+      //   callType(audio|video), status, timestamp, duration(сек) }.
+      const data = await api.getCalls(callFilter || 'all', pageNum, limit);
+      const list: any[] = Array.isArray(data?.calls) ? data.calls : [];
+      const transformed: CallItem[] = list.map((item: any) => {
+        const direction: CallItem['direction'] =
+          item.type === 'missed' ? 'missed' : item.type === 'incoming' ? 'incoming' : 'outgoing';
+        const durationSec = Number(item.duration) || 0;
+        const startDate = item.timestamp ? new Date(Number(item.timestamp) * 1000) : null;
+        return {
+          id: String(item.id),
+          chatId: '',
+          chatName: item.contactName || 'Без имени',
+          chatAvatar: item.contactAvatar || null,
+          chatInitials: String(item.contactName || '??')
+            .split(' ')
+            .map((n: string) => n[0])
+            .join('')
+            .toUpperCase()
+            .slice(0, 2),
+          type: item.callType === 'video' ? 'video' : 'audio',
+          direction,
+          status: item.status === 'missed' ? 'missed' : 'accepted',
+          duration: `${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}`,
+          startTime: startDate
+            ? startDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+            : '--:--',
+          date: startDate ? startDate.toLocaleDateString('ru-RU') : '',
+        };
+      });
       setCalls(transformed);
     } catch {
       setError(true);
@@ -282,9 +291,18 @@ function CallsScreen() {
       <CallStartModal
         open={startOpen}
         onClose={() => setStartOpen(false)}
-        onStarted={() => {
-          // Звонок создан на сервере (POST /api/calls) — открываем экран звонка.
-          navigate('/active-call');
+        onStarted={(call) => {
+          // Тик. 1797603501: звонок создан на сервере (POST /api/calls,
+          // статус ringing) — открываем экран активного звонка и передаём
+          // данные для старта WebRTC.
+          navigate('/active-call', {
+            state: {
+              callId: call.id,
+              peerId: call.peerId,
+              peerName: call.peerName,
+              callType: call.callType,
+            },
+          });
         }}
       />
     </div>

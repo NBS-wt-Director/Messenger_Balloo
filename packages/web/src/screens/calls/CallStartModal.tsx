@@ -11,8 +11,18 @@ import { api } from '@/services/api';
 export interface CallStartModalProps {
   open: boolean;
   onClose: () => void;
-  /** Вызывается после успешного создания звонка */
-  onStarted?: (call: { id?: string; chatId?: string }) => void;
+  /**
+   * Вызывается после успешного создания звонка. Тик. 1797603501: передаём
+   * всё, что нужно экрану активного звонка для старта WebRTC (callId из
+   * POST /api/calls + данные выбранного контакта).
+   */
+  onStarted?: (call: {
+    id?: string;
+    chatId?: string;
+    peerId?: string;
+    peerName?: string;
+    callType?: 'audio' | 'video';
+  }) => void;
 }
 
 interface ContactOption {
@@ -83,7 +93,14 @@ export function CallStartModal({ open, onClose, onStarted }: CallStartModalProps
     setError(null);
     try {
       const call = await api.startCall(selectedId, type);
-      onStarted?.(call ?? {});
+      const contact = contacts.find((c) => c.id === selectedId);
+      onStarted?.({
+        id: call?.id,
+        chatId: call?.chatId,
+        peerId: selectedId,
+        peerName: contact?.name,
+        callType: type,
+      });
       onClose();
     } catch (err) {
       const message = (err as { message?: string })?.message;

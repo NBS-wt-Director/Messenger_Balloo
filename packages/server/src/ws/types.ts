@@ -59,7 +59,8 @@ export type WsMessageType =
   | 'call.start'
   | 'call.answer'
   | 'call.decline'
-  | 'call.end';
+  | 'call.end'
+  | 'call.signal';
 
 // ============================================================
 // Входящие сообщения от клиента
@@ -162,6 +163,20 @@ export interface WsCallEnd {
   timestamp: number;
 }
 
+/**
+ * WebRTC-сигнализация (тик. 1797603501 п.3): SDP offer/answer или ICE-кандидат.
+ * Сервер только ретранслирует кадр другим участникам звонка (`call.signal`
+ * с полем `from`), не интерпретируя содержимое.
+ */
+export interface WsCallSignal {
+  type: 'call.signal';
+  callId: string;
+  data: {
+    sdp?: string;
+    candidate?: unknown;
+  };
+}
+
 // Union type всех входящих сообщений
 export type WsIncomingMessage =
   | WsChatJoin
@@ -177,7 +192,8 @@ export type WsIncomingMessage =
   | WsCallStart
   | WsCallAnswer
   | WsCallDecline
-  | WsCallEnd;
+  | WsCallEnd
+  | WsCallSignal;
 
 // ============================================================
 // Исходящие сообщения от сервера (server→client)
@@ -364,6 +380,44 @@ export interface WsCallEnded {
   timestamp: number;
 }
 
+/**
+ * Ретранслированная WebRTC-сигнализация (тик. 1797603501 п.3): тот же кадр,
+ * что прислал участник, плюс `from` — кто отправил (offer/answer/ICE).
+ */
+export interface WsCallSignalRelay {
+  type: 'call.signal';
+  callId: string;
+  from: string;
+  data: {
+    sdp?: string;
+    candidate?: unknown;
+  };
+  timestamp: number;
+}
+
+/** Звонок без ответа 90 с (тик. 1797603501 п.5, ответ 39). */
+export interface WsCallMissed {
+  type: 'call.missed';
+  callId: string;
+  timestamp: number;
+}
+
+/** Инициатор отменил звонок до ответа (тик. 1797603501 п.5, ответ 39). */
+export interface WsCallCancelled {
+  type: 'call.cancelled';
+  callId: string;
+  cancelledBy: string;
+  timestamp: number;
+}
+
+/** Звонок принудительно закрыт после сбоя/зависания (тик. 1797603504). */
+export interface WsCallFailed {
+  type: 'call.failed';
+  callId: string;
+  reason: string;
+  timestamp: number;
+}
+
 export interface WsError {
   type: 'error';
   code: string;
@@ -406,6 +460,10 @@ export type WsOutgoingMessage =
   | WsCallAnswered
   | WsCallDeclined
   | WsCallEnded
+  | WsCallSignalRelay
+  | WsCallMissed
+  | WsCallCancelled
+  | WsCallFailed
   | WsError
   | WsPing
   | WsPong

@@ -1,21 +1,67 @@
 // callService.ts — Сервис для истории и инициации звонков (тик. 1792160007)
+//
+// Тик. 1797603501: модель статусов звонка + таймер 90 с на ответ.
+// Статусы: ringing → ongoing → ended | missed | declined | cancelled | failed.
+// Звонок создаётся в статусе `ringing`; если за 90 секунд никто не ответил —
+// `missed` (обем сторонам уходит WS-событие `call.missed`). Инициатор может
+// отменить звонок до ответа — `cancelled` (`call.cancelled` второй стороне).
 
 import { PrismaClient } from '@prisma/client';
 import { ensureMutualContacts } from './userService';
 import { notifyIncomingCall } from './notificationService';
+import { roomManager } from '../ws/room-manager';
+import { serializeWsMessage, WsOutgoingMessage } from '../ws/types';
 
 const prisma = new PrismaClient();
+
+/** Статусы звонка (тик. 1797603501 п.2, ответ 39). */
+export type CallStatus =
+  | 'ringing'
+  | 'ongoing'
+  | 'ended'
+  | 'missed'
+  | 'declined'
+  | 'cancelled'
+  | 'failed';
+
+/** Таймер ожидания ответа: 90 секунд (ответ 39). */
+export const RING_TIMEOUT_MS = 90_000;
+
+/** callId → таймер автоматического `missed`. Живёт в памяти процесса. */
+const ringTimers = new Map<string, NodeJS.Timeout>();
 
 export interface CallRecord {
   id: string;
   contactName: string;
   contactAvatar?: string | null;
+  /** Направление: incoming | outgoing | missed. */
   type: 'incoming' | 'outgoing' | 'missed';
+  /** Медиа-тип звонка: audio | video. */
+  callType: 'audio' | 'video';
+  /** Статус звонка в БД ( ringing | ongoing | ended | missed | ... ). */
+  status: CallStatus;
   timestamp: number;
   duration: number;
 }
 
-// Получить историю звонков (GET /api/calls)
+const clearRingTimer = (callId: string): void => {
+  const timer = ringTimers.get(callId);
+  if (timer) {
+    clearTimeout(timer);
+    ringTimers.delete(callId);
+  }
+};
+
+/** Отправить WS-событие конкретному пользователю (best effort). */
+const sendCallEvent = (userId: string, payload: WsOutgoingMessage): void => {
+  try {
+    roomManager.sendToUser(userId, serializeWsMessage(payload));
+  } catch (err) {
+    console.warn('[calls] sendCallEvent failed:', err);
+  }
+};
+
+/** Получить историю звонков (GET /api/calls) — только у участников (тик. 1797603507). */
 export const getCallHistory = async (
   userId: string,
   filter?: 'all' | 'incoming' | 'outgoing' | 'missed',
@@ -24,6 +70,8 @@ export const getCallHistory = async (
 ) => {
   const skip = (page - 1) * limit;
 
+  // Фильтрация строго по participant: посторонний пользователь не видит чужие
+  // звонки (ответ 43 «а», тик. 1797603507).
   const where: any = { participants: { some: { userId } } };
   if (filter === 'missed') {
     where.status = 'missed';
@@ -58,6 +106,8 @@ export const getCallHistory = async (
       contactName: otherUser?.displayName || otherUser?.username || 'Неизвестный',
       contactAvatar: otherUser?.avatarUrl,
       type,
+      callType: c.type === 'video' ? 'video' : 'audio',
+      status: c.status as CallStatus,
       timestamp: Number(c.startedAt ?? c.createdAt),
       duration: c.endedAt && c.startedAt ? Number(c.endedAt) - Number(c.startedAt) : 0,
     };
@@ -76,7 +126,16 @@ export const getCallHistory = async (
   };
 };
 
-// Инициация звонка (POST /api/calls)
+/**
+ * Инициация звонка (POST /api/calls).
+ *
+ * Тик. 1797603501: звонок создаётся в статусе `ringing` (не `ongoing`),
+ * вызываемый получает WS-кадр `call.incoming`, а через 90 секунд без ответа
+ * звонок автоматически переходит в `missed` (ответ 39).
+ *
+ * Вызываемый не онлайн (нет WS-соединения) → ошибка `CALLEE_OFFLINE`
+ * (ответ 39: показывать звонящему конкретный статус «не онлайн»).
+ */
 export const createCall = async (
   callerId: string,
   calleeId: string,
@@ -89,6 +148,14 @@ export const createCall = async (
   const callee = await prisma.user.findUnique({ where: { id: calleeId } });
   if (!callee) {
     throw new Error('Пользователь не найден');
+  }
+
+  // Тик. 1797603501 п.5 (ответ 39): вызываемый не онлайн → «не онлайн».
+  // Presence живёт в памяти WS-сервера (roomManager), не в БД.
+  if (!roomManager.isUserOnline(calleeId)) {
+    const err = new Error('Абонент не в сети') as Error & { code?: string };
+    err.code = 'CALLEE_OFFLINE';
+    throw err;
   }
 
   const now = BigInt(Math.floor(Date.now() / 1000));
@@ -127,11 +194,16 @@ export const createCall = async (
   // контактами друг друга.
   await ensureMutualContacts(callerId, calleeId);
 
+  const caller = await prisma.user.findUnique({
+    where: { id: callerId },
+    select: { username: true, displayName: true },
+  });
+
   const call = await prisma.call.create({
     data: {
       chatId: chat.id,
       type,
-      status: 'ongoing',
+      status: 'ringing',
       isGroup: false,
       startedAt: now,
       createdAt: now,
@@ -144,18 +216,150 @@ export const createCall = async (
     },
   });
 
+  // Тик. 1797603501 п.3: WS-сигнализация входящего звонка. Кадр `call.incoming`
+  // получает вызываемый — по нему открывается экран входящего звонка (тик. 1797603503).
+  sendCallEvent(calleeId, {
+    type: 'call.incoming',
+    callId: call.id,
+    callerId,
+    callerName: caller?.displayName || caller?.username || callerId,
+    callType: type,
+    timestamp: Date.now(),
+  });
+
   // Тик. 1796817226 B1: входящий звонок в колокольчик и морзе-тикер подвала.
-  // WS-сигнализации `call.start` клиенты не шлют (только POST /api/calls),
-  // поэтому источник уведомления — здесь. Ошибка не отменяет звонок.
+  // Ошибка не отменяет звонок.
   await notifyIncomingCall(callerId, calleeId, type).catch((err) =>
     console.warn('[calls] notifyIncomingCall failed:', err)
   );
 
+  // Тик. 1797603501 п.2 (ответ 39): 90 секунд на ответ, затем `missed`.
+  const timer = setTimeout(() => {
+    ringTimers.delete(call.id);
+    markMissed(call.id).catch((err) =>
+      console.warn('[calls] ring timeout failed:', err)
+    );
+  }, RING_TIMEOUT_MS);
+  ringTimers.set(call.id, timer);
+
   return { id: call.id, chatId: call.chatId, status: call.status, startedAt: Number(call.startedAt) };
 };
 
-// Завершение звонка (POST /api/calls/:id/end)
+/**
+ * Звонок без ответа 90 секунд → `missed` (тик. 1797603501 п.5, ответ 39).
+ * Обеим сторонам уходит `call.missed`, чтобы UI закрыл экран звонка.
+ */
+const markMissed = async (callId: string): Promise<void> => {
+  const call = await prisma.call.findUnique({
+    where: { id: callId },
+    include: { participants: { select: { userId: true } } },
+  });
+  if (!call) return;
+  // Если пока ответили/отменили/завершили — таймер уже неактуален.
+  if (call.status !== 'ringing') return;
+
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  await prisma.call.update({
+    where: { id: callId },
+    data: { status: 'missed', endedAt: now },
+  });
+
+  for (const p of call.participants) {
+    sendCallEvent(p.userId, {
+      type: 'call.missed',
+      callId,
+      timestamp: Date.now(),
+    });
+  }
+};
+
+/**
+ * Ответ на звонок (WS `call.answer`): `ringing` → `ongoing`, таймер снимается.
+ * Возвращает true, если статус изменён (иначе звонок уже не в ringing).
+ */
+export const answerCall = async (callId: string, userId: string): Promise<boolean> => {
+  clearRingTimer(callId);
+  const call = await prisma.call.findUnique({
+    where: { id: callId },
+    include: { participants: { where: { userId } } },
+  });
+  if (!call || call.participants.length === 0) return false;
+  if (call.status !== 'ringing') return call.status === 'ongoing';
+
+  await prisma.call.update({
+    where: { id: callId },
+    data: { status: 'ongoing' },
+  });
+  return true;
+};
+
+/**
+ * Отклонение звонка (WS `call.decline`): `ringing` → `declined`.
+ */
+export const declineCall = async (callId: string, userId: string): Promise<boolean> => {
+  clearRingTimer(callId);
+  const call = await prisma.call.findUnique({
+    where: { id: callId },
+    include: { participants: { where: { userId } } },
+  });
+  if (!call || call.participants.length === 0) return false;
+  if (call.status !== 'ringing') return false;
+
+  await prisma.call.update({
+    where: { id: callId },
+    data: { status: 'declined', endedAt: BigInt(Math.floor(Date.now() / 1000)) },
+  });
+  return true;
+};
+
+/**
+ * Отмена звонка инициатором до ответа (POST /api/calls/:id/cancel,
+ * тик. 1797603501 п.5, ответ 39): `ringing` → `cancelled`, второй стороне
+ * уходит `call.cancelled` («звонящий отменил звонок»).
+ */
+export const cancelCall = async (userId: string, callId: string) => {
+  const call = await prisma.call.findUnique({
+    where: { id: callId },
+    include: { participants: { select: { userId: true } } },
+  });
+
+  if (!call) {
+    throw new Error('Звонок не найден');
+  }
+
+  const participants = call.participants.map((p) => p.userId);
+  if (!participants.includes(userId)) {
+    throw new Error('Доступ запрещён: вы не участник звонка');
+  }
+  if (call.status !== 'ringing') {
+    throw new Error('Звонок уже нельзя отменить');
+  }
+
+  clearRingTimer(callId);
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  await prisma.call.update({
+    where: { id: callId },
+    data: { status: 'cancelled', endedAt: now },
+  });
+
+  for (const otherId of participants) {
+    if (otherId !== userId) {
+      sendCallEvent(otherId, {
+        type: 'call.cancelled',
+        callId,
+        cancelledBy: userId,
+        timestamp: Date.now(),
+      });
+    }
+  }
+
+  return { id: callId, status: 'cancelled', endedAt: Number(now) };
+};
+
+// Завершение звонка (POST /api/calls/:id/end и WS `call.end`)
 export const endCall = async (userId: string, callId: string) => {
+  clearRingTimer(callId);
+
   const call = await prisma.call.findUnique({
     where: { id: callId },
     include: { participants: { where: { userId } } },
@@ -184,3 +388,44 @@ export const endCall = async (userId: string, callId: string) => {
 
   return { id: callId, status: 'ended', endedAt: Number(now) };
 };
+
+/**
+ * Принудительное закрытие зависшего звонка (тик. 1797603504 п.3–4):
+ * `ongoing` → `failed`, обеим сторонам уходит `call.ended` с флагом failed.
+ * Вызывается серверным таймером неактивности и клиентом после 3 неудачных
+ * попыток переподключения.
+ */
+export const failCall = async (callId: string, reason: string): Promise<void> => {
+  clearRingTimer(callId);
+
+  const call = await prisma.call.findUnique({
+    where: { id: callId },
+    include: { participants: { select: { userId: true } } },
+  });
+  if (!call) return;
+  if (call.status !== 'ongoing' && call.status !== 'ringing') return;
+
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  await prisma.call.update({
+    where: { id: callId },
+    data: { status: 'failed', endedAt: now },
+  });
+
+  for (const p of call.participants) {
+    sendCallEvent(p.userId, {
+      type: 'call.failed',
+      callId,
+      reason,
+      timestamp: Date.now(),
+    });
+  }
+};
+
+/** Снять все таймеры ringing (для тестов и graceful shutdown). */
+export const __clearAllRingTimers = (): void => {
+  for (const timer of ringTimers.values()) clearTimeout(timer);
+  ringTimers.clear();
+};
+
+/** Экспорт обработчика `missed` для юнит-тестов (без ожидания 90 с). */
+export const __markMissedCall = markMissed;

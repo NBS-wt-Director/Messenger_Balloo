@@ -1,7 +1,7 @@
 // callController.ts — Контроллер для истории и инициации звонков (тик. 1792160007)
 import { Request, Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { getCallHistory, createCall, endCall } from '../services/callService';
+import { getCallHistory, createCall, endCall, cancelCall } from '../services/callService';
 import { internalError } from '../middleware/errorHandler';
 
 export const getCallHistoryCtrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -41,6 +41,10 @@ export const createCallCtrl = async (req: AuthenticatedRequest, res: Response, n
       res.status(404).json({ error: 'Not Found', message: error.message });
     } else if (error.message === 'Нельзя позвонить самому себе') {
       res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else if (error.code === 'CALLEE_OFFLINE') {
+      // Тик. 1797603501 п.5 (ответ 39): вызываемый не онлайн — показываем
+      // звонящему конкретный статус.
+      res.status(409).json({ error: 'Conflict', code: 'CALLEE_OFFLINE', message: error.message });
     } else {
       internalError(res, error, 'callController.createCallCtrl');
     }
@@ -67,6 +71,33 @@ export const endCallCtrl = async (req: AuthenticatedRequest, res: Response, next
       res.status(403).json({ error: 'Forbidden', message: error.message });
     } else {
       internalError(res, error, 'callController.endCallCtrl');
+    }
+  }
+};
+
+// POST /api/calls/:id/cancel — отмена звонка инициатором до ответа
+// (тик. 1797603501 п.5, ответ 39)
+export const cancelCallCtrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: callId } = req.params;
+
+    if (!callId) {
+      res.status(400).json({ error: 'Bad Request', message: 'id обязателен' });
+      return;
+    }
+
+    const result = await cancelCall(userId, callId);
+    res.json(result);
+  } catch (error: any) {
+    if (error.message === 'Звонок не найден') {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message === 'Звонок уже нельзя отменить') {
+      res.status(409).json({ error: 'Conflict', message: error.message });
+    } else {
+      internalError(res, error, 'callController.cancelCallCtrl');
     }
   }
 };

@@ -12,6 +12,8 @@ import { useEffect } from 'react';
 import { useAuth } from './AuthProvider';
 import { usePresenceStore } from '@/store/presenceStore';
 import { useFooterTickerStore } from '@balloo/ui';
+import { attachCallSocket } from '@/services/callEngine';
+import { handleCallWsEvent } from '@/services/callSignaling';
 
 export function PresenceProvider({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuth().isAuthenticated;
@@ -64,6 +66,10 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
           if (document.visibilityState === 'hidden') {
             ws?.send(JSON.stringify({ type: 'presence.update', status: 'away' }));
           }
+          // Тик. 1797603501: тот же сокет — сигнализация звонков (на сервере
+          // roomManager хранит по одному соединению на пользователя, второй
+          // сокет для звонков затирал бы presence).
+          attachCallSocket(ws);
         };
 
         ws.onmessage = (event) => {
@@ -75,6 +81,11 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
                 : data.status === 'away' ? 'away'
                 : 'offline';
               usePresenceStore.getState().setPresence(data.userId, status);
+            }
+
+            // Тик. 1797603501: кадры звонков (call.*) — в callStore/callEngine.
+            if (typeof data.type === 'string' && data.type.startsWith('call.')) {
+              handleCallWsEvent(data);
             }
 
             // Уведомление → морзе-тикер подвала (тик. 1795677854).
@@ -95,6 +106,8 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         };
 
         ws.onclose = () => {
+          // Тик. 1797603501: сокет закрыт — сигнализация звонков недоступна.
+          attachCallSocket(null);
           // Переподключение с экспоненциальной задержкой (max 30 с)
           if (!cancelled) {
             reconnectTimer = setTimeout(connect, Math.min(30_000, 2_000));
@@ -109,6 +122,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
+      attachCallSocket(null);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       if (ws) ws.close();

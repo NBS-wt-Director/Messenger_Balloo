@@ -1174,6 +1174,14 @@ export const api = {
   endCall: (callId: string) =>
     request<any>(`/api/calls/${callId}/end`, { method: 'POST' }),
 
+  // Отмена звонка инициатором до ответа (тик. 1797603501 п.5, ответ 39)
+  cancelCall: (callId: string) =>
+    request<any>(`/api/calls/${callId}/cancel`, { method: 'POST' }),
+
+  // История звонков (тик. 1797603507): сервер отдаёт { calls, pagination }
+  getCalls: (filter = 'all', page = 1, limit = 50) =>
+    request<any>(`/api/calls?filter=${encodeURIComponent(filter)}&page=${page}&limit=${limit}`),
+
   // Приглашения (тик. 1792160016, 1795270823)
   getInvites: () =>
     request<any[]>('/api/invites'),

@@ -18,6 +18,7 @@ import {
 } from './types';
 import { roomManager } from './room-manager';
 import { sendMessage as sendMessageService } from '../services/messageService';
+import { answerCall, declineCall, endCall as endCallService } from '../services/callService';
 
 const prisma = new PrismaClient();
 
@@ -100,6 +101,10 @@ export const handleWsMessage = async (
 
       case 'call.end':
         await handleCallEnd(ws, parsed);
+        break;
+
+      case 'call.signal':
+        await handleCallSignal(ws, parsed);
         break;
 
       default:
@@ -583,6 +588,11 @@ const handleCallAnswer = async (ws: AuthenticatedWebSocket, msg: any): Promise<v
     return;
   }
 
+  // Тик. 1797603501 п.2: статус ringing → ongoing (таймер missed снимается).
+  await answerCall(callId, ws.userId).catch((err) =>
+    console.warn('[WS] answerCall failed:', err)
+  );
+
   const user = await prisma.user.findUnique({
     where: { id: ws.userId },
     select: { username: true },
@@ -621,6 +631,11 @@ const handleCallDecline = async (ws: AuthenticatedWebSocket, msg: any): Promise<
     return;
   }
 
+  // Тик. 1797603501 п.2: статус ringing → declined.
+  await declineCall(callId, ws.userId).catch((err) =>
+    console.warn('[WS] declineCall failed:', err)
+  );
+
   const otherParticipants = call.participants
     .filter(p => p.userId !== ws.userId)
     .map(p => p.userId);
@@ -653,6 +668,18 @@ const handleCallEnd = async (ws: AuthenticatedWebSocket, msg: any): Promise<void
     return;
   }
 
+  // Тик. 1797603501 п.2: persist статуса ended (иначе история звонков не
+  // знала о завершении — end шёл только по REST POST /api/calls/:id/end).
+  let duration = 0;
+  try {
+    const result = await endCallService(ws.userId, callId);
+    if (call.startedAt) {
+      duration = result.endedAt - Number(call.startedAt);
+    }
+  } catch (err) {
+    console.warn('[WS] endCall failed:', err);
+  }
+
   const otherParticipants = call.participants
     .filter(p => p.userId !== ws.userId)
     .map(p => p.userId);
@@ -662,10 +689,53 @@ const handleCallEnd = async (ws: AuthenticatedWebSocket, msg: any): Promise<void
       type: 'call.ended',
       callId,
       endedBy: ws.userId,
-      duration: 0,
+      duration,
       timestamp: Date.now(),
     };
     roomManager.sendToUser(userId, serializeWsMessage(outgoing));
+  }
+};
+
+/**
+ * Тик. 1797603501 п.3: ретрансляция WebRTC-сигнализации (SDP offer/answer,
+ * ICE-кандидаты) между участниками звонка. Сервер проверяет, что отправитель —
+ * участник звонка, и пересылает кадр остальным с полем `from`.
+ */
+const handleCallSignal = async (ws: AuthenticatedWebSocket, msg: any): Promise<void> => {
+  const { callId, data } = msg;
+  if (!callId || !data) {
+    sendError(ws, 'INVALID_CALL', 'callId и data обязательны');
+    return;
+  }
+
+  const call = await prisma.call.findUnique({
+    where: { id: callId },
+    include: { participants: { select: { userId: true } } },
+  });
+
+  if (!call) {
+    sendError(ws, 'CALL_NOT_FOUND', 'Звонок не найден');
+    return;
+  }
+
+  const participants = call.participants.map((p) => p.userId);
+  if (!participants.includes(ws.userId)) {
+    sendError(ws, 'CALL_FORBIDDEN', 'Вы не участник этого звонка');
+    return;
+  }
+
+  const outgoing: WsOutgoingMessage & { type: 'call.signal' } = {
+    type: 'call.signal',
+    callId,
+    from: ws.userId,
+    data,
+    timestamp: Date.now(),
+  };
+
+  for (const userId of participants) {
+    if (userId !== ws.userId) {
+      roomManager.sendToUser(userId, serializeWsMessage(outgoing));
+    }
   }
 };
 

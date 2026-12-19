@@ -11,38 +11,41 @@ const getCallHistory = vi.fn();
 vi.mock('@/services/api', () => ({
   api: {
     getCallHistory: (...args: unknown[]) => getCallHistory(...args),
+    getCalls: (...args: unknown[]) => getCallHistory(...args),
     get: (...args: unknown[]) => getCallHistory(...args),
   },
 }));
 
 import CallsScreen from '../../screens/calls/CallsScreen';
 
-const CALLS = [
-  {
-    id: 'c1',
-    chatName: 'Мария Андреева',
-    chatAvatar: null,
-    chatInitials: 'МА',
-    type: 'video',
-    direction: 'incoming',
-    status: 'accepted',
-    duration: '0:45:23',
-    startTime: '12:30',
-    date: '',
-  },
-  {
-    id: 'c2',
-    chatName: 'Ольга Смирнова',
-    chatAvatar: null,
-    chatInitials: 'ОС',
-    type: 'video',
-    direction: 'missed',
-    status: 'missed',
-    duration: '0:00:30',
-    startTime: '15.07',
-    date: '',
-  },
-];
+// Формат сервера (тик. 1797603507): GET /api/calls → { calls, pagination },
+// запись: { id, contactName, contactAvatar, type(incoming|outgoing|missed),
+//          callType(audio|video), status, timestamp(сек), duration(сек) }.
+const CALLS = {
+  calls: [
+    {
+      id: 'c1',
+      contactName: 'Мария Андреева',
+      contactAvatar: null,
+      type: 'incoming',
+      callType: 'video',
+      status: 'ended',
+      timestamp: 1797600000,
+      duration: 45,
+    },
+    {
+      id: 'c2',
+      contactName: 'Ольга Смирнова',
+      contactAvatar: null,
+      type: 'missed',
+      callType: 'video',
+      status: 'missed',
+      timestamp: 1797601800,
+      duration: 0,
+    },
+  ],
+  pagination: { page: 1, limit: 50, total: 2, totalPages: 1, hasNext: false, hasPrev: false },
+};
 
 function renderScreen() {
   return render(
@@ -118,7 +121,7 @@ describe('CallsScreen', () => {
   });
 
   it('при пустом ответе API показывает empty state', async () => {
-    getCallHistory.mockResolvedValue([]);
+    getCallHistory.mockResolvedValue({ calls: [], pagination: { total: 0 } });
     renderScreen();
 
     // U5 (тик. 1795683301): пустое состояние — объяснение + призыв к действию,
