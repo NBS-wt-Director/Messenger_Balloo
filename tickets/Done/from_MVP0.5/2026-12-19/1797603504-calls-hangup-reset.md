@@ -32,3 +32,7 @@
 - `pnpm --filter @balloo/server exec jest --runInBand src/__tests__/calls.test.ts` → 10 passed, 0 failed
 - `pnpm --filter @balloo/web exec tsc --noEmit` → exit 0; call-тесты web 15/15
 - Статус: код готов, `[~]` до ручной браузерной проверки.
+
+> **Закрыт 19.12.2026 (автопилот `1797663801`):** остаток — только браузерная
+> проверка; перенесён в `with_lord/СДЕЛАТЬ_ВЛАДЕЛЬЦУ.md` (P-1.3). Тикет перенесён в
+> `tickets/Done/from_MVP0.5/2026-12-19/`.
