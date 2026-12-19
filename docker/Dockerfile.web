@@ -106,6 +106,17 @@ ENV VITE_YM_METRIKA_ID=${VITE_YM_METRIKA_ID}
 ARG VITE_VAPID_PUBLIC_KEY=
 ENV VITE_VAPID_PUBLIC_KEY=${VITE_VAPID_PUBLIC_KEY}
 
+# TURN для звонков (тик. 1797603502, решение 74: coturn на 188.73.176.34).
+# callEngine.ts читает import.meta.env.VITE_TURN_URL / VITE_TURN_USERNAME /
+# VITE_TURN_CREDENTIAL. Пусто — только STUN (звонок за NAT может не соединиться).
+# Учётки TURN публичны по определению (живут в клиентском бандле).
+ARG VITE_TURN_URL=
+ENV VITE_TURN_URL=${VITE_TURN_URL}
+ARG VITE_TURN_USERNAME=
+ENV VITE_TURN_USERNAME=${VITE_TURN_USERNAME}
+ARG VITE_TURN_CREDENTIAL=
+ENV VITE_TURN_CREDENTIAL=${VITE_TURN_CREDENTIAL}
+
 # Build web (vite build — no type-check, faster; local vite from node_modules)
 RUN cd packages/web && ./node_modules/.bin/vite build
 

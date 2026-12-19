@@ -227,6 +227,11 @@ services:
         VITE_API_URL: ${VITE_API_URL:-https://api.balloo.su}
         VITE_YM_METRIKA_ID: ${VITE_YM_METRIKA_ID:-}
         VITE_VAPID_PUBLIC_KEY: ${VITE_VAPID_PUBLIC_KEY:-}
+        # TURN для звонков (тик. 1797603502): coturn на том же сервере (решение 74).
+        # Значения из --env-file .env.production; пусто — только STUN.
+        VITE_TURN_URL: ${VITE_TURN_URL:-}
+        VITE_TURN_USERNAME: ${VITE_TURN_USERNAME:-}
+        VITE_TURN_CREDENTIAL: ${VITE_TURN_CREDENTIAL:-}
         BUILD_TAG: ${BUILD_TAG:-unknown}
     image: balloo/web-assets:local
 
