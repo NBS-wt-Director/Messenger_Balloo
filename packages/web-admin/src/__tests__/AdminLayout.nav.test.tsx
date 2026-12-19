@@ -12,6 +12,7 @@ vi.mock('@/services/api', async () => {
 });
 
 import { AdminLayout } from '../screens/AdminLayout';
+import { useSessionStore } from '../sessionStore';
 
 const renderLayout = (path = '/') =>
   render(
@@ -44,7 +45,7 @@ describe('AdminLayout — меню по блокам (тик. 1797603517)', () =
 describe('AdminLayout — скрытие экранов на моках (тик. 1797603519)', () => {
   it('не рекламирует пункты без реального API', () => {
     renderLayout();
-    for (const path of ['/bots', '/groups', '/files-stats', '/service-status', '/analytics']) {
+    for (const path of ['/bots', '/groups', '/files-stats', '/service-status']) {
       expect(screen.queryByTestId(`nav-item-${path}`)).toBeNull();
     }
   });
@@ -56,6 +57,35 @@ describe('AdminLayout — скрытие экранов на моках (тик.
     for (const path of ['/users', '/reports', '/bans', '/reactions', '/admin-permissions', '/calls', '/chats']) {
       expect(screen.getByTestId(`nav-item-${path}`)).toBeTruthy();
     }
+  });
+
+  // Тик. 1797603518: «Метрики» — реальный экран, но только для superadmin.
+  it('«Метрики» видны только superadmin (меню)', () => {
+    // Аноним — пункта нет (рендер сразу снимаем, чтобы не накапливать DOM).
+    const anonymous = renderLayout();
+    expect(screen.queryByTestId('nav-item-/analytics')).toBeNull();
+    anonymous.unmount();
+
+    // Обычный admin — пункта нет.
+    useSessionStore.setState({
+      user: { id: 'u-admin', role: 'admin', isAdmin: true },
+      status: 'ready',
+      error: null,
+    });
+    const asAdmin = renderLayout();
+    expect(screen.queryByTestId('nav-item-/analytics')).toBeNull();
+    asAdmin.unmount();
+
+    // Superadmin — пункт виден.
+    useSessionStore.setState({
+      user: { id: 'u-super', role: 'superadmin', isAdmin: true },
+      status: 'ready',
+      error: null,
+    });
+    renderLayout();
+    expect(screen.getByTestId('nav-item-/analytics')).toBeTruthy();
+
+    useSessionStore.setState({ user: null, status: 'idle', error: null });
   });
 
   it('ставит «Чаты и сообщения» перед «Звонками» (порядок — ответ 19)', () => {

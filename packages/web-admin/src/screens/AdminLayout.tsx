@@ -22,6 +22,8 @@ interface NavItem {
   icon: string;
   exact?: boolean;
   hidden?: boolean;
+  /** Тик. 1797603518: пункт виден только суперадминистратору. */
+  superadminOnly?: boolean;
 }
 
 const DASHBOARD_ITEM: NavItem = { path: '/', label: 'Дашборд', icon: '📊', exact: true };
@@ -80,7 +82,9 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { path: '/reactions', label: 'Реакции', icon: '😊' },
       { path: '/admin-permissions', label: 'Права админов', icon: '🔑' },
       { path: '/system-settings', label: 'Настройки системы', icon: '⚙️' },
-      { path: '/analytics', label: 'Метрики', icon: '📈', hidden: true },
+      // Тик. 1797603518: «Метрики» — реальный экран (GET /api/admin/metrics +
+      // плитки Prometheus/Grafana); ранее скрыт как мок. Только superadmin.
+      { path: '/analytics', label: 'Метрики', icon: '📈', superadminOnly: true },
       { path: '/service-status', label: 'Статус сервиса', icon: '🚦', hidden: true },
     ],
   },
@@ -287,7 +291,7 @@ export function AdminLayout() {
 
               {!collapsed[group.title] &&
                 group.items
-                  .filter((item) => !item.hidden)
+                  .filter((item) => !item.hidden && (!item.superadminOnly || user?.role === 'superadmin'))
                   .map((item) => renderNavItem(item))}
             </div>
           ))}

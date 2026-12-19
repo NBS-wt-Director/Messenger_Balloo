@@ -389,6 +389,23 @@ export interface AdminWarningsResponse {
   types: string[];
 }
 
+/** Сводка метрик сервиса — GET /api/admin/metrics (тик. 1797603518). */
+export interface AdminMetricsSummary {
+  totalUsers: number;
+  activeUsers: number;
+  totalChats: number;
+  totalMessages: number;
+  totalReports: number;
+  openReports: number;
+  totalBans: number;
+  activeBans: number;
+}
+
+export interface AdminMetricsResponse {
+  summary: AdminMetricsSummary;
+  recentMetrics: { id: string; name: string; value: number; timestamp: number }[];
+}
+
 export const adminApi = {
   /** Текущий пользователь по cookie основного домена (SSO). */
   getMe: () => request<AdminUser>('/api/users/me'),
@@ -507,6 +524,14 @@ export const adminApi = {
     request<ReportContextResponse>(
       `/api/admin/chats/reports/${encodeURIComponent(reportId)}/context`
     ),
+
+  /**
+   * Метрики сервиса (тик. 1797603518): сводка + последние ServiceMetric.
+   * Право: adminOnly (экран «Метрики» дополнительно гейтится superadmin'ом
+   * в UI и меню).
+   */
+  getMetrics: () =>
+    request<AdminMetricsResponse>('/api/admin/metrics'),
 
   /**
    * Предупреждения пользователя (тик. 1797603514). Право: users.manage
