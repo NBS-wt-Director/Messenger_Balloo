@@ -213,6 +213,135 @@ export interface AdminCallsQuery {
   limit?: number;
 }
 
+// --- Чаты и сообщения: агрегаты + контекст жалобы (тик. 1797603515) ---
+
+export type ChatStatsPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
+
+/**
+ * GET /api/admin/chats/stats — агрегаты БЕЗ текста сообщений (ответ 17.4).
+ * Текст переписки отдаёт только эндпоинт контекста жалобы.
+ */
+export interface ChatStatsResponse {
+  period: ChatStatsPeriod;
+  /** Границы выборки в unix-секундах (`from = null` — всё время). */
+  range: { from: number | null; to: number };
+  messages: {
+    total: number;
+    /** Среднее сообщений в сутки по выборке. */
+    perDayAvg: number;
+    /** Разбивка по суткам (только числа, текстов нет). */
+    perDay: { date: string; count: number }[];
+  };
+  chats: {
+    /** Чаты, в которых были сообщения за период. */
+    active: number;
+    total: number;
+  };
+  reports: {
+    total: number;
+    open: number;
+    reviewing: number;
+    resolved: number;
+    dismissed: number;
+  };
+  reactions: {
+    total: number;
+    top: { emoji: string; count: number }[];
+  };
+  /** Периоды, которые принимает сервер (для переключателя выборки). */
+  periods: ChatStatsPeriod[];
+  /** Половина окна контекста жалобы (15 → до 31 сообщения). */
+  contextWindowSize: number;
+}
+
+/** Строка из GET /api/admin/reports (BigInt в JSON приходит строкой). */
+export interface AdminReportRow {
+  id: string;
+  reporterId: string;
+  targetId: string;
+  /** user | message | chat | post | story */
+  targetType: string;
+  reason: string;
+  content: string | null;
+  /** open | reviewing | resolved | dismissed */
+  status: string;
+  resolvedBy: string | null;
+  resolvedAt: number | string | null;
+  action: string | null;
+  comment: string | null;
+  createdAt: number | string;
+  updatedAt: number | string;
+  reporter?: { id: string; email?: string | null; username?: string | null } | null;
+}
+
+export interface AdminReportsResponse {
+  reports: AdminReportRow[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
+export interface AdminReportsQuery {
+  status?: string;
+  targetType?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ReportContextUser {
+  id: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  status: string;
+  createdAt: number | null;
+}
+
+export interface ReportContextMessage {
+  id: string;
+  chatId: string;
+  senderId: string;
+  senderName: string | null;
+  type: string;
+  /** true — сообщение, на которое подана жалоба (центр окна). */
+  isReported: boolean;
+  deleted: boolean;
+  createdAt: number;
+  /** Текст доступен только внутри окна жалобы; в списках его нет. */
+  content: string | null;
+}
+
+export interface ReportContextTargetReport {
+  id: string;
+  reason: string;
+  status: string;
+  reporterName: string | null;
+  createdAt: number;
+}
+
+/** GET /api/admin/chats/reports/:id/context (право chats.moderate). */
+export interface ReportContextResponse {
+  report: {
+    id: string;
+    targetType: string;
+    targetId: string;
+    reason: string;
+    content: string | null;
+    status: string;
+    action: string | null;
+    createdAt: number;
+  };
+  chat: { id: string; name: string | null; type: string } | null;
+  anchorMessageId: string | null;
+  windowAvailable: boolean;
+  windowReason: string | null;
+  window: { size: number; before: number; after: number };
+  messages: ReportContextMessage[];
+  reporter: ReportContextUser | null;
+  /** Нарушитель: автор сообщения жалобы либо цель жалобы типа `user`. */
+  target: ReportContextUser | null;
+  targetReports: ReportContextTargetReport[];
+  targetReportsTotal: number;
+}
+
 export interface SystemInfo {
   appVersion: string;
   prismaVersion: string;
@@ -350,6 +479,34 @@ export const adminApi = {
     const qs = params.toString();
     return request<AdminCallsResponse>(`/api/admin/calls${qs ? `?${qs}` : ''}`);
   },
+
+  /**
+   * Статистика чатов: агрегаты без текста сообщений (тик. 1797603515).
+   * Право: chats.read (superadmin проходит всегда), иначе 403.
+   */
+  chatStats: (period: ChatStatsPeriod) =>
+    request<ChatStatsResponse>(`/api/admin/chats/stats?period=${encodeURIComponent(period)}`),
+
+  /** Список жалоб (цель выборки — переписка чатов/сообщений). */
+  listChatReports: (query: AdminReportsQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.status) params.set('status', query.status);
+    if (query.targetType) params.set('targetType', query.targetType);
+    if (query.page) params.set('page', String(query.page));
+    if (query.limit) params.set('limit', String(query.limit));
+    const qs = params.toString();
+    return request<AdminReportsResponse>(`/api/admin/reports${qs ? `?${qs}` : ''}`);
+  },
+
+  /**
+   * Контекст жалобы: окно ±15 сообщений + профили заявителя/нарушителя +
+   * история жалоб на нарушителя (тик. 1797603515). Право: chats.moderate.
+   * Каждый просмотр сервер пишет в audit_logs.
+   */
+  reportContext: (reportId: string) =>
+    request<ReportContextResponse>(
+      `/api/admin/chats/reports/${encodeURIComponent(reportId)}/context`
+    ),
 
   /**
    * Предупреждения пользователя (тик. 1797603514). Право: users.manage

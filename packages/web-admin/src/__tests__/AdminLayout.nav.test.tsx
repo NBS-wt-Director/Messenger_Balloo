@@ -52,8 +52,17 @@ describe('AdminLayout — скрытие экранов на моках (тик.
   it('показывает пункты с реальным API', () => {
     renderLayout();
     // Тик. 1797603516: «Звонки» — экран с реальным API (GET /api/admin/calls).
-    for (const path of ['/users', '/reports', '/bans', '/reactions', '/admin-permissions', '/calls']) {
+    // Тик. 1797603515: «Чаты и сообщения» — GET /api/admin/chats/stats.
+    for (const path of ['/users', '/reports', '/bans', '/reactions', '/admin-permissions', '/calls', '/chats']) {
       expect(screen.getByTestId(`nav-item-${path}`)).toBeTruthy();
     }
+  });
+
+  it('ставит «Чаты и сообщения» перед «Звонками» (порядок — ответ 19)', () => {
+    renderLayout();
+    const chats = screen.getByTestId('nav-item-/chats');
+    const calls = screen.getByTestId('nav-item-/calls');
+    // Пункты идут подряд в блоке «Система».
+    expect(chats.compareDocumentPosition(calls) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

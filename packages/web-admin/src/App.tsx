@@ -113,6 +113,10 @@ const AdminPermissionsScreen = lazy(() =>
 const CallsScreen = lazy(() =>
   import('./screens/CallsScreen').then((m) => ({ default: m.CallsScreen }))
 );
+// Тик. 1797603515: раздел «Чаты и сообщения» (права chats.read / chats.moderate)
+const ChatsScreen = lazy(() =>
+  import('./screens/ChatsScreen').then((m) => ({ default: m.ChatsScreen }))
+);
 
 // Layout
 const AdminLayout = lazy(() =>
@@ -180,6 +184,7 @@ export default function App() {
               <Route path="reactions" element={<ReactionsScreen />} />
               <Route path="admin-permissions" element={<AdminPermissionsScreen />} />
               <Route path="calls" element={<CallsScreen />} />
+              <Route path="chats" element={<ChatsScreen />} />
               <Route path="system-settings" element={<SystemSettingsScreen />} />
             </Route>
 
