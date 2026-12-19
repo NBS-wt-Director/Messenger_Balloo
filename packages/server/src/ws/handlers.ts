@@ -18,7 +18,13 @@ import {
 } from './types';
 import { roomManager } from './room-manager';
 import { sendMessage as sendMessageService } from '../services/messageService';
-import { answerCall, declineCall, endCall as endCallService } from '../services/callService';
+import {
+  answerCall,
+  declineCall,
+  endCall as endCallService,
+  noteCallActivity,
+  failCall,
+} from '../services/callService';
 
 const prisma = new PrismaClient();
 
@@ -105,6 +111,14 @@ export const handleWsMessage = async (
 
       case 'call.signal':
         await handleCallSignal(ws, parsed);
+        break;
+
+      case 'call.heartbeat':
+        handleCallHeartbeat(ws, parsed);
+        break;
+
+      case 'call.fail':
+        await handleCallFail(ws, parsed);
         break;
 
       default:
@@ -732,11 +746,55 @@ const handleCallSignal = async (ws: AuthenticatedWebSocket, msg: any): Promise<v
     timestamp: Date.now(),
   };
 
+  // Тик. 1797603504: сигнализация — активность по звонку (watchdog).
+  noteCallActivity(callId);
+
   for (const userId of participants) {
     if (userId !== ws.userId) {
       roomManager.sendToUser(userId, serializeWsMessage(outgoing));
     }
   }
+};
+
+/**
+ * Heartbeat активного звонка (тик. 1797603504): клиент шлёт каждые 20 с.
+ * Отметка активности для watchdog зависшего ongoing.
+ */
+const handleCallHeartbeat = (ws: AuthenticatedWebSocket, msg: any): void => {
+  const { callId } = msg;
+  if (!callId) return;
+  noteCallActivity(String(callId));
+};
+
+/**
+ * Клиентский полный сброс после 3 неудачных попыток (тик. 1797603504 п.2):
+ * сервер закрывает звонок со статусом `failed`, обе стороны получают
+ * `call.failed` (отправляет failCall внутри callService).
+ */
+const handleCallFail = async (ws: AuthenticatedWebSocket, msg: any): Promise<void> => {
+  const { callId, reason } = msg;
+  if (!callId) {
+    sendError(ws, 'INVALID_CALL', 'callId обязателен');
+    return;
+  }
+
+  const call = await prisma.call.findUnique({
+    where: { id: callId },
+    include: { participants: { select: { userId: true } } },
+  });
+
+  if (!call) {
+    sendError(ws, 'CALL_NOT_FOUND', 'Звонок не найден');
+    return;
+  }
+
+  const participants = call.participants.map((p) => p.userId);
+  if (!participants.includes(ws.userId)) {
+    sendError(ws, 'CALL_FORBIDDEN', 'Вы не участник этого звонка');
+    return;
+  }
+
+  await failCall(callId, typeof reason === 'string' && reason ? reason : 'Сбой соединения');
 };
 
 // ============================================================

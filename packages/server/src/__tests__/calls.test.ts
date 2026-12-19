@@ -11,7 +11,15 @@ import request from 'supertest';
 import { PrismaClient } from '@prisma/client';
 import { app, registerTestUser } from './helpers';
 import { roomManager } from '../ws/room-manager';
-import { __clearAllRingTimers, __markMissedCall, RING_TIMEOUT_MS } from '../services/callService';
+import {
+  __clearAllRingTimers,
+  __markMissedCall,
+  RING_TIMEOUT_MS,
+  answerCall,
+  noteCallActivity,
+  checkOngoingWatchdogs,
+  ONGOING_TIMEOUT_MS,
+} from '../services/callService';
 
 const prisma = new PrismaClient();
 
@@ -189,5 +197,51 @@ describe('Звонки 1-на-1: статусы и сигнализация (т�
 
     const db = await prisma.call.findUnique({ where: { id: created.body.id } });
     expect(db?.status).toBe('ended');
+  });
+
+  // Тик. 1797603504 — зависание: серверный watchdog ongoing.
+  it(`зависший ongoing закрывается таймером (${ONGOING_TIMEOUT_MS / 1000} с без активности)`, async () => {
+    const caller = await registerTestUser();
+    const callee = await registerTestUser();
+    goOnline(callee.id, callee.username);
+
+    const created = await request(app)
+      .post('/api/calls')
+      .set('Authorization', `Bearer ${caller.accessToken}`)
+      .send({ calleeId: callee.id, type: 'audio' });
+    expect(created.status).toBe(201);
+
+    // Звонок принят → ongoing + startOngoingWatch.
+    await answerCall(created.body.id, caller.id);
+    let db = await prisma.call.findUnique({ where: { id: created.body.id } });
+    expect(db?.status).toBe('ongoing');
+
+    // Активности не было: watchdog с «будущим» now закрывает звонок.
+    await checkOngoingWatchdogs(Date.now() + ONGOING_TIMEOUT_MS + 1000);
+
+    db = await prisma.call.findUnique({ where: { id: created.body.id } });
+    expect(db?.status).toBe('failed');
+    expect(db?.endedAt).not.toBeNull();
+  });
+
+  it('heartbeat продлевает жизнь ongoing-звонку (watchdog не закрывает)', async () => {
+    const caller = await registerTestUser();
+    const callee = await registerTestUser();
+    goOnline(callee.id, callee.username);
+
+    const created = await request(app)
+      .post('/api/calls')
+      .set('Authorization', `Bearer ${caller.accessToken}`)
+      .send({ calleeId: callee.id, type: 'audio' });
+    expect(created.status).toBe(201);
+
+    await answerCall(created.body.id, caller.id);
+
+    // Активность прямо перед проверкой — до таймаута не доходит.
+    noteCallActivity(created.body.id);
+    await checkOngoingWatchdogs(Date.now() + ONGOING_TIMEOUT_MS - 10_000);
+
+    const db = await prisma.call.findUnique({ where: { id: created.body.id } });
+    expect(db?.status).toBe('ongoing');
   });
 });

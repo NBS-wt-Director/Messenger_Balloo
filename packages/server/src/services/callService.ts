@@ -27,6 +27,18 @@ export type CallStatus =
 /** Таймер ожидания ответа: 90 секунд (ответ 39). */
 export const RING_TIMEOUT_MS = 90_000;
 
+/**
+ * Тик. 1797603504: watchdog зависшего `ongoing`. Клиент шлёт `call.heartbeat`
+ * каждые 20 с (callEngine); если активности не было `ONGOING_TIMEOUT_MS` —
+ * звонок принудительно закрывается со статусом `failed` (обе стороны получают
+ * `call.failed`).
+ */
+export const ONGOING_TIMEOUT_MS = 90_000;
+
+/** callId → последняя активность (ms). Только для звонков в статусе ongoing. */
+const ongoingWatch = new Map<string, number>();
+let watchdogInterval: NodeJS.Timeout | null = null;
+
 /** callId → таймер автоматического `missed`. Живёт в памяти процесса. */
 const ringTimers = new Map<string, NodeJS.Timeout>();
 
@@ -49,6 +61,50 @@ const clearRingTimer = (callId: string): void => {
   if (timer) {
     clearTimeout(timer);
     ringTimers.delete(callId);
+  }
+};
+
+// ============================================================
+// Watchdog зависшего ongoing (тик. 1797603504 п.3)
+// ============================================================
+
+/** Отметить активность по звонку (heartbeat/сигнализация). */
+export const noteCallActivity = (callId: string): void => {
+  if (ongoingWatch.has(callId)) {
+    ongoingWatch.set(callId, Date.now());
+  }
+};
+
+/** Начать наблюдение за ongoing-звонком (после answerCall). */
+export const startOngoingWatch = (callId: string): void => {
+  ongoingWatch.set(callId, Date.now());
+  if (!watchdogInterval) {
+    watchdogInterval = setInterval(() => {
+      checkOngoingWatchdogs().catch((err) =>
+        console.warn('[calls] watchdog failed:', err)
+      );
+    }, 30_000);
+    // Не удерживать процесс (jest/graceful shutdown).
+    watchdogInterval.unref?.();
+  }
+};
+
+/** Снять наблюдение (звонок завершён/провален). */
+export const stopOngoingWatch = (callId: string): void => {
+  ongoingWatch.delete(callId);
+};
+
+/**
+ * Закрыть зависшие ongoing-звонки: нет активности `ONGOING_TIMEOUT_MS` →
+ * статус `failed`, обеим сторонам `call.failed` (тик. 1797603504 п.3–4).
+ * `now` — для юнит-тестов.
+ */
+export const checkOngoingWatchdogs = async (now = Date.now()): Promise<void> => {
+  for (const [callId, lastSeen] of ongoingWatch) {
+    if (now - lastSeen > ONGOING_TIMEOUT_MS) {
+      ongoingWatch.delete(callId);
+      await failCall(callId, 'Звонок закрыт: соединение потеряно');
+    }
   }
 };
 
@@ -290,6 +346,8 @@ export const answerCall = async (callId: string, userId: string): Promise<boolea
     where: { id: callId },
     data: { status: 'ongoing' },
   });
+  // Тик. 1797603504: ongoing под наблюдением (heartbeat/зависание).
+  startOngoingWatch(callId);
   return true;
 };
 
@@ -298,6 +356,7 @@ export const answerCall = async (callId: string, userId: string): Promise<boolea
  */
 export const declineCall = async (callId: string, userId: string): Promise<boolean> => {
   clearRingTimer(callId);
+  stopOngoingWatch(callId);
   const call = await prisma.call.findUnique({
     where: { id: callId },
     include: { participants: { where: { userId } } },
@@ -336,6 +395,7 @@ export const cancelCall = async (userId: string, callId: string) => {
   }
 
   clearRingTimer(callId);
+  stopOngoingWatch(callId);
   const now = BigInt(Math.floor(Date.now() / 1000));
   await prisma.call.update({
     where: { id: callId },
@@ -359,6 +419,7 @@ export const cancelCall = async (userId: string, callId: string) => {
 // Завершение звонка (POST /api/calls/:id/end и WS `call.end`)
 export const endCall = async (userId: string, callId: string) => {
   clearRingTimer(callId);
+  stopOngoingWatch(callId);
 
   const call = await prisma.call.findUnique({
     where: { id: callId },
@@ -397,6 +458,7 @@ export const endCall = async (userId: string, callId: string) => {
  */
 export const failCall = async (callId: string, reason: string): Promise<void> => {
   clearRingTimer(callId);
+  stopOngoingWatch(callId);
 
   const call = await prisma.call.findUnique({
     where: { id: callId },
@@ -421,10 +483,11 @@ export const failCall = async (callId: string, reason: string): Promise<void> =>
   }
 };
 
-/** Снять все таймеры ringing (для тестов и graceful shutdown). */
+/** Снять все таймеры ringing и watch (для тестов и graceful shutdown). */
 export const __clearAllRingTimers = (): void => {
   for (const timer of ringTimers.values()) clearTimeout(timer);
   ringTimers.clear();
+  ongoingWatch.clear();
 };
 
 /** Экспорт обработчика `missed` для юнит-тестов (без ожидания 90 с). */

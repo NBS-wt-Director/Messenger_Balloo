@@ -14,6 +14,14 @@ let currentCallId: string | null = null;
 let ws: WebSocket | null = null;
 /** ICE-кандидаты, пришедшие до remote description (буфер до setRemoteDescription). */
 let pendingCandidates: RTCIceCandidateInit[] = [];
+/** Тик. 1797603504: счётчик попыток переподключения (максимум 3). */
+let retryAttempts = 0;
+const MAX_RETRY_ATTEMPTS = 3;
+/** Тик. 1797603504: heartbeat активного звонка (серверный watchdog). */
+let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+/** Таймер первичного соединения: нет `connected` за CONNECT_TIMEOUT — сбой. */
+let connectTimer: ReturnType<typeof setTimeout> | null = null;
+const CONNECT_TIMEOUT_MS = 20_000;
 
 // ============================================================
 // Сокет сигнализации (единый WS приложения — PresenceProvider)
@@ -100,18 +108,96 @@ function createPeerConnection(): RTCPeerConnection {
   };
 
   connection.onconnectionstatechange = () => {
-    // Тик. 1797603504: детект зависания/обрыва — статус failed и сброс.
-    // Retry-логика (3 попытки) добавляется в том тикете; здесь — детект.
+    // Тик. 1797603504: детект зависания/обрыва — 3 попытки переподключения
+    // с backoff, затем полный сброс (статус failed + call.fail на сервер).
     const state = connection.connectionState;
-    if (state === 'failed') {
-      useCallStore.getState().patchActive({
-        status: 'failed',
-        statusMessage: 'Не удалось установить соединение',
-      });
+
+    if (state === 'connected') {
+      retryAttempts = 0;
+      if (connectTimer) {
+        clearTimeout(connectTimer);
+        connectTimer = null;
+      }
+      return;
+    }
+
+    if (state === 'disconnected' || state === 'failed') {
+      retryAttempts += 1;
+      console.warn(
+        `[callEngine] connection ${state}, попытка ${retryAttempts}/${MAX_RETRY_ATTEMPTS}`
+      );
+
+      if (retryAttempts >= MAX_RETRY_ATTEMPTS) {
+        // Полный сброс (тик. 1797603504 п.2/п.4).
+        useCallStore.getState().patchActive({
+          status: 'failed',
+          statusMessage: 'Соединение потеряно — звонок закрыт',
+        });
+        if (currentCallId) {
+          sendCallMessage({
+            type: 'call.fail',
+            callId: currentCallId,
+            reason: 'Соединение потеряно после 3 попыток',
+          });
+        }
+        resetEngine();
+        return;
+      }
+
+      // Попытка переподключения с backoff 2с/4с/8с.
+      const delay = 2000 * retryAttempts;
+      setTimeout(() => {
+        try {
+          if (connection.connectionState === 'failed' || connection.connectionState === 'disconnected') {
+            connection.restartIce();
+          }
+        } catch (err) {
+          console.warn('[callEngine] restartIce failed:', err);
+        }
+      }, delay);
     }
   };
 
   return connection;
+}
+
+/** Тик. 1797603504: heartbeat каждые 20 с, пока звонок активен. */
+function startHeartbeat(callId: string): void {
+  stopHeartbeat();
+  heartbeatTimer = setInterval(() => {
+    if (currentCallId === callId) {
+      sendCallMessage({ type: 'call.heartbeat', callId });
+    }
+  }, 20_000);
+}
+
+function stopHeartbeat(): void {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+
+/** Таймер первичного соединения: нет `connected` за CONNECT_TIMEOUT — сбой. */
+function startConnectTimeout(): void {
+  if (connectTimer) clearTimeout(connectTimer);
+  connectTimer = setTimeout(() => {
+    const state = pc?.connectionState;
+    if (state !== 'connected') {
+      useCallStore.getState().patchActive({
+        status: 'failed',
+        statusMessage: 'Не удалось соединиться',
+      });
+      if (currentCallId) {
+        sendCallMessage({
+          type: 'call.fail',
+          callId: currentCallId,
+          reason: 'Соединение не установлено',
+        });
+      }
+      resetEngine();
+    }
+  }, CONNECT_TIMEOUT_MS);
 }
 
 async function flushPendingCandidates(): Promise<void> {
@@ -172,6 +258,10 @@ export async function startOutgoingCall(opts: {
     });
 
     useCallStore.getState().patchActive({ status: 'ringing' });
+
+    // Тик. 1797603504: heartbeat + таймер первичного соединения.
+    startHeartbeat(opts.callId);
+    startConnectTimeout();
   } catch (err) {
     console.warn('[callEngine] startOutgoingCall failed:', err);
     useCallStore.getState().patchActive({
@@ -216,6 +306,10 @@ export async function acceptIncomingCall(): Promise<void> {
 
     // Сервер: ringing → ongoing, таймер missed снимается.
     sendCallMessage({ type: 'call.answer', callId: incoming.callId });
+
+    // Тик. 1797603504: heartbeat + таймер первичного соединения.
+    startHeartbeat(incoming.callId);
+    startConnectTimeout();
   } catch (err) {
     console.warn('[callEngine] acceptIncomingCall failed:', err);
     useCallStore.getState().patchActive({
@@ -298,6 +392,13 @@ export async function hangupCall(): Promise<void> {
 
 /** Полный сброс движка (после завершения/сбоя звонка). */
 export function resetEngine(): void {
+  stopHeartbeat();
+  if (connectTimer) {
+    clearTimeout(connectTimer);
+    connectTimer = null;
+  }
+  retryAttempts = 0;
+
   if (pc) {
     pc.onicecandidate = null;
     pc.ontrack = null;

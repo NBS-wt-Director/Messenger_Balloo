@@ -60,7 +60,9 @@ export type WsMessageType =
   | 'call.answer'
   | 'call.decline'
   | 'call.end'
-  | 'call.signal';
+  | 'call.signal'
+  | 'call.heartbeat'
+  | 'call.fail';
 
 // ============================================================
 // Входящие сообщения от клиента
@@ -177,6 +179,25 @@ export interface WsCallSignal {
   };
 }
 
+/**
+ * Heartbeat активного звонка (тик. 1797603504): клиент шлёт каждые 20 с,
+ * пока звонок ongoing. Сервер использует это для watchdog зависшего звонка.
+ */
+export interface WsCallHeartbeat {
+  type: 'call.heartbeat';
+  callId: string;
+}
+
+/**
+ * Клиентский полный сброс после 3 неудачных попыток переподключения
+ * (тик. 1797603504 п.2): сервер закрывает звонок со статусом `failed`.
+ */
+export interface WsCallFail {
+  type: 'call.fail';
+  callId: string;
+  reason?: string;
+}
+
 // Union type всех входящих сообщений
 export type WsIncomingMessage =
   | WsChatJoin
@@ -193,7 +214,9 @@ export type WsIncomingMessage =
   | WsCallAnswer
   | WsCallDecline
   | WsCallEnd
-  | WsCallSignal;
+  | WsCallSignal
+  | WsCallHeartbeat
+  | WsCallFail;
 
 // ============================================================
 // Исходящие сообщения от сервера (server→client)
