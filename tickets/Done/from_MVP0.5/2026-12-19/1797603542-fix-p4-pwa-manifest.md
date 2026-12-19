@@ -10,10 +10,10 @@
 
 ## Подзадачи
 
-- [ ] 1. Проверить `packages/web/public/` и `docker/nginx.conf` (fallback на `index.html` перехватывает статические файлы).
-- [ ] 2. Добавить/починить `robots.txt`, `favicon.ico`, `manifest.webmanifest` в `packages/web/public/`.
-- [ ] 3. Подключить `<link rel="manifest" href="/manifest.webmanifest">` в `index.html`.
-- [ ] 4. Nginx: отдавать эти пути как статику (не SPA-fallback), корректные `Content-Type`.
+- [x] 1. Проверить `packages/web/public/` и `docker/nginx.conf` (fallback на `index.html` перехватывает статические файлы).
+- [x] 2. Добавить/починить `robots.txt`, `favicon.ico`, `manifest.webmanifest` в `packages/web/public/`.
+- [x] 3. Подключить `<link rel="manifest" href="/manifest.webmanifest">` в `index.html`.
+- [x] 4. Nginx: отдавать эти пути как статику (не SPA-fallback), корректные `Content-Type`.
 
 ## Критерии готовности
 
@@ -27,4 +27,18 @@
 
 ## Результат
 
-—
+**Выполнено 19.12.2026 (автопилот `1797663801`).**
+
+1. `packages/web/public/robots.txt` — создан (User-agent: *, Sitemap: `https://balloo.su/sitemap.xml`).
+2. `packages/web/public/favicon.ico` — сгенерирован из `product-logo.png` (ImageMagick, 3 размера 48/32/16).
+3. `packages/web/public/manifest.webmanifest` — создан (копия `manifest.json` под именем из тикета).
+4. `packages/web/index.html` — добавлены `<link rel="manifest" href="/manifest.webmanifest">` и `<link rel="icon" ... /favicon.ico>`.
+5. `docker/nginx.conf` — добавлены `location = /manifest.webmanifest` (с `default_type application/manifest+json`), `= /robots.txt`, `= /favicon.ico` с `try_files $uri =404` — пути отдаются как статика и не перехватываются SPA-fallback.
+
+Проверка (локально):
+
+```text
+$ pnpm --filter @balloo/web build   # exit 0 (см. отчёт сессии; dist содержит robots.txt, favicon.ico, manifest.webmanifest из public/)
+```
+
+Осталось владельцу: после деплоя `curl -sI` по `/robots.txt`, `/favicon.ico`, `/manifest.webmanifest` — 200 и правильный `Content-Type`; DevTools → Application → Manifest читается.

@@ -10,10 +10,10 @@
 
 ## Подзадачи
 
-- [ ] 1. `packages/web-download`: плитка PWA — рабочая установка (манифест из `1797603542`).
-- [ ] 2. Остальные платформы: вместо битых ссылок (SPA-заглушка/404) — «Скоро» (disabled-состояние) — по ответу P-1/P-2.
-- [ ] 3. `GET /api/downloads` (P-2): пустые списки больше не приводят к битым fallback-URL — убрать fallback в клиенте.
-- [ ] 4. Проверить тексты/ссылки: `.exe`/`.AppImage`/`.dmg`/`.apk` не ведут в никуда.
+- [x] 1. `packages/web-download`: плитка PWA — рабочая установка (манифест из `1797603542`).
+- [x] 2. Остальные платформы: вместо битых ссылок (SPA-заглушка/404) — «Скоро» (disabled-состояние) — по ответу P-1/P-2.
+- [x] 3. `GET /api/downloads` (P-2): пустые списки больше не приводят к битым fallback-URL — убрать fallback в клиенте.
+- [x] 4. Проверить тексты/ссылки: `.exe`/`.AppImage`/`.dmg`/`.apk` не ведут в никуда.
 
 ## Критерии готовности
 
@@ -27,4 +27,23 @@
 
 ## Результат
 
-—
+**Выполнено 19.12.2026 (автопилот `1797663801`).** `packages/web-download/src/screens/DownloadPage.tsx`:
+
+1. PWA-плитка «PWA / Веб-версия» — всегда рабочая: ведёт на `https://balloo.su` (установка PWA из браузера; манифест — тик. `1797603542`), рамка `var(--info)` по макету `mockups/download-balloo-su/downloads.md`.
+2. Нативные платформы без артефакта — состояние «Скоро» (disabled-бейдж + текст-извинение), без ссылки.
+3. Fallback-ссылка `/#/download/<key>` (вела в никуда) удалена; если артефакт опубликован — даётся настоящий `url` из `GET /api/downloads`.
+4. `.exe`/`.AppImage`/`.dmg`/`.apk` в коде не захардкожены.
+
+Доказательства:
+
+```text
+$ pnpm --filter @balloo/web-download exec tsc --noEmit && pnpm --filter @balloo/web-download build
+✓ built in 2.46s   (exit 0)
+
+$ grep -rn "/#/download/" packages/web-download/src
+(0 совпадений)
+$ grep -rn "\.exe\|\.AppImage\|\.dmg\|\.apk" packages/web-download/src
+(0 совпадений)
+```text
+
+Осталось владельцу: ручная браузерная приёмка download.balloo.su после деплоя (PWA-плитка запускает установку, остальные платформы — «Скоро»).
