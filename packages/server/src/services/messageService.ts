@@ -1,6 +1,9 @@
 import { PrismaClient } from '@prisma/client';
 import { roomManager } from '../ws/room-manager';
 import { serializeWsMessage } from '../ws/types';
+// Тик. 1797603513: единый guard действий модерации в чате по
+// chat_admin_permissions (messages.moderate) вместо списка ролей.
+import { hasChatPermission } from './reactionService';
 import { sendVapidPushToUsers, buildMessagePushPayload } from './pushService';
 import { notifyUser } from './notificationService';
 // Тик. 1795894524: ответы на не-файловые вложения (активный список и др.).
@@ -802,22 +805,12 @@ export const deleteMessage = async (userId: string, messageId: string) => {
     throw new Error('Сообщение не найдено');
   }
 
-  // Проверка: только автор или админ/модератор чата может удалить
+  // Проверка: только автор или модератор чата может удалить.
+  // Тик. 1797603513: единый guard — messages.moderate по chat_admin_permissions.
   const isAuthor = message.senderId === userId;
-  let isAdminOrMod = false;
+  const canModerate = isAuthor || (await hasChatPermission(message.chatId, userId, 'messages.moderate'));
 
-  if (!isAuthor) {
-    const membership = await prisma.userChat.findUnique({
-      where: { userId_chatId: { userId, chatId: message.chatId } },
-      select: { role: true },
-    });
-
-    if (membership && ['admin', 'moderator', 'owner'].includes(membership.role)) {
-      isAdminOrMod = true;
-    }
-  }
-
-  if (!isAuthor && !isAdminOrMod) {
+  if (!canModerate) {
     throw new Error('Доступ запрещён');
   }
 
@@ -1111,13 +1104,8 @@ export const pinMessage = async (userId: string, messageId: string) => {
     throw new Error('Сообщение не найдено');
   }
 
-  // Проверка прав
-  const membership = await prisma.userChat.findUnique({
-    where: { userId_chatId: { userId, chatId: message.chatId } },
-    select: { role: true },
-  });
-
-  if (!membership || !['owner', 'admin', 'moderator'].includes(membership.role)) {
+  // Тик. 1797603513: единый guard — messages.moderate по chat_admin_permissions.
+  if (!(await hasChatPermission(message.chatId, userId, 'messages.moderate'))) {
     throw new Error('Доступ запрещён: только администратор может закреплять сообщения');
   }
 

@@ -21,7 +21,7 @@ import { ensureMutualContacts } from '../services/userService';
 import { notifyInviteAccepted } from '../services/notificationService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { internalError } from '../middleware/errorHandler';
-import { syncChatAdminRole } from '../services/reactionService';
+import { syncChatAdminRole, hasChatPermission } from '../services/reactionService';
 
 const prisma = new PrismaClient();
 
@@ -504,7 +504,8 @@ export const updateMemberRole = async (req: AuthenticatedRequest, res: Response,
       return;
     }
 
-    if (!['owner', 'admin'].includes(currentMember.role)) {
+    // Тик. 1797603513: единый guard — roles.manage по chat_admin_permissions.
+    if (!(await hasChatPermission(chatId, userId, 'roles.manage'))) {
       res.status(403).json({ error: 'Forbidden', message: 'Только владелец или админ может менять роли' });
       return;
     }
@@ -545,7 +546,8 @@ export const removeAdmin = async (req: AuthenticatedRequest, res: Response, next
       where: { userId_chatId: { userId, chatId } },
     });
 
-    if (!currentMember || !['owner', 'admin'].includes(currentMember.role)) {
+    // Тик. 1797603513: единый guard — roles.manage по chat_admin_permissions.
+    if (!currentMember || !(await hasChatPermission(chatId, userId, 'roles.manage'))) {
       res.status(403).json({ error: 'Forbidden', message: 'Только владелец или админ может удалять админов' });
       return;
     }
@@ -608,7 +610,8 @@ export const updateAdminRole = async (req: AuthenticatedRequest, res: Response, 
       where: { userId_chatId: { userId, chatId } },
     });
 
-    if (!currentMember || !['owner', 'admin'].includes(currentMember.role)) {
+    // Тик. 1797603513: единый guard — roles.manage по chat_admin_permissions.
+    if (!currentMember || !(await hasChatPermission(chatId, userId, 'roles.manage'))) {
       res.status(403).json({ error: 'Forbidden', message: 'Только владелец или админ может менять роли админов' });
       return;
     }

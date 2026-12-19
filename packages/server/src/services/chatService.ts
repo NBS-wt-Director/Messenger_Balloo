@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { ensureMutualContacts } from './userService';
 import { roomManager } from '../ws/room-manager';
-import { copyGlobalReactionsToChat } from './reactionService';
+import { copyGlobalReactionsToChat, hasChatPermission } from './reactionService';
 
 const prisma = new PrismaClient();
 
@@ -36,17 +36,14 @@ const getUserRoleInChat = async (userId: string, chatId: string): Promise<string
   return membership?.role ?? null;
 };
 
-const canManageMembers = (role: string): boolean => {
-  return ['owner', 'admin', 'moderator'].includes(role);
-};
-
 const canDeleteChat = (role: string): boolean => {
   return role === 'owner';
 };
 
-const canEditChat = (role: string): boolean => {
-  return ['owner', 'admin'].includes(role);
-};
+// Тик. 1797603513: единый guard действий в чате — по chat_admin_permissions
+// (hasChatPermission), а не по грубому списку ролей. Owner проходит всегда;
+// admin/moderator — по дефолтному набору роли или явной записи прав.
+// Глобальный админ (admin_permissions) здесь НЕ проходит: он не участник чата.
 
 interface CreateChatInput {
   type: 'group' | 'channel' | 'direct';
@@ -629,7 +626,8 @@ export const updateChat = async (chatId: string, userId: string, input: UpdateCh
     throw new Error('Доступ запрещён');
   }
 
-  if (!canEditChat(role)) {
+  // Тик. 1797603513: settings.manage вместо canEditChat(role).
+  if (!(await hasChatPermission(chatId, userId, 'settings.manage'))) {
     throw new Error('Доступ запрещён: только владелец или админ');
   }
 
@@ -682,7 +680,8 @@ export const addMember = async (chatId: string, operatorId: string, memberId: st
     throw new Error('Доступ запрещён: вы не участник чата');
   }
 
-  if (!canManageMembers(role)) {
+  // Тик. 1797603513: единый guard — members.manage по chat_admin_permissions.
+  if (!(await hasChatPermission(chatId, operatorId, 'members.manage'))) {
     throw new Error('Доступ запрещён: только owner, admin или moderator');
   }
 
@@ -732,7 +731,8 @@ export const removeMember = async (chatId: string, operatorId: string, memberId:
     throw new Error('Доступ запрещён: вы не участник чата');
   }
 
-  if (!canManageMembers(operatorRole)) {
+  // Тик. 1797603513: единый guard — members.manage по chat_admin_permissions.
+  if (!(await hasChatPermission(chatId, operatorId, 'members.manage'))) {
     throw new Error('Доступ запрещён: только owner, admin или moderator');
   }
 
@@ -835,7 +835,8 @@ export const createInviteLink = async (chatId: string, creatorId: string, input:
     throw new Error('Доступ запрещён: вы не участник чата');
   }
 
-  if (!canManageMembers(role)) {
+  // Тик. 1797603513: единый guard — members.manage по chat_admin_permissions.
+  if (!(await hasChatPermission(chatId, creatorId, 'members.manage'))) {
     throw new Error('Доступ запрещён: только owner, admin или moderator');
   }
 
@@ -1003,7 +1004,8 @@ export const updateChatSettings = async (
 ) => {
   const role = await getUserRoleInChat(userId, chatId);
   if (!role) throw new Error('Чат не найден');
-  if (!['owner', 'admin'].includes(role)) {
+  // Тик. 1797603513: единый guard — settings.manage по chat_admin_permissions.
+  if (!(await hasChatPermission(chatId, userId, 'settings.manage'))) {
     throw new Error('Только владелец или админ может менять настройки');
   }
 
