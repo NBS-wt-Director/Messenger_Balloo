@@ -3,7 +3,12 @@
 // Browser automatically sends httpOnly cookies with requests
 
 import { getDeviceId } from '../utils/deviceId';
-import type { AttachmentDetailsResponse, ScheduledMessageDto } from '@balloo/shared';
+import type {
+  AttachmentDetailsResponse,
+  ScheduledMessageDto,
+  BanStatusDto,
+  BanAppealStatusDto,
+} from '@balloo/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3100';
 
@@ -1322,6 +1327,22 @@ export const api = {
       `/api/chats/${chatId}/reactions/admins/${userId}`,
       { method: 'PUT', data: { permissions } }
     ),
+
+  // Баны и обжалование (тик. 1797663656, C-3). Контракт — mockups/shared/ban-appeal.md §API
+  // и mockups/shared/error-555.md §API; DTO — @balloo/shared (BanStatusDto / BanAppealStatusDto).
+  // Серверная часть реализована: packages/server/src/routes/bans.ts (GET /me,
+  // GET /appeal/status, POST /appeal); при отсутствии бана/апелляции сервер
+  // возвращает { ban: null } / { appeal: null } — экраны не показывают выдуманных данных.
+  getMyBan: () => request<BanStatusDto | { ban: BanStatusDto } | null>('/api/bans/me'),
+
+  getBanAppealStatus: () =>
+    request<BanAppealStatusDto | { appeal: BanAppealStatusDto } | null>('/api/bans/appeal/status'),
+
+  submitBanAppeal: (text: string) =>
+    request<BanAppealStatusDto>('/api/bans/appeal', {
+      method: 'POST',
+      data: { text },
+    }),
 };
 
 // Реакции (тик. 1797324754)

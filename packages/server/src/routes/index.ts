@@ -37,6 +37,7 @@ import { router as serviceRouter } from './service';
 import { router as notificationsRouter } from './notifications';
 import { router as teamApplicationsRouter } from './teamApplications';
 import { router as agentContextRouter } from './agentContext';
+import { router as bansRouter } from './bans';
 
 const router = Router() as import('express').Router;
 
@@ -98,6 +99,8 @@ router.use('/api/search', searchRouter);
 router.use('/api/blocked/channels', blockedChannelRouter);
 // Уведомления (тик. 1795677854) — список, прочтение, источник морзе-тикера
 router.use('/api/notifications', notificationsRouter);
+// Баны и обжалование (тик. 1797663656, C-3): /api/bans/me, /api/bans/appeal[/status]
+router.use('/api/bans', bansRouter);
 
 // Service API — внутренние эмуляционные эндпоинты, закрыты длинным ключом
 // (SERVICE_API_KEY, заголовок X-Service-Key). Пусто в env → 404 на всех путях.

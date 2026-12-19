@@ -2,72 +2,83 @@
 // Shared error screen (1_00_08) — макет mockups/shared/ban-appeal.html
 // Это оверлей-экран, который перекрывает все остальные экраны
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useUIStore } from '@balloo/ui';
+import {
+  APPEAL_CONFIRMATIONS_TOTAL,
+  APPEAL_TEXT_MAX_LENGTH,
+  banTypeLabel,
+  formatCountdown,
+} from '@balloo/shared';
+import { useBanAppeal, useBanStatus } from '@/hooks/useBanAppeal';
 import { PageChrome } from '@/components/chrome/PageChrome';
 
 interface BanAppealScreenProps {
   onClose?: () => void;
 }
 
-// Mock ban data — в реальности берётся из store/api
-const banInfo = {
-  reason: 'Спам (массовая рассылка)',
-  date: '17.07.2026, 14:32',
-  type: 'Временный (7 дней)',
-  id: '#BAN-2026-0717-0042',
-};
+// Тик. 1797663656 (C-3): данные о бане и апелляции приходят из API
+// (GET /api/bans/me, GET/POST /api/bans/appeal — server routes/bans.ts) —
+// моки удалены; при отсутствии данных экран показывает «—», а не выдуман
+// бан.
+
+/** Unix seconds now — the API stores timestamps in seconds. */
+function nowSeconds(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+/** «17.07.2026, 14:32» из Unix-секунд; «—» когда дата неизвестна. */
+function formatBanDate(timestamp: number | null): string {
+  if (!timestamp) return '—';
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(timestamp * 1000));
+}
 
 function BanAppealScreen({ onClose }: BanAppealScreenProps) {
   const setTheme = useUIStore((s) => s.setTheme);
+  const { ban } = useBanStatus();
+  const { appeal, submitting, error: submitError, submit } = useBanAppeal();
+
   const [appealText, setAppealText] = useState('');
-  const [submitted, setSubmitted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [countdown, setCountdown] = useState(71 * 3600 + 59 * 60 + 42); // ~71:59:42
-  const [result, setResult] = useState<'pending' | 'approved' | 'rejected'>('pending');
+  // Тикающие часы для отсчёта; сам дедлайн приходит из API (appealDeadline).
+  const [now, setNow] = useState(nowSeconds);
 
-  // Countdown timer
-  useState(() => {
-    const interval = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 0) return 0;
-        return prev - 1;
-      });
-    }, 1000);
+  useEffect(() => {
+    const interval = setInterval(() => setNow(nowSeconds()), 1000);
     return () => clearInterval(interval);
-  });
+  }, []);
 
-  const formatCountdown = (total: number) => {
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
+  const deadline = ban?.appealDeadline ?? null;
+  const secondsLeft = deadline === null ? 0 : Math.max(0, deadline - now);
 
-  const handleSubmit = async () => {
-    const text = appealText.trim();
-    if (!text) return;
-    setSubmitting(true);
-    try {
-      // В реальности: POST /appeals
-      // await api.post('/appeals', { text });
-      setSubmitted(true);
-      // Симуляция: через 3 секунды — статус рассмотрения
-      setTimeout(() => {
-        setResult('pending');
-      }, 3000);
-    } catch {
-      // молчим — ошибка не критична для UI
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  // Статус рассмотрения — из ответа API, а не из локального «симулировали отправку».
+  const submitted = appeal !== null;
+  const result = appeal?.decision ?? 'pending';
+  const confirmations = appeal?.confirmations ?? 0;
+  const totalConfirmations = appeal?.totalConfirmations ?? APPEAL_CONFIRMATIONS_TOTAL;
+
+  const banRows = [
+    { label: 'Причина:', value: ban?.reason || '—' },
+    { label: 'Дата бана:', value: formatBanDate(ban?.createdAt ?? null) },
+    { label: 'Тип:', value: ban ? banTypeLabel(ban) : '—' },
+    { label: 'ID бана:', value: ban?.id ?? '—' },
+  ];
 
   const countdownClasses = result === 'approved'
     ? 'countdown countdown--approved'
     : result === 'rejected'
       ? 'countdown countdown--expired'
       : 'countdown';
+
+  const handleSubmit = async () => {
+    const accepted = await submit(appealText);
+    if (accepted) setAppealText('');
+  };
 
   return (
     <PageChrome title="Обжалование бана">
@@ -134,27 +145,24 @@ function BanAppealScreen({ onClose }: BanAppealScreenProps) {
 
         {/* Body */}
         <div style={{ padding: 24, overflowY: 'auto', flex: 1 }}>
-          {/* Countdown timer */}
-          <div className={countdownClasses} style={{ textAlign: 'center', marginBottom: 24, padding: 16, background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}>
-            <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--text-muted)', fontWeight: 700, marginBottom: 6 }}>До истечения срока обжалования</div>
-            <div style={{ fontSize: 32, fontWeight: 900, color: result === 'approved' ? 'var(--accent)' : result === 'rejected' ? 'var(--danger)' : 'var(--warning)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-              {formatCountdown(countdown)}
+          {/* Countdown timer — только когда сервер прислал дедлайн обжалования */}
+          {deadline !== null && (
+            <div className={countdownClasses} style={{ textAlign: 'center', marginBottom: 24, padding: 16, background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}>
+              <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--text-muted)', fontWeight: 700, marginBottom: 6 }}>До истечения срока обжалования</div>
+              <div style={{ fontSize: 32, fontWeight: 900, color: result === 'approved' ? 'var(--accent)' : result === 'rejected' ? 'var(--danger)' : 'var(--warning)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                {formatCountdown(secondsLeft)}
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6 }}>
+                {result === 'rejected' ? 'Бан отклонён. Повторное обжалование через 30 дней.' : 'После истечения срока подать обжалование будет невозможно'}
+              </div>
             </div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 6 }}>
-              {result === 'rejected' ? 'Бан отклонён. Повторное обжалование через 30 дней.' : 'После истечения срока подать обжалование будет невозможно'}
-            </div>
-          </div>
+          )}
 
           {/* Ban info */}
           <div className="ban-info" style={{ marginBottom: 24, padding: 16, background: 'var(--danger-bg)', border: '1px solid var(--danger)' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--danger)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>Информация о бане</div>
-            {[
-              { label: 'Причина:', value: banInfo.reason },
-              { label: 'Дата бана:', value: banInfo.date },
-              { label: 'Тип:', value: banInfo.type },
-              { label: 'ID бана:', value: banInfo.id },
-            ].map((row, i) => (
-              <div key={i} style={{ display: 'flex', gap: 8, padding: '6px 0', borderBottom: i === 3 ? 'none' : '1px solid var(--border-color)' }}>
+            {banRows.map((row, i) => (
+              <div key={row.label} style={{ display: 'flex', gap: 8, padding: '6px 0', borderBottom: i === banRows.length - 1 ? 'none' : '1px solid var(--border-color)' }}>
                 <span style={{ fontSize: 13, color: 'var(--text-muted)', minWidth: 100, flexShrink: 0 }}>{row.label}</span>
                 <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 600 }}>{row.value}</span>
               </div>
@@ -171,15 +179,23 @@ function BanAppealScreen({ onClose }: BanAppealScreenProps) {
                 value={appealText}
                 onChange={(e) => setAppealText(e.target.value)}
                 placeholder="Объясните, почему вы считаете бан ошибочным, или опишите обстоятельства нарушения..."
-                maxLength={2000}
+                maxLength={APPEAL_TEXT_MAX_LENGTH}
                 style={{ width: '100%', minHeight: 120, resize: 'vertical', padding: 12, fontSize: 14, color: 'var(--text-primary)', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', fontFamily: 'inherit', boxSizing: 'border-box' }}
                 onFocus={(e) => { e.target.style.borderColor = 'var(--accent)'; }}
                 onBlur={(e) => { e.target.style.borderColor = 'var(--border-color)'; }}
               />
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'right', marginTop: 4 }}>{appealText.length} / 2000</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'right', marginTop: 4 }}>{appealText.length} / {APPEAL_TEXT_MAX_LENGTH}</div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8, lineHeight: 1.5 }}>
                 💡 Будьте честны и конкретны. Укажите, какие действия привели к нарушению и почему оно больше не повторится. Приложите скриншоты, если это поможет делу.
               </div>
+              {submitError && (
+                <div
+                  role="alert"
+                  style={{ marginTop: 12, padding: 12, border: '1px solid var(--danger)', background: 'var(--danger-bg)', fontSize: 13, color: 'var(--danger)' }}
+                >
+                  {submitError}
+                </div>
+              )}
             </div>
           ) : (
             <div className="review-status" style={{ marginBottom: 24, padding: 16, background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)' }}>
@@ -190,7 +206,7 @@ function BanAppealScreen({ onClose }: BanAppealScreenProps) {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
                 <span style={{ width: 10, height: 10, flexShrink: 0, background: 'var(--warning)', border: '1px solid var(--warning)' }} />
-                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Ожидание подтверждения администраторами (0 / 4)</span>
+                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Ожидание подтверждения администраторами ({confirmations} / {totalConfirmations})</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
                 <span style={{ width: 10, height: 10, flexShrink: 0, background: 'var(--bg-active)', border: '1px solid var(--border-color)' }} />
