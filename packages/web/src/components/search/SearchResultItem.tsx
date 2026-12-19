@@ -2,6 +2,7 @@
 // Отображает аватар/иконку, заголовок с подсветкой, подзаголовок
 
 import React from 'react';
+import { escapeRegExp } from '@/utils/searchResults';
 
 interface SearchResultItemProps {
   result: {
@@ -27,8 +28,10 @@ export function SearchResultItem({ result, onClick }: SearchResultItemProps) {
     if (!highlight || !highlight.trim()) {
       return result.title;
     }
-    // Split title by highlight term and wrap matches
-    const parts = result.title.split(new RegExp(`(${highlight})`, 'gi'));
+    // Split title by highlight term and wrap matches.
+    // The highlight comes from the user query, so it must be escaped:
+    // a query like "c++" or "(" used to throw inside `new RegExp`.
+    const parts = result.title.split(new RegExp(`(${escapeRegExp(highlight)})`, 'gi'));
     return parts.map((part, i) =>
       part.toLowerCase() === highlight.toLowerCase() ? (
         <mark

@@ -1,149 +1,27 @@
 // Search Screen — глобальный поиск по чатам, людям, файлам, медиа и ссылкам
 // Табы-фильтры, недавние поиски, debounced input
 // Тик. 1796458062 H3: реальные результаты из GET /api/search
+// Тик. 1797663654 (B-5): все табы работают — маппинг и фильтрация вынесены
+// в @/utils/searchResults, добавлены счётчики табов, переходы по файлам/медиа/
+// ссылкам, подсветка совпадений и защита от гонок ответов.
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useSearchStore, type SearchTab } from '@/store/searchStore';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useSearchStore } from '@/store/searchStore';
 import { SearchTabs, SearchResultItem, EmptyState } from '@/components/search';
 import { api } from '@/services/api';
+import {
+  MIN_QUERY_LENGTH,
+  countByTab,
+  filterByTab,
+  mapServerResults,
+  resolveSearchTarget,
+  tabEmoji,
+} from '@/utils/searchResults';
 
-// Типы результатов поиска
-interface SearchPerson {
-  id: string;
-  type: 'person';
-  title: string;
-  subtitle: string;
-  avatarInitials: string;
-  avatarUrl?: string;
-  isContact?: boolean;
-  username?: string;
-}
-
-interface SearchChat {
-  id: string;
-  type: 'chat';
-  title: string;
-  subtitle: string;
-  avatarInitials: string;
-}
-
-interface SearchChannel {
-  id: string;
-  type: 'channel';
-  title: string;
-  subtitle: string;
-  avatarInitials: string;
-}
-
-interface SearchFile {
-  id: string;
-  type: 'file';
-  title: string;
-  subtitle: string;
-  icon: string;
-  size?: string;
-  source?: string;
-}
-
-interface SearchMedia {
-  id: string;
-  type: 'media';
-  title: string;
-  subtitle: string;
-  icon: string;
-  size?: string;
-  source?: string;
-}
-
-interface SearchLink {
-  id: string;
-  type: 'link';
-  title: string;
-  subtitle: string;
-  icon: string;
-  source?: string;
-}
-
-type SearchResult = SearchPerson | SearchChat | SearchChannel | SearchFile | SearchMedia | SearchLink;
-
-const tabEmojis: Record<string, string> = {
-  all: '🔍',
-  chats: '💬',
-  people: '👤',
-  files: '📎',
-  media: '🎬',
-  links: '🔗',
-};
-
-// Ticket 1796458062 H3: сервер отдаёт results с полем type = 'person'|'chat'|'channel'|'file'|'media'|'link'
-function mapServerResult(r: any): SearchResult {
-  switch (r.type) {
-    case 'person':
-      return {
-        id: r.id,
-        type: 'person',
-        title: r.displayName || r.username || '???',
-        subtitle: r.isContact ? '📌 Контакт' : (r.username ? `@${r.username}` : ''),
-        avatarInitials: (r.displayName || r.username || '?')
-          .split(' ')
-          .map((n: string) => n[0])
-          .join('')
-          .toUpperCase()
-          .slice(0, 2),
-        avatarUrl: r.avatarUrl,
-        isContact: r.isContact,
-        username: r.username,
-      };
-    case 'chat':
-      return {
-        id: r.id,
-        type: 'chat',
-        title: r.name || 'Чат',
-        subtitle: 'Чат',
-        avatarInitials: (r.name || '?').slice(0, 2).toUpperCase(),
-      };
-    case 'channel':
-      return {
-        id: r.id,
-        type: 'channel',
-        title: r.name || 'Канал',
-        subtitle: 'Канал',
-        avatarInitials: (r.name || '?').slice(0, 2).toUpperCase(),
-      };
-    case 'file':
-      return {
-        id: r.id,
-        type: 'file',
-        title: r.title || 'Файл',
-        subtitle: r.subtitle || '',
-        icon: '📎',
-      };
-    case 'media':
-      return {
-        id: r.id,
-        type: 'media',
-        title: r.title || 'Медиа',
-        subtitle: r.subtitle || '',
-        icon: '🎬',
-      };
-    case 'link':
-      return {
-        id: r.id,
-        type: 'link',
-        title: r.title || 'Ссылка',
-        subtitle: r.subtitle || '',
-        icon: '🔗',
-      };
-    default:
-      return {
-        id: r.id,
-        type: 'file',
-        title: r.title || r.name || r.content || 'Результат',
-        subtitle: r.subtitle || '',
-        icon: '📄',
-      };
-  }
-}
+// Сколько результатов просим у сервера за раз. Сервер пагинирует уже
+// смёрженный список (люди + чаты + файлы + медиа + ссылки), поэтому дефолтные
+// 20 заполнялись людьми и остальные табы оставались пустыми.
+const SEARCH_PAGE_LIMIT = 100;
 
 function SearchScreen() {
   const {
@@ -156,9 +34,14 @@ function SearchScreen() {
     setActiveTab,
     setResults,
     setLoading,
+    setHasSearched,
+    addRecentSearch,
   } = useSearchStore();
 
   const [debouncedQuery, setDebouncedQuery] = useState(query);
+  // Id последнего отправленного запроса — поздний ответ старого запроса
+  // не должен перезаписывать результаты свежего.
+  const requestSeq = useRef(0);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -167,62 +50,69 @@ function SearchScreen() {
     return () => clearTimeout(timer);
   }, [query]);
 
+  const trimmedQuery = debouncedQuery.trim();
+  const queryTooShort = trimmedQuery.length > 0 && trimmedQuery.length < MIN_QUERY_LENGTH;
+
   // Ticket 1796458062 H3: реальный поиск через GET /api/search
   useEffect(() => {
-    if (!debouncedQuery.trim()) {
+    const q = debouncedQuery.trim();
+    if (!q || q.length < MIN_QUERY_LENGTH) {
+      requestSeq.current += 1;
       setResults([]);
+      setLoading(false);
+      setHasSearched(false);
       return;
     }
 
+    const seq = ++requestSeq.current;
     setLoading(true);
     api
-      .searchGlobal(debouncedQuery)
+      .searchGlobal(q, { limit: SEARCH_PAGE_LIMIT })
       .then((res) => {
-        const mapped = (res.results || []).map(mapServerResult);
-        setResults(mapped as any);
+        if (seq !== requestSeq.current) return;
+        setResults(mapServerResults(res?.results, q));
+        setHasSearched(true);
         setLoading(false);
       })
       .catch(() => {
+        if (seq !== requestSeq.current) return;
         setResults([]);
+        setHasSearched(true);
         setLoading(false);
       });
-  }, [debouncedQuery]);
+  }, [debouncedQuery, setResults, setLoading, setHasSearched]);
 
   const filteredResults = useMemo(() => {
-    if (!debouncedQuery.trim()) return [];
-    // Фильтр по вкладке: person=people, chat/channel=chats, file/files, media/media, link/links
-    const tabFilter: Record<string, string[]> = {
-      all: ['person', 'chat', 'channel', 'file', 'media', 'link'],
-      people: ['person'],
-      chats: ['chat', 'channel'],
-      files: ['file'],
-      media: ['media'],
-      links: ['link'],
-    };
-    const allowed = tabFilter[activeTab] || tabFilter.all;
-    return results.filter((r) => allowed.includes(r.type));
-  }, [debouncedQuery, results, activeTab]);
+    if (!trimmedQuery) return [];
+    return filterByTab(results, activeTab);
+  }, [trimmedQuery, results, activeTab]);
 
-  const handleResultClick = useCallback((id: string) => {
-    const result = results.find((r: any) => r.id === id);
-    if (!result) return;
-    switch (result.type) {
-      case 'person':
-        // Ticket 1796458062 H4: search by @nickname → open public profile
-        window.location.hash = `#/profile/${(result as any).username || id}`;
-        break;
-      case 'chat':
-        window.location.hash = `#/chat/${id}`;
-        break;
-      case 'channel':
-        window.location.hash = `#/chat/${id}`;
-        break;
+  const tabCounts = useMemo(() => countByTab(results), [results]);
+
+  const handleResultClick = useCallback(
+    (id: string) => {
+      const result = results.find((r) => r.id === id);
+      const target = resolveSearchTarget(result);
+      if (!target) return;
+      if (target.kind === 'route') {
+        window.location.hash = target.hash;
+        return;
+      }
+      // Файл / медиа / ссылка — открываем вложение в новой вкладке.
+      window.open(target.url, '_blank', 'noopener,noreferrer');
+    },
+    [results]
+  );
+
+  const handleSubmit = useCallback(() => {
+    if (trimmedQuery.length >= MIN_QUERY_LENGTH) {
+      addRecentSearch(trimmedQuery);
     }
-  }, [results]);
+  }, [trimmedQuery, addRecentSearch]);
 
-  const showRecent = !debouncedQuery.trim() && activeTab === 'all';
-  const showResults = showRecent || filteredResults.length > 0;
-  const showEmpty = !showRecent && !showResults && !isLoading;
+  const showRecent = !trimmedQuery && activeTab === 'all';
+  const showEmpty =
+    !!trimmedQuery && !queryTooShort && !isLoading && filteredResults.length === 0;
 
   return (
     <div
@@ -262,6 +152,9 @@ function SearchScreen() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSubmit();
+              }}
               placeholder="Поиск по чатам, людям, файлам, медиа..."
               style={{
                 flex: 1,
@@ -292,12 +185,29 @@ function SearchScreen() {
           </div>
         </div>
 
-        <SearchTabs activeTab={activeTab} onTabChange={setActiveTab} />
+        <SearchTabs
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          counts={trimmedQuery ? tabCounts : undefined}
+        />
 
         <div style={{ flex: 1, overflowY: 'auto', marginTop: '8px' }}>
           {isLoading && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px' }}>
               <div className="spinner" />
+            </div>
+          )}
+
+          {queryTooShort && !isLoading && (
+            <div
+              style={{
+                padding: '24px 4px',
+                fontSize: '14px',
+                color: 'var(--text-muted)',
+                textAlign: 'center',
+              }}
+            >
+              Введите минимум {MIN_QUERY_LENGTH} символа
             </div>
           )}
 
@@ -340,26 +250,21 @@ function SearchScreen() {
                   ))}
                 </div>
               )}
-              {results.map((result) => (
-                <SearchResultItem key={result.id} result={result} onClick={handleResultClick} />
-              ))}
             </div>
           )}
 
-          {showResults && !showRecent && !isLoading && (
+          {!!trimmedQuery && !queryTooShort && !isLoading && filteredResults.length > 0 && (
             <div>
-              {debouncedQuery.trim() && (
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px', paddingLeft: '4px' }}>
-                  Найдено: {filteredResults.length}
-                </div>
-              )}
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px', paddingLeft: '4px' }}>
+                Найдено: {filteredResults.length}
+              </div>
               {filteredResults.map((result) => (
                 <SearchResultItem key={result.id} result={result} onClick={handleResultClick} />
               ))}
             </div>
           )}
 
-          {showEmpty && <EmptyState tab={activeTab} emoji={tabEmojis[activeTab]} />}
+          {showEmpty && <EmptyState tab={activeTab} emoji={tabEmoji(activeTab)} />}
         </div>
       </div>
     </div>

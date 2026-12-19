@@ -267,11 +267,18 @@ export const api = {
 
   // Ticket 1796458062 H1: global search — people, chats, public channels,
   // files, media, links. Server: GET /api/search?q=
-  searchGlobal: (query: string) =>
-    request<{ results: any[]; total: number }>(
-      `/api/search?q=${encodeURIComponent(query)}`,
+  // Ticket 1797663654 (B-5): the server paginates the MERGED list (limit
+  // defaults to 20), so a small limit starves every tab except the first one.
+  // The client asks for a wide page and filters by tab locally.
+  searchGlobal: (query: string, opts: { limit?: number; offset?: number } = {}) => {
+    const qs = new URLSearchParams({ q: query });
+    if (opts.limit) qs.set('limit', String(opts.limit));
+    if (opts.offset) qs.set('offset', String(opts.offset));
+    return request<{ results: any[]; total: number; limit: number; offset: number }>(
+      `/api/search?${qs.toString()}`,
       { method: 'GET' },
-    ),
+    );
+  },
 
   blockUser: (userId: string) =>
     request<{ success: boolean }>(`/api/users/${userId}/block`, {

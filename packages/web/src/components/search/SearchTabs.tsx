@@ -1,23 +1,19 @@
 // SearchTabs — табы фильтрации результатов поиска
+// Ticket 1797663654: список табов и соответствие «таб → типы результатов»
+// живут в @/utils/searchResults (единый источник для экрана и бейджей).
 
 import React from 'react';
 import type { SearchTab } from '@/store/searchStore';
+import { SEARCH_TABS } from '@/utils/searchResults';
 
 interface SearchTabsProps {
   activeTab: SearchTab;
   onTabChange: (tab: SearchTab) => void;
+  // Количество результатов в табе; бейдж рисуется только если больше нуля.
+  counts?: Partial<Record<SearchTab, number>>;
 }
 
-const tabs: { value: SearchTab; label: string; emoji: string }[] = [
-  { value: 'all', label: 'Все', emoji: '' },
-  { value: 'chats', label: 'Чаты', emoji: '💬' },
-  { value: 'people', label: 'Люди', emoji: '👤' },
-  { value: 'files', label: 'Файлы', emoji: '📎' },
-  { value: 'media', label: 'Медиа', emoji: '🎬' },
-  { value: 'links', label: 'Ссылки', emoji: '🔗' },
-];
-
-export function SearchTabs({ activeTab, onTabChange }: SearchTabsProps) {
+export function SearchTabs({ activeTab, onTabChange, counts }: SearchTabsProps) {
   return (
     <div
       style={{
@@ -28,11 +24,14 @@ export function SearchTabs({ activeTab, onTabChange }: SearchTabsProps) {
         scrollbarWidth: 'none',
       }}
     >
-      {tabs.map((tab) => {
+      {SEARCH_TABS.map((tab) => {
         const isActive = activeTab === tab.value;
+        const count = counts?.[tab.value] || 0;
         return (
           <button
             key={tab.value}
+            type="button"
+            data-testid={`search-tab-${tab.value}`}
             onClick={() => onTabChange(tab.value)}
             style={{
               background: 'none',
@@ -54,6 +53,22 @@ export function SearchTabs({ activeTab, onTabChange }: SearchTabsProps) {
           >
             {tab.emoji && <span>{tab.emoji}</span>}
             {tab.label}
+            {count > 0 && (
+              <span
+                style={{
+                  fontSize: '11px',
+                  color: isActive ? 'var(--accent)' : 'var(--text-muted)',
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-color)',
+                  padding: '0 5px',
+                  lineHeight: '16px',
+                  minWidth: '16px',
+                  textAlign: 'center',
+                }}
+              >
+                {count}
+              </span>
+            )}
           </button>
         );
       })}
