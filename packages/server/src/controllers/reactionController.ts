@@ -145,6 +145,21 @@ export const adminReactionChats = async (
 // Права администраторов узла «Админ» (выдаёт superadmin)
 // ============================================================
 
+// Список кодов модулей для UI: каталог admin_permission_modules (сид миграции
+// 20261219000000, тик. 1797603512); если каталог пуст или таблицы ещё нет —
+// фолбэк на константу ADMIN_MODULES (источник прав для рантайма).
+const listModuleCodes = async (): Promise<string[]> => {
+  try {
+    const rows = await prisma.adminPermissionModule.findMany({
+      orderBy: { position: 'asc' },
+      select: { code: true },
+    });
+    return rows.length > 0 ? rows.map((r) => r.code) : [...ADMIN_MODULES];
+  } catch {
+    return [...ADMIN_MODULES];
+  }
+};
+
 // GET /api/admin/permissions
 export const adminListPermissions = async (
   req: AuthenticatedRequest,
@@ -154,12 +169,13 @@ export const adminListPermissions = async (
   try {
     // superadmin видит всё; admin — только свои коды (для UI-гейтов).
     const me = req.user!;
+    const modules = await listModuleCodes();
     if (me.role === 'superadmin') {
-      res.json({ admins: await listAdminPermissions(), modules: ADMIN_MODULES });
+      res.json({ admins: await listAdminPermissions(), modules });
     } else {
       res.json({
         admins: [],
-        modules: ADMIN_MODULES,
+        modules,
         myPermissions: await getAdminPermissions(me.id),
       });
     }

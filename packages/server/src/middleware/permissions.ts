@@ -4,6 +4,11 @@
 //     admin — только если superadmin выдал ему этот код (admin_permissions);
 //   • requireChatAdminPermission(code) — чат/канал: owner проходит всегда,
 //     остальные — если owner выдал им право в chat_admin_permissions.
+// Тик. 1797603512: 7 новых модулей (chats.read, chats.moderate,
+// stories.moderate, calls.read, payments.read, invites.read, devices.read)
+// проходят через тот же requireAdminPermission — код произвольный, из
+// ADMIN_MODULES. Эндпоинты разделов добавляются тикетами 1797603516/1797603520
+// и навешивают этот middleware в стиле routes/admin.ts (reactions.*).
 import { Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from './auth';
 import { hasAdminPermission, hasChatPermission } from '../services/reactionService';

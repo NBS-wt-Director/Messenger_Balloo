@@ -1339,6 +1339,42 @@ async function seedDownloadFiles() {
     }
 }
 // ============================================
+// N. AdminPermissionModule — каталог модулей прав узла «Админ»
+// Тик. 1797603512 (решение владельца 16.12.2026, ответ 22 «а»): 7 новых
+// модулей разделов админки. Подписи совпадают с ADMIN_MODULE_LABELS
+// (packages/shared/src/constants/permissions.ts). Идемпотентно по code.
+// ============================================
+async function seedAdminPermissionModules() {
+    const modules = [
+        { code: 'reactions.manage', label: 'Реакции (набор и статистика)' },
+        { code: 'users.manage', label: 'Пользователи' },
+        { code: 'chats.manage', label: 'Чаты' },
+        { code: 'content.manage', label: 'Контент (блог, фичи, объявления)' },
+        { code: 'support.manage', label: 'Поддержка' },
+        { code: 'reports.manage', label: 'Жалобы' },
+        { code: 'audit.view', label: 'Просмотр журнала действий' },
+        { code: 'settings.manage', label: 'Настройки системы' },
+        // Новые модули (тик. 1797603512):
+        { code: 'chats.read', label: 'Чаты и сообщения (просмотр)' },
+        { code: 'chats.moderate', label: 'Модерация чатов' },
+        { code: 'stories.moderate', label: 'Модерация историй' },
+        { code: 'calls.read', label: 'Звонки (просмотр)' },
+        { code: 'payments.read', label: 'Платежи и баллы (просмотр)' },
+        { code: 'invites.read', label: 'Приглашения (просмотр)' },
+        { code: 'devices.read', label: 'Устройства (просмотр)' },
+    ];
+    const now = Math.floor(Date.now() / 1000);
+    for (let i = 0; i < modules.length; i++) {
+        const m = modules[i];
+        await prisma.adminPermissionModule.upsert({
+            where: { code: m.code },
+            update: { label: m.label, position: i },
+            create: { code: m.code, label: m.label, position: i, createdAt: now },
+        });
+    }
+    console.log(`✅ AdminPermissionModule: ${modules.length} модулей (8 прежних + 7 новых, тик. 1797603512)`);
+}
+// ============================================
 // Main seed function
 // ============================================
 async function main() {
@@ -1357,6 +1393,7 @@ async function main() {
     await seedFeatureCategories();
     await seedFeatureRequests();
     await seedDownloadFiles();
+    await seedAdminPermissionModules();
     console.log();
     console.log('🎉 Seed completed successfully!');
 }

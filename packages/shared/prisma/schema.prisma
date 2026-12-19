@@ -1311,9 +1311,10 @@ model AuditLog {
 // ============================================================
 
 // Права администратора узла «Админ» (глобально). Выдаёт superadmin.
-// permissions — список кодов модулей: reactions.manage, users.manage,
-// chats.manage, content.manage, support.manage, reports.manage,
-// audit.view, settings.manage.
+// permissions — список кодов модулей (ADMIN_MODULES): reactions.manage,
+// users.manage, chats.manage, content.manage, support.manage, reports.manage,
+// audit.view, settings.manage + тик. 1797603512: chats.read, chats.moderate,
+// stories.moderate, calls.read, payments.read, invites.read, devices.read.
 model AdminPermission {
   id          String   @id @default(cuid()) @db.VarChar(25)
   userId      String   @unique
@@ -1324,6 +1325,20 @@ model AdminPermission {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("admin_permissions")
+}
+
+// Каталог модулей прав узла «Админ» (тик. 1797603512): код — право из
+// ADMIN_MODULES, label — подпись для UI, position — порядок отображения.
+// Заполняется миграцией 20261219000000 и сидом (seed.ts/seed.js); источник
+// прав для рантайма — константа ADMIN_MODULES (фолбэк при пустом каталоге).
+model AdminPermissionModule {
+  code      String @id @db.VarChar(50)
+  label     String @db.VarChar(200)
+  position  Int    @default(0)
+  createdAt BigInt @default(0)
+
+  @@index([position])
+  @@map("admin_permission_modules")
 }
 
 // Права администратора чата/канала: чат — пользователь — роль — права по

@@ -4,6 +4,11 @@
 // superadmin sees all admins and grants modules (PUT /api/admin/permissions/:userId);
 // a regular admin only sees the codes granted to him and a stub explaining that
 // permissions are issued by superadmin only.
+//
+// Ticket 1797603512: 7 new modules (chats.read, chats.moderate, stories.moderate,
+// calls.read, payments.read, invites.read, devices.read) — the checkbox grid and
+// the "вам доступен" list render whatever GET /api/admin/permissions returns in
+// `modules`, so the new codes appear automatically (labels: ADMIN_MODULE_LABELS).
 
 import { useCallback, useEffect, useState } from 'react';
 import { ADMIN_MODULES, ADMIN_MODULE_LABELS } from '@balloo/shared';

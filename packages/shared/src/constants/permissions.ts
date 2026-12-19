@@ -13,6 +13,15 @@ export const ADMIN_MODULES = [
   'reports.manage',
   'audit.view',
   'settings.manage',
+  // Тик. 1797603512 (решение владельца 16.12.2026, ответ 22 «а»):
+  // новые модули разделов админки; выдаёт только superadmin.
+  'chats.read',
+  'chats.moderate',
+  'stories.moderate',
+  'calls.read',
+  'payments.read',
+  'invites.read',
+  'devices.read',
 ] as const;
 
 export type AdminModule = (typeof ADMIN_MODULES)[number];
@@ -42,6 +51,14 @@ export const ADMIN_MODULE_LABELS: Record<AdminModule, string> = {
   'reports.manage': 'Жалобы',
   'audit.view': 'Просмотр журнала действий',
   'settings.manage': 'Настройки системы',
+  // Тик. 1797603512: подписи новых модулей (порядок разделов — ответ 19).
+  'chats.read': 'Чаты и сообщения (просмотр)',
+  'chats.moderate': 'Модерация чатов',
+  'stories.moderate': 'Модерация историй',
+  'calls.read': 'Звонки (просмотр)',
+  'payments.read': 'Платежи и баллы (просмотр)',
+  'invites.read': 'Приглашения (просмотр)',
+  'devices.read': 'Устройства (просмотр)',
 };
 
 export const CHAT_ADMIN_MODULE_LABELS: Record<ChatAdminModule, string> = {
