@@ -15,6 +15,7 @@ import {
   listVersions,
   publishVersion,
   getMetrics,
+  getSystemInfo,
   listAuditLogs,
   listEmployees,
 } from '../controllers/adminController';
@@ -125,6 +126,9 @@ router.post('/versions', authRequired, adminOnly, publishVersion);
 
 // GET /api/admin/metrics — метрики сервиса
 router.get('/metrics', authRequired, adminOnly, getMetrics);
+
+// Информация о системе (тик. 1797663663): версия приложения/Prisma, БД, окружение
+router.get('/system', authRequired, adminOnly, getSystemInfo);
 
 // ----------------------------------------------------------
 // Логи аудита

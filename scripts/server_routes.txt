@@ -58,6 +58,7 @@ GET /api/admin/reactions/stats
 GET /api/admin/reports
 GET /api/admin/support/tickets
 GET /api/admin/support/tickets/:id
+GET /api/admin/system
 GET /api/admin/team-applications
 GET /api/admin/users
 GET /api/admin/versions
@@ -234,6 +235,7 @@ POST /api/blog/posts/:id/publish
 POST /api/bots
 POST /api/bug-reports
 POST /api/calls
+POST /api/calls/:id/cancel
 POST /api/calls/:id/end
 POST /api/channels/:id/subscribe
 POST /api/channels/:id/unsubscribe

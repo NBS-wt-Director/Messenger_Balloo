@@ -717,6 +717,34 @@ export const getMetrics = async (req: AuthenticatedRequest, res: Response, next:
 };
 
 // ============================================================
+// Информация о системе (GET /api/admin/system) — тик. 1797663663
+// Реальные значения вместо захардкоженных в web-admin: версия приложения,
+// версия Prisma, тип БД, окружение, аптайм.
+// ============================================================
+export const getSystemInfo = async (
+  _req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { version: appVersion } = await import('../../package.json');
+    const { version: prismaVersion } = await import('@prisma/client/package.json');
+
+    res.json({
+      appVersion,
+      prismaVersion,
+      database: 'postgresql',
+      nodeEnv: process.env.NODE_ENV || 'production',
+      nodeVersion: process.version,
+      uptimeSec: Math.round(process.uptime()),
+      startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+    });
+  } catch (error: any) {
+    internalError(res, error, 'adminController.getSystemInfo');
+  }
+};
+
+// ============================================================
 // Получить логи аудита (GET /api/admin/audit-logs)
 // ============================================================
 

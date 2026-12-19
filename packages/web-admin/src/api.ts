@@ -139,6 +139,16 @@ export interface AdminPermissionsResponse {
   myPermissions?: string[];
 }
 
+export interface SystemInfo {
+  appVersion: string;
+  prismaVersion: string;
+  database: string;
+  nodeEnv: string;
+  nodeVersion: string;
+  uptimeSec: number;
+  startedAt: string;
+}
+
 export const adminApi = {
   /** Текущий пользователь по cookie основного домена (SSO). */
   getMe: () => request<AdminUser>('/api/users/me'),
@@ -210,4 +220,7 @@ export const adminApi = {
       `/api/admin/permissions/${userId}`,
       { method: 'PUT', data: { permissions } }
     ),
+
+  /** Информация о системе (тик. 1797663663): версия приложения/Prisma, БД, окружение. */
+  getSystemInfo: () => request<SystemInfo>('/api/admin/system'),
 };

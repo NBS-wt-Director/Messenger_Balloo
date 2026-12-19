@@ -7,8 +7,12 @@ import { CookieBanner } from '@/components/ui/CookieBanner';
 import { IncomingCallOverlay } from '@/components/call/IncomingCallOverlay';
 import { hasAnalyticsConsent } from '@/utils/cookieUtils';
 import { initYandexMetrika } from '@/utils/yandex-metrika';
+import { useAppBadge } from '@/hooks/useAppBadge';
 
 function App() {
+  // Тик. 1797663660 (H-6): бейдж непрочитанных на иконке PWA.
+  useAppBadge();
+
   useEffect(() => {
     // Consent-based загрузка Метрики: если согласие уже дано ранее
     // (cookie `balloo-cookie-consent` = accepted) — инициализируем сразу.

@@ -1,7 +1,8 @@
 // SystemSettingsScreen — общие настройки системы
 // Maintenance mode, ENV-переменные (read-only), системная информация
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { adminApi, type SystemInfo } from '../api';
 
 export function SystemSettingsScreen() {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
@@ -56,15 +57,40 @@ export function SystemSettingsScreen() {
     },
   ];
 
-  // System info
-  const systemInfo = {
-    version: '1.0.0',
-    node: process.env.NODE_ENV || 'production',
-    uptime: '7 дней',
-    db: 'PostgreSQL 16',
-    redis: 'Redis 7',
-    prisma: 'Prisma 5.0',
+  // Тик. 1797663663 (D-4): реальные данные из GET /api/admin/system вместо
+  // захардкоженных «1.0.0» / «Prisma 5.0».
+  const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  const [infoError, setInfoError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setInfoError(null);
+    adminApi
+      .getSystemInfo()
+      .then((info) => {
+        if (!cancelled) setSystemInfo(info);
+      })
+      .catch(() => {
+        if (!cancelled) setInfoError('Не удалось загрузить данные о системе.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const formatUptime = (sec: number) => {
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return d > 0 ? `${d} д ${h} ч` : h > 0 ? `${h} ч ${m} мин` : `${m} мин`;
   };
+
+  const version = systemInfo?.appVersion ?? (infoError ? '—' : '…');
+  const node = systemInfo?.nodeEnv ?? (infoError ? '—' : '…');
+  const uptime = systemInfo ? formatUptime(systemInfo.uptimeSec) : infoError ? '—' : '…';
+  const db = systemInfo ? systemInfo.database : infoError ? '—' : '…';
+  const prisma = systemInfo ? `Prisma ${systemInfo.prismaVersion}` : infoError ? '—' : '…';
 
   return (
     <div className="admin-page">
@@ -79,30 +105,43 @@ export function SystemSettingsScreen() {
       {/* System Info */}
       <div className="admin-section">
         <h2 className="admin-section__title">📊 Информация о системе</h2>
+        {infoError && (
+          <div style={{ marginBottom: 12, color: 'var(--danger)', fontSize: 13 }}>
+            {infoError}{' '}
+            <button
+              type="button"
+              className="btn btn--tertiary"
+              data-testid="sys-retry"
+              onClick={() => setReloadKey((k) => k + 1)}
+            >
+              Повторить
+            </button>
+          </div>
+        )}
         <div className="system-info-grid">
           <div className="info-card">
             <div className="info-card__label">Версия</div>
-            <div className="info-card__value">{systemInfo.version}</div>
+            <div className="info-card__value" data-testid="sys-version">{version}</div>
           </div>
           <div className="info-card">
             <div className="info-card__label">Окружение</div>
-            <div className="info-card__value">{systemInfo.node}</div>
+            <div className="info-card__value" data-testid="sys-env">{node}</div>
           </div>
           <div className="info-card">
             <div className="info-card__label">Аптайм</div>
-            <div className="info-card__value">{systemInfo.uptime}</div>
+            <div className="info-card__value" data-testid="sys-uptime">{uptime}</div>
           </div>
           <div className="info-card">
             <div className="info-card__label">База данных</div>
-            <div className="info-card__value">{systemInfo.db}</div>
+            <div className="info-card__value" data-testid="sys-db">{db}</div>
           </div>
           <div className="info-card">
             <div className="info-card__label">Redis</div>
-            <div className="info-card__value">{systemInfo.redis}</div>
+            <div className="info-card__value">Redis 7</div>
           </div>
           <div className="info-card">
             <div className="info-card__label">Prisma</div>
-            <div className="info-card__value">{systemInfo.prisma}</div>
+            <div className="info-card__value" data-testid="sys-prisma">{prisma}</div>
           </div>
         </div>
       </div>
