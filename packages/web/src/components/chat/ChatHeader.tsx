@@ -29,6 +29,19 @@ interface ChatHeaderProps {
   onExport?: () => void;
   onBlock?: () => void;
   /**
+   * Тик. 1797663652 B-3: генератора PDF в проекте нет (сервер отдаёт только
+   * HTML-выгрузку GET /api/chats/:id/export) — пункт помечен «позже» и
+   * неактивен. Решение зафиксировано в тикете.
+   */
+  exportDisabled?: boolean;
+  /**
+   * Тик. 1797663652 B-3: сервер знает только блокировку user↔user
+   * (POST/DELETE /api/users/:id/block) — в группе/канале пункт неактивен.
+   */
+  blockDisabled?: boolean;
+  /** Собеседник direct-чата уже заблокирован → пункт «Разблокировать». */
+  peerBlocked?: boolean | null;
+  /**
    * Требование 1 (тик. 1796296946): клик по названию чата открывает правую
    * панель (информация о чате).
    */
@@ -73,6 +86,9 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onArchive,
   onExport,
   onBlock,
+  exportDisabled,
+  blockDisabled,
+  peerBlocked,
   onNameClick,
   onViewAttachments,
   onSelectMessages,
@@ -114,7 +130,15 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       : `${(chat as any).memberCount ?? 0} участников`
   );
 
-  const menuItems: { label: string; action?: () => void; danger?: boolean }[] = [
+  const menuItems: {
+    label: string;
+    action?: () => void;
+    danger?: boolean;
+    /** Неактивный пункт: клик ничего не делает, подпись — «позже». */
+    disabled?: boolean;
+    /** Пояснение в title (для неактивных пунктов — причина). */
+    hint?: string;
+  }[] = [
     // Требование 2 (тик. 1796296946): скрепка в меню чата = «прикреплённые
     // вложения ЭТОГО ЧАТА», а не «прикрепить вложение». Панель прикрепления
     // остаётся на кнопке 📎 в шапке (onAttachments).
@@ -124,8 +148,25 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     { label: chat.pinned ? '📌 Открепить чат' : '📌 Закрепить чат', action: onPin },
     { label: chat.muted ? '🔇 Включить уведомления' : '🔇 Заглушить', action: onMute },
     { label: '📦 В архив', action: onArchive },
-    { label: '📤 Экспорт в PDF', action: onExport },
-    { label: '🚫 Заблокировать', action: onBlock, danger: true },
+    // Тик. 1797663652 B-3: PDF-экспорта нет — пункт честно помечен «позже».
+    {
+      label: exportDisabled ? '📤 Экспорт в PDF · позже' : '📤 Экспорт в PDF',
+      action: onExport,
+      disabled: exportDisabled,
+      hint: exportDisabled ? 'Экспорт в PDF пока не реализован' : undefined,
+    },
+    // Тик. 1797663652 B-3: блокировка собеседника — реальное действие
+    // (POST/DELETE /api/users/:id/block) в личном чате; в группе/канале
+    // такой блокировки на сервере нет, поэтому пункт «позже».
+    {
+      label: `${peerBlocked ? '✅ Разблокировать' : '🚫 Заблокировать'}${
+        blockDisabled ? ' · позже' : ''
+      }`,
+      action: onBlock,
+      danger: !peerBlocked,
+      disabled: blockDisabled,
+      hint: blockDisabled ? 'Блокировка доступна только в личном чате' : undefined,
+    },
   ];
 
   return (
@@ -229,7 +270,11 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
               {item.danger && <div className="topbar__dropdown-divider" />}
               <div
                 className={`topbar__dropdown-item${item.danger ? ' text-danger' : ''}`}
+                title={item.hint}
+                aria-disabled={item.disabled ? true : undefined}
+                style={item.disabled ? { opacity: 0.5, cursor: 'default' } : undefined}
                 onClick={() => {
+                  if (item.disabled) return;
                   item.action?.();
                   setMenuOpen(false);
                 }}

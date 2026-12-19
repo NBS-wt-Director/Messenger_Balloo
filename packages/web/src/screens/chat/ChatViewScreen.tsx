@@ -134,6 +134,12 @@ export const ChatViewScreen: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   /** Идёт пересылка (кнопки блокируются до ответа сервера). */
   const [sendingForward, setSendingForward] = useState(false);
+  /**
+   * Тик. 1797663652 B-3: заблокирован ли собеседник открытого direct-чата.
+   * null — состояние неизвестно (не личный чат или запрос не удался):
+   * пункт меню тогда предлагает «Заблокировать».
+   */
+  const [peerBlocked, setPeerBlocked] = useState<boolean | null>(null);
   /** Тик. 1796027870 A5: счётчик WS-событий attachment.responded → рефетч модалки. */
   const [detailsRefreshSignal, setDetailsRefreshSignal] = useState(0);
   // WS-эффект закрыт на chatId, поэтому актуальное открытое вложение держим в ref.
@@ -766,6 +772,66 @@ export const ChatViewScreen: React.FC = () => {
     [activeChat, navigate]
   );
 
+  /**
+   * Тик. 1797663652 B-3: состояние блокировки собеседника для пункта меню чата.
+   * Список блокировок берётся с GET /api/users/me/blocked (тот же источник,
+   * что у экрана «Заблокированные пользователи»).
+   */
+  const peerIdForBlock =
+    activeChat?.type === 'direct' ? activeChat.peer?.id ?? null : null;
+
+  useEffect(() => {
+    if (!peerIdForBlock) {
+      setPeerBlocked(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getBlockedUsers()
+      .then((res) => {
+        if (cancelled) return;
+        const blocked = new Set<string>(
+          ((res?.blocked ?? []) as { id?: string }[])
+            .map((u) => u?.id)
+            .filter((id): id is string => Boolean(id))
+        );
+        setPeerBlocked(blocked.has(peerIdForBlock));
+      })
+      .catch(() => {
+        // Список недоступен (сеть/401) — пункт меню остаётся «Заблокировать».
+        if (!cancelled) setPeerBlocked(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [peerIdForBlock]);
+
+  /**
+   * Тик. 1797663652 B-3: блокировка/разблокировка собеседника из меню чата.
+   * Тот же путь, что в карточке контакта: POST/DELETE /api/users/:id/block.
+   * В группе/канале пункт неактивен — сервер знает только user↔user-блокировку.
+   */
+  const handleToggleBlock = useCallback(async () => {
+    if (!activeChat || activeChat.type !== 'direct' || !activeChat.peer) return;
+    const peer = activeChat.peer;
+    const name = peer.displayName || peer.username || 'пользователя';
+    const blocking = peerBlocked !== true;
+    const question = blocking
+      ? `Заблокировать ${name}? Он не сможет писать вам и звонить.`
+      : `Разблокировать ${name}?`;
+    if (!window.confirm(question)) return;
+    try {
+      if (blocking) await api.blockUser(peer.id);
+      else await api.unblockUser(peer.id);
+      setPeerBlocked(blocking);
+      useUIStore
+        .getState()
+        .showNotice(blocking ? 'Пользователь заблокирован' : 'Пользователь разблокирован');
+    } catch (error: any) {
+      useUIStore.getState().showNotice(error?.message || 'Не удалось изменить блокировку');
+    }
+  }, [activeChat, peerBlocked]);
+
   if (isLoading) {
     return (
       <div
@@ -809,8 +875,14 @@ export const ChatViewScreen: React.FC = () => {
               onPin={() => useChatStore.getState().pinChat(activeChat.id)}
               onMute={() => useChatStore.getState().muteChat(activeChat.id)}
               onArchive={() => api.archiveChat(activeChat.id).catch(() => {})}
-              onExport={() => console.log('Export PDF:', activeChat.id)}
-              onBlock={() => console.log('Block chat:', activeChat.id)}
+              // Тик. 1797663652 B-3: PDF-экспорта нет (сервер отдаёт только
+              // HTML-выгрузку GET /api/chats/:id/export, генератора PDF в
+              // зависимостях нет) — пункт помечен «позже». Блокировка —
+              // реальное действие для личного чата.
+              exportDisabled
+              blockDisabled={activeChat.type !== 'direct' || !activeChat.peer}
+              peerBlocked={peerBlocked}
+              onBlock={handleToggleBlock}
             />
           )}
 
