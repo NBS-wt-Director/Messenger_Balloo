@@ -201,6 +201,24 @@ export const api = {
       data: { password },
     }),
 
+  // ============================================================
+  // 2FA из настроек (тик. 1797663659, G-6).
+  // Сервер (packages/server/src/routes/auth.ts:103-109) умеет:
+  //   POST /api/auth/2fa/enable        → { secret, qrCodeUrl, backupCodes }
+  //   POST /api/auth/2fa/verify-enable → { enabled: true }
+  //   POST /api/auth/2fa/disable       → { message }
+  // Статуса «включено ли» отдельным эндпоинтом нет — он приходит только в
+  // выгрузке данных GET /api/users/me/export → twoFactor[].enabled.
+  // ============================================================
+
+  verify2FAEnable: (code: string) =>
+    request<{ enabled: boolean }>('/api/auth/2fa/verify-enable', {
+      method: 'POST',
+      data: { code },
+    }),
+
+  getMyExport: () => request<any>('/api/users/me/export'),
+
   // Users
   searchUsers: (query: string) =>
     request<any[]>('/api/users/search', { method: 'GET' }),
@@ -513,7 +531,24 @@ export const api = {
 
   // GET /api/devices — сервер отвечает { devices: [...] }
   // (packages/server/src/services/deviceService.ts:34)
+  // ВНИМАНИЕ: этот эндпоинт — серверная заглушка (всегда одно «Текущее
+  // устройство»). Реальный список устройств аккаунта отдаёт
+  // GET /api/auth/devices (packages/server/src/services/authService.ts:1491,
+  // prisma.device.findMany) — см. getAuthDevices().
   getMyDevices: () => request<{ devices: any[] }>('/api/devices'),
+
+  // Реальный список устройств аккаунта (все платформы: web/desktop/android/ios)
+  getAuthDevices: () => request<{ devices: any[] }>('/api/auth/devices'),
+
+  // Отзыв сессии конкретного устройства (удаляет строку devices)
+  revokeAuthDevice: (deviceId: string) =>
+    request<{ revoked: boolean }>(`/api/auth/devices/${deviceId}`, {
+      method: 'DELETE',
+    }),
+
+  // Переименование устройства (PATCH /api/devices/:id, deviceController.ts:193)
+  renameDevice: (deviceId: string, name: string) =>
+    request<any>(`/api/devices/${deviceId}`, { method: 'PATCH', data: { name } }),
 
   removeDevice: (deviceId: string) =>
     request<{ success: boolean }>(`/api/devices/${deviceId}`, {
@@ -626,11 +661,20 @@ export const api = {
     request<any[]>(`/api/chats/${chatId}/attachments?type=${type}${query ? `&q=${encodeURIComponent(query)}` : ''}`),
 
   // ============================================================
-  // Archive (архив чатов)
+  // Archive (архив чатов) — packages/server/src/routes/archive.ts
   // ============================================================
 
   getArchived: (page?: number, limit?: number) =>
     request<any>(`/api/archive?page=${page || 1}&limit=${limit || 20}`),
+
+  restoreArchivedChat: (chatId: string) =>
+    request<any>(`/api/archive/${chatId}/restore`, { method: 'POST' }),
+
+  deleteArchivedChat: (chatId: string) =>
+    request<any>(`/api/archive/${chatId}`, { method: 'DELETE' }),
+
+  archiveChat: (chatId: string) =>
+    request<any>(`/api/archive/${chatId}`, { method: 'POST' }),
 
   // ============================================================
   // Reports (жалобы)

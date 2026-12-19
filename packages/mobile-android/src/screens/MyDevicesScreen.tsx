@@ -1,33 +1,89 @@
-// MyDevicesScreen — list of user devices
-// Mockup: mobile/my-devices.html (1_08_15)
+// MyDevicesScreen — список устройств аккаунта (все платформы)
+// Макет: mockups/mobile/my-devices.md (1_08_07)
+//
+// Тикет 1797663659 (G-7): экран восстановлен по макету — статистика, карточки
+// с метаданными, переименование, раскрытие деталей, завершение сессии,
+// переход «Добавить устройство».
+//
+// Источник данных: GET /api/auth/devices (packages/server/src/services/
+// authService.ts:1491 — prisma.device.findMany, реальные строки таблицы devices).
+// GET /api/devices НЕ используется: это серверная заглушка, возвращающая одно
+// «Текущее устройство» (packages/server/src/services/deviceService.ts:23).
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  FlatList,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  TextInput,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getThemeColors } from '../styles/theme';
 import { useUIStore } from '../store/uiStore';
 import { api } from '../services/api';
 
-interface Device { id: string; name: string; platform: string; lastActive: number; current: boolean }
+interface Device {
+  id: string;
+  name: string;
+  type: string;
+  platform: string;
+  lastIp: string;
+  lastActive: number;
+  createdAt: number;
+}
+
+// DeviceType (Prisma enum): web | desktop | android | ios
+const TYPE_ICON: Record<string, string> = {
+  web: '🌐',
+  desktop: '💻',
+  android: '🤖',
+  ios: '🍎',
+};
+
+const TYPE_LABEL: Record<string, string> = {
+  web: 'Веб',
+  desktop: 'Десктоп',
+  android: 'Android',
+  ios: 'iOS',
+};
+
+const fmtDate = (sec: number): string =>
+  sec > 0 ? new Date(sec * 1000).toLocaleString('ru-RU') : '—';
+
+const fmtAgo = (sec: number): string => {
+  if (!sec) return 'неактивно';
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - sec);
+  if (diff < 60) return 'только что';
+  if (diff < 3600) return `${Math.floor(diff / 60)} мин назад`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} ч назад`;
+  return `${Math.floor(diff / 86400)} дн назад`;
+};
 
 export default function MyDevicesScreen({ navigation }: any) {
-  const colors = getThemeColors(useUIStore(s => s.theme));
+  const colors = getThemeColors(useUIStore((s) => s.theme));
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
 
-  // GET /api/devices — сервер отвечает { devices: [...] }
-  // (packages/server/src/services/deviceService.ts:34)
   const load = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.getMyDevices();
-      const list: Device[] = (data?.devices ?? []).map((d: any) => ({
-        id: d.id,
+      const res = await api.getAuthDevices();
+      const list: Device[] = (res?.devices ?? []).map((d: any) => ({
+        id: String(d.id ?? ''),
         name: d.name ?? 'Без названия',
-        platform: d.type ?? d.platform ?? '',
+        type: String(d.type ?? ''),
+        platform: d.platform ?? '',
+        lastIp: d.lastIp ?? '',
         lastActive: Number(d.lastActive) || 0,
-        current: !!d.isCurrent,
+        createdAt: Number(d.createdAt) || 0,
       }));
       setDevices(list);
     } catch (e: any) {
@@ -37,46 +93,238 @@ export default function MyDevicesScreen({ navigation }: any) {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const handleRevoke = (device: Device) => {
-    Alert.alert('Отключить устройство?', device.name, [
+    Alert.alert('Завершить сессию?', `${device.name} потеряет доступ к аккаунту.`, [
       { text: 'Отмена', style: 'cancel' },
       {
-        text: 'Отключить',
+        text: 'Завершить',
         style: 'destructive',
         onPress: async () => {
           try {
-            await api.removeDevice(device.id);
+            await api.revokeAuthDevice(device.id);
             setDevices((prev) => prev.filter((d) => d.id !== device.id));
           } catch (e: any) {
-            Alert.alert('Ошибка', e?.message || 'Не удалось отключить устройство');
+            Alert.alert('Ошибка', e?.message || 'Не удалось завершить сессию');
           }
         },
       },
     ]);
   };
 
+  const handleRename = async (device: Device) => {
+    const name = renameValue.trim();
+    if (!name) {
+      setRenamingId(null);
+      return;
+    }
+    try {
+      const updated = await api.renameDevice(device.id, name);
+      setDevices((prev) =>
+        prev.map((d) => (d.id === device.id ? { ...d, name: updated?.name ?? name } : d))
+      );
+    } catch (e: any) {
+      Alert.alert('Ошибка', e?.message || 'Не удалось переименовать устройство');
+    } finally {
+      setRenamingId(null);
+      setRenameValue('');
+    }
+  };
+
+  const activeCount = devices.filter((d) => d.lastActive > 0).length;
+  const platforms = new Set(devices.map((d) => d.type).filter(Boolean));
+
+  const renderCard = ({ item }: { item: Device }) => {
+    const expanded = expandedId === item.id;
+
+    return (
+      <View style={[s.card, { borderColor: colors.border, backgroundColor: colors.bgCard }]}>
+        <View style={s.cardHead}>
+          <Text style={s.cardIcon}>{TYPE_ICON[item.type] ?? '📱'}</Text>
+          <View style={s.cardInfo}>
+            {renamingId === item.id ? (
+              <TextInput
+                value={renameValue}
+                onChangeText={setRenameValue}
+                placeholder="Название устройства"
+                placeholderTextColor={colors.textSecondary}
+                style={[
+                  s.input,
+                  {
+                    color: colors.textPrimary,
+                    borderColor: colors.border,
+                    backgroundColor: colors.bgSecondary,
+                  },
+                ]}
+                onSubmitEditing={() => handleRename(item)}
+                autoFocus
+              />
+            ) : (
+              <Text style={[s.cardName, { color: colors.textPrimary }]} numberOfLines={1}>
+                {item.name}
+              </Text>
+            )}
+            <Text style={[s.cardMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+              {[TYPE_LABEL[item.type] ?? item.type, item.platform].filter(Boolean).join(' · ')}
+              {' · '}
+              {fmtAgo(item.lastActive)}
+            </Text>
+          </View>
+        </View>
+
+        <View style={s.cardActions}>
+          {renamingId === item.id ? (
+            <>
+              <TouchableOpacity
+                style={[s.actionBtn, { backgroundColor: colors.accent }]}
+                onPress={() => handleRename(item)}
+              >
+                <Text style={s.actionBtnText}>Сохранить</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.actionBtn, { backgroundColor: colors.bgTertiary }]}
+                onPress={() => {
+                  setRenamingId(null);
+                  setRenameValue('');
+                }}
+              >
+                <Text style={[s.actionBtnText, { color: colors.textPrimary }]}>Отмена</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={[s.actionBtn, { backgroundColor: colors.bgTertiary }]}
+                onPress={() => {
+                  setRenamingId(item.id);
+                  setRenameValue(item.name);
+                }}
+              >
+                <Text style={[s.actionBtnText, { color: colors.textPrimary }]}>✏️ Имя</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.actionBtn, { backgroundColor: colors.bgTertiary }]}
+                onPress={() => setExpandedId(expanded ? null : item.id)}
+              >
+                <Text style={[s.actionBtnText, { color: colors.textPrimary }]}>
+                  {expanded ? '📋 Скрыть' : '📋 Детали'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.actionBtn, { backgroundColor: colors.danger }]}
+                onPress={() => handleRevoke(item)}
+              >
+                <Text style={s.actionBtnText}>⛔ Завершить</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+
+        {expanded && (
+          <View style={[s.details, { borderTopColor: colors.border }]}>
+            <Text style={[s.detailRow, { color: colors.textSecondary }]}>ID: {item.id}</Text>
+            <Text style={[s.detailRow, { color: colors.textSecondary }]}>Тип: {item.type || '—'}</Text>
+            <Text style={[s.detailRow, { color: colors.textSecondary }]}>Платформа: {item.platform || '—'}</Text>
+            <Text style={[s.detailRow, { color: colors.textSecondary }]}>IP: {item.lastIp || '—'}</Text>
+            <Text style={[s.detailRow, { color: colors.textSecondary }]}>Создано: {fmtDate(item.createdAt)}</Text>
+            <Text style={[s.detailRow, { color: colors.textSecondary }]}>Активность: {fmtDate(item.lastActive)}</Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
   return (
     <SafeAreaView style={[s.container, { backgroundColor: colors.bgPrimary }]}>
-      <Text style={[s.title, { color: colors.textPrimary }]}>💻 Мои устройства</Text>
-      {loading ? <ActivityIndicator color={colors.accent} style={{ marginTop: 32 }} /> : error ? (
-        <View style={{ alignItems: 'center', marginTop: 48, gap: 12 }}>
-          <Text style={{ color: '#e53e3e' }}>{error}</Text>
-          <TouchableOpacity onPress={load}><Text style={{ color: colors.accent, fontWeight: '600' }}>Повторить</Text></TouchableOpacity>
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => navigation?.goBack?.()} style={s.backBtn}>
+          <Text style={{ color: colors.textPrimary, fontSize: 20 }}>←</Text>
+        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.title, { color: colors.textPrimary }]}>📱 Мои устройства</Text>
+          <Text style={[s.subtitle, { color: colors.textSecondary }]}>
+            Активные сессии на ваших устройствах
+          </Text>
+        </View>
+      </View>
+
+      {loading ? (
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 32 }} />
+      ) : error ? (
+        <View style={s.centerBlock}>
+          <Text style={{ color: colors.danger }}>{error}</Text>
+          <TouchableOpacity onPress={load}>
+            <Text style={{ color: colors.accent, fontWeight: '600' }}>Повторить</Text>
+          </TouchableOpacity>
         </View>
       ) : (
-      <FlatList data={devices} keyExtractor={(i) => i.id} ListEmptyComponent={<Text style={[s.empty, { color: colors.textSecondary }]}>Нет подключённых устройств</Text>}
-        renderItem={({ item }) => (
-          <View style={[s.row, { borderBottomColor: colors.border }]}>
-            <View style={{ flex: 1 }}><Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{item.name}</Text><Text style={{ color: colors.textSecondary, fontSize: 12 }}>{item.platform}{item.current ? ' · Текущее' : ''}</Text></View>
-            {!item.current && <TouchableOpacity onPress={() => handleRevoke(item)}><Text style={{ color: '#e53e3e', fontSize: 12 }}>Отключить</Text></TouchableOpacity>}
-          </View>
-        )} />
+        <FlatList
+          data={devices}
+          keyExtractor={(i) => i.id}
+          contentContainerStyle={s.list}
+          ListHeaderComponent={
+            <View style={s.stats}>
+              <View style={[s.statCard, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
+                <Text style={[s.statValue, { color: colors.textPrimary }]}>{devices.length}</Text>
+                <Text style={[s.statLabel, { color: colors.textSecondary }]}>Всего</Text>
+              </View>
+              <View style={[s.statCard, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
+                <Text style={[s.statValue, { color: colors.accent }]}>{activeCount}</Text>
+                <Text style={[s.statLabel, { color: colors.textSecondary }]}>С активностью</Text>
+              </View>
+              <View style={[s.statCard, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
+                <Text style={[s.statValue, { color: colors.textPrimary }]}>{platforms.size}</Text>
+                <Text style={[s.statLabel, { color: colors.textSecondary }]}>Платформ</Text>
+              </View>
+            </View>
+          }
+          ListEmptyComponent={
+            <Text style={[s.empty, { color: colors.textSecondary }]}>
+              Устройств нет. Это устройство появится в списке после следующего входа.
+            </Text>
+          }
+          renderItem={renderCard}
+        />
       )}
-      <TouchableOpacity style={[s.addBtn, { backgroundColor: colors.accent }]} onPress={() => navigation?.navigate?.('AddDevice')}><Text style={{ color: '#fff', fontWeight: '600' }}>+ Добавить устройство</Text></TouchableOpacity>
+
+      <TouchableOpacity
+        style={[s.addBtn, { backgroundColor: colors.accent }]}
+        onPress={() => navigation?.navigate?.('AddDevice')}
+      >
+        <Text style={s.addBtnText}>➕ Добавить устройство</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
-const s = StyleSheet.create({ container: { flex: 1 }, title: { fontSize: 20, fontWeight: '700', padding: 16 }, row: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1 }, empty: { textAlign: 'center', marginTop: 48 }, addBtn: { margin: 16, padding: 14, alignItems: 'center', borderRadius: 8 } });
+const s = StyleSheet.create({
+  container: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
+  backBtn: { padding: 4 },
+  title: { fontSize: 20, fontWeight: '700' },
+  subtitle: { fontSize: 12, marginTop: 2 },
+  list: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
+  stats: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  statCard: { flex: 1, padding: 10, alignItems: 'center', borderWidth: 1 },
+  statValue: { fontSize: 18, fontWeight: '800' },
+  statLabel: { fontSize: 11, marginTop: 2, textAlign: 'center' },
+  card: { padding: 12, borderWidth: 1, gap: 10 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardIcon: { fontSize: 24 },
+  cardInfo: { flex: 1 },
+  cardName: { fontSize: 15, fontWeight: '600' },
+  cardMeta: { fontSize: 12, marginTop: 2 },
+  cardActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  actionBtn: { paddingHorizontal: 10, paddingVertical: 8 },
+  actionBtnText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  details: { borderTopWidth: 1, paddingTop: 8, gap: 2 },
+  detailRow: { fontSize: 12 },
+  input: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
+  empty: { textAlign: 'center', marginTop: 48, fontSize: 14, paddingHorizontal: 24 },
+  centerBlock: { alignItems: 'center', marginTop: 48, gap: 12 },
+  addBtn: { margin: 16, padding: 14, alignItems: 'center' },
+  addBtnText: { color: '#fff', fontWeight: '600' },
+});

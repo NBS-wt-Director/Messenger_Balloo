@@ -1,7 +1,7 @@
 // Balloo Messenger — Mobile Settings Screen
 // Tabbed settings: notifications, appearance, language, privacy, storage, devices, accounts, security, cache, disk, donate, support, about
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -124,6 +124,68 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
       setPasswordError(err.message || 'Ошибка отправки кода');
     } finally {
       setPasswordLoading(false);
+    }
+  };
+
+  // Тик. 1797663659 (G-6): реальный список устройств и статус 2FA — без моков.
+  // Устройства: GET /api/auth/devices (все платформы). 2FA: статус из
+  // GET /api/users/me/export → twoFactor[]; отключение — POST /api/auth/2fa/disable.
+  const [devices, setDevices] = useState<any[]>([]);
+  const [devicesLoading, setDevicesLoading] = useState(false);
+  const [devicesError, setDevicesError] = useState<string | null>(null);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+  const [twoFactorPassword, setTwoFactorPassword] = useState('');
+  const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
+
+  const loadDevices = useCallback(async () => {
+    setDevicesLoading(true);
+    setDevicesError(null);
+    try {
+      const res = await api.getAuthDevices();
+      setDevices(Array.isArray(res?.devices) ? res.devices : []);
+    } catch (err: any) {
+      setDevicesError(err.message || 'Не удалось загрузить устройства');
+    } finally {
+      setDevicesLoading(false);
+    }
+  }, []);
+
+  const loadTwoFactor = useCallback(async () => {
+    try {
+      const res = await api.getMyExport();
+      const tf = Array.isArray(res?.twoFactor) ? res.twoFactor : [];
+      setTwoFactorEnabled(tf.length > 0);
+    } catch {
+      // Статус неизвестен — выключатель остаётся выключенным, выдумывать нельзя.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'devices') loadDevices();
+    if (activeTab === 'security') loadTwoFactor();
+  }, [activeTab, loadDevices, loadTwoFactor]);
+
+  const handleRevokeDevice = async (deviceId: string) => {
+    try {
+      await api.revokeAuthDevice(deviceId);
+      await loadDevices();
+    } catch (err: any) {
+      setDevicesError(err.message || 'Не удалось завершить сессию');
+    }
+  };
+
+  const handleDisable2FA = async () => {
+    setTwoFactorBusy(true);
+    setTwoFactorError(null);
+    try {
+      await api.disable2FA(twoFactorPassword);
+      setTwoFactorEnabled(false);
+      setTwoFactorPassword('');
+    } catch (err: any) {
+      setTwoFactorError(err.message || 'Не удалось отключить 2FA');
+    } finally {
+      setTwoFactorBusy(false);
     }
   };
 
@@ -263,13 +325,58 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
               )}
             </View>
 
-            {/* 2FA card */}
+            {/* 2FA card — тик. 1797663659 (G-6): реальный статус (GET
+                /api/users/me/export → twoFactor[]) и реальное отключение
+                (POST /api/auth/2fa/disable, пароль). Включение по QR-коду в
+                мобильном приложении — «позже»: в зависимостях нет QR-рендерера,
+                зафиксировано в тикете. */}
             <View style={[styles.card, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Двухфакторная аутентификация</Text>
-              <SettingsRow
-                label="2FA через email"
-                right={<Switch value={true} onValueChange={() => Alert.alert('2FA', 'Управление 2FA')} />}
-              />
+              {twoFactorEnabled ? (
+                <>
+                  <SettingsRow
+                    label="2FA включена"
+                    right={<Switch value={true} onValueChange={() => {}} />}
+                  />
+                  <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 8, marginBottom: 4 }}>
+                    Для отключения введите пароль:
+                  </Text>
+                  <TextInput
+                    style={[styles.input, { backgroundColor: colors.bgSecondary, color: colors.textPrimary, borderColor: colors.border }]}
+                    value={twoFactorPassword}
+                    onChangeText={setTwoFactorPassword}
+                    placeholder="Пароль"
+                    secureTextEntry
+                  />
+                  {twoFactorError && (
+                    <Text style={{ color: '#e53e3e', fontSize: 12, marginTop: 8 }}>{twoFactorError}</Text>
+                  )}
+                  <TouchableOpacity
+                    style={[styles.supportBtn, { backgroundColor: '#e53e3e', marginTop: 12 }]}
+                    onPress={handleDisable2FA}
+                    disabled={twoFactorBusy || !twoFactorPassword}
+                  >
+                    <Text style={styles.supportBtnText}>
+                      {twoFactorBusy ? 'Отключение...' : 'Отключить 2FA'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <SettingsRow
+                  label="Двухфакторная аутентификация"
+                  right={
+                    <Switch
+                      value={false}
+                      onValueChange={() =>
+                        Alert.alert(
+                          '2FA',
+                          'Включение 2FA по QR-коду в мобильном приложении — скоро (зафиксировано в тикете 1797663659, G-6 «позже»).'
+                        )
+                      }
+                    />
+                  }
+                />
+              )}
             </View>
           </View>
         );
@@ -342,19 +449,48 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
         return (
           <View style={styles.tabContent}>
             <Text style={[styles.tabTitle, { color: colors.textPrimary }]}>Мои устройства</Text>
-            <View style={[styles.card, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
-              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Активные сессии</Text>
-              <View style={[styles.deviceCard, { borderColor: colors.accent, backgroundColor: colors.accentLight }]}>
-                <Text style={styles.deviceIcon}>💻</Text>
-                <View style={styles.deviceInfo}>
-                  <Text style={[styles.deviceName, { color: colors.textPrimary }]}>Windows PC</Text>
-                  <Text style={[styles.deviceMeta, { color: colors.textSecondary }]}>Москва • Сейчас</Text>
-                </View>
-                <View style={[styles.deviceChip, { backgroundColor: colors.accent }]}>
-                  <Text style={styles.deviceChipText}>Текущее</Text>
-                </View>
+            {/* Тик. 1797663659 (G-6): реальный список из GET /api/auth/devices
+                (все платформы: web/desktop/android/ios). Прежняя фейковая
+                карточка «Windows PC • Москва» удалена — моки запрещены. */}
+            {devicesError && (
+              <Text style={{ color: '#e53e3e', fontSize: 12, marginBottom: 8 }}>{devicesError}</Text>
+            )}
+            {devicesLoading ? (
+              <View style={[styles.card, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
+                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Загрузка…</Text>
               </View>
-            </View>
+            ) : !devicesError && devices.length === 0 ? (
+              <View style={[styles.card, { backgroundColor: colors.bgCard, borderColor: colors.border }]}>
+                <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Активных устройств нет</Text>
+              </View>
+            ) : (
+              devices.map((d: any) => (
+                <View
+                  key={d.id}
+                  style={[styles.card, { backgroundColor: colors.bgCard, borderColor: colors.border }]}
+                >
+                  <View style={styles.deviceInfo}>
+                    <Text style={[styles.deviceName, { color: colors.textPrimary }]}>{d.name || 'Устройство'}</Text>
+                    <Text style={[styles.deviceMeta, { color: colors.textSecondary }]}>
+                      {[d.type, d.platform].filter(Boolean).join(' · ')}
+                      {d.lastActive ? ` · активено ${new Date(d.lastActive * 1000).toLocaleDateString('ru-RU')}` : ''}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => handleRevokeDevice(d.id)}
+                    style={[styles.supportBtn, { backgroundColor: colors.bgTertiary }]}
+                  >
+                    <Text style={[styles.supportBtnText, { color: '#e53e3e' }]}>Завершить</Text>
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+            <TouchableOpacity
+              style={[styles.supportBtn, { backgroundColor: colors.accent, marginTop: 12 }]}
+              onPress={() => navigation.navigate('MyDevices')}
+            >
+              <Text style={styles.supportBtnText}>📱 Управление устройствами (все платформы)</Text>
+            </TouchableOpacity>
           </View>
         );
 

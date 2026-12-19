@@ -21,9 +21,41 @@ export default function RootLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       {isAuthenticated ? (
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+
+          {/* Тикет 1797663659 (G-2): стек-экраны вне табов.
+              Каждому экрану из src/screens/ соответствует route-файл в app/,
+              заголовки рисуют сами экраны (headerShown: false). */}
+          <Stack.Screen name="chat/[id]" />
+          <Stack.Screen name="profile" />
+          <Stack.Screen name="menu" />
+          <Stack.Screen name="search" />
+          <Stack.Screen name="archive" />
+          <Stack.Screen name="calls" />
+          <Stack.Screen name="devices" />
+          <Stack.Screen name="add-device" />
+          <Stack.Screen name="donate" />
+          <Stack.Screen name="donates" />
+          <Stack.Screen name="create-group" />
+          <Stack.Screen name="channel" />
+          <Stack.Screen name="blog-post" />
+          <Stack.Screen name="knowledge" />
+          <Stack.Screen name="hiring" />
+          <Stack.Screen name="stories" />
+          <Stack.Screen name="attachments" />
+          <Stack.Screen name="poll" />
+          <Stack.Screen name="voice" />
+          <Stack.Screen name="report" />
+          <Stack.Screen name="media" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="empty-chat" />
+        </>
       ) : (
-        <Stack.Screen name="auth" options={{ headerShown: false }} />
+        <>
+          <Stack.Screen name="auth" options={{ headerShown: false }} />
+          {/* Гостевой просмотр историй (тик. 1797139687) — доступен без входа */}
+          <Stack.Screen name="stories" />
+        </>
       )}
     </Stack>
   );
