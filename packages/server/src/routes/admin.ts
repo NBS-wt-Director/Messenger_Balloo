@@ -37,6 +37,7 @@ import {
   setUserRoleCtrl,
 } from '../controllers/teamApplicationController';
 import { adminListCallsCtrl } from '../controllers/callController';
+import { chatStatsCtrl, reportContextCtrl } from '../controllers/chatStatsController';
 import {
   listUserWarningsCtrl,
   issueUserWarningCtrl,
@@ -169,6 +170,19 @@ router.post('/reactions', authRequired, adminOnly, requireAdminPermission('react
 router.get('/reactions/stats', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminReactionStats);
 router.get('/reactions/chats', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminReactionChats);
 router.delete('/reactions/:reactionId', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminDeleteReaction);
+
+// ----------------------------------------------------------
+// Чаты и сообщения: статистика и контекст жалобы (тик. 1797603515).
+// Ответы владельца 19.12.2026: 17.3 — контекст жалобы видит только admin с
+// модулем chats.moderate; 17.4 — метрики без текста сообщений (chats.read);
+// 17.5 — просмотр контекста пишется в audit_logs.
+// ----------------------------------------------------------
+
+// GET /api/admin/chats/stats — агрегаты: сообщения/сутки, активные чаты, жалобы, реакции
+router.get('/chats/stats', authRequired, adminOnly, requireAdminPermission('chats.read'), chatStatsCtrl);
+
+// GET /api/admin/chats/reports/:id/context — окно ±15 сообщений вокруг жалобы
+router.get('/chats/reports/:id/context', authRequired, adminOnly, requireAdminPermission('chats.moderate'), reportContextCtrl);
 
 // ----------------------------------------------------------
 // Звонки: факты + метрики качества/неудач (тик. 1797603516).
