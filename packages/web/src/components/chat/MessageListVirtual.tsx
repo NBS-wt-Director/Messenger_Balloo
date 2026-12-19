@@ -36,6 +36,10 @@ interface MessageListProps {
   onReplyPrivately?: (message: MessageWithSender) => void;
   /** Тип чата: 'group' — показывать кнопку «Написать» на чужих сообщениях. */
   chatType?: string;
+  /** Тик. 1797603513 п.4: пользователь — админ чата (messages.moderate). */
+  canModerate?: boolean;
+  /** Тик. 1797603513 п.4: закрепить сообщение (модерация). */
+  onPin?: (messageId: string) => void;
   onScrollToBottom?: () => void;
 }
 
@@ -60,6 +64,8 @@ export const MessageList = React.memo<MessageListProps>(({
   onCreateChat,
   onReplyPrivately,
   chatType,
+  canModerate,
+  onPin,
   onScrollToBottom,
 }) => {
   const messages = useChatStore((s) => s.messages[chatId] || []);
@@ -118,13 +124,15 @@ export const MessageList = React.memo<MessageListProps>(({
                 onCreateChat={onCreateChat}
                 onReplyPrivately={onReplyPrivately}
                 chatType={chatType}
+                canModerate={canModerate}
+                onPin={onPin}
               />
             );
           })}
         </div>
       );
     },
-    [groupedMessages, onReact, onOpenReactionPicker, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment, onShowAttachmentDetails, selectionMode, selectedIds, onToggleSelect, onCreateChat, onReplyPrivately, chatType]
+    [groupedMessages, onReact, onOpenReactionPicker, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment, onShowAttachmentDetails, selectionMode, selectedIds, onToggleSelect, onCreateChat, onReplyPrivately, chatType, canModerate, onPin]
   );
 
   // Count total items (groups)

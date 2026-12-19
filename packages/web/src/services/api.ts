@@ -454,6 +454,15 @@ export const api = {
       method: 'DELETE',
     }),
 
+  // Закрепление сообщения (тик. 1797603513 п.4): право messages.moderate
+  // (админ чата по chat_admin_permissions). Сервер закрепляет указанное
+  // сообщение и снимает ранее закреплённое в этом чате.
+  pinMessage: (messageId: string) =>
+    request<{ id: string; content: string; pinned: boolean; pinnedAt: string | number }>(
+      `/api/messages/${messageId}/pin`,
+      { method: 'POST' }
+    ),
+
   /**
    * Пересылка 1..N сообщений в 1..N чатов (тик. 1796458062 B).
    * Ответ — `{ results: [{ chatId, message }] }`. Если исходный чат запретил

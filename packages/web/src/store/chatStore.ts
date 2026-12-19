@@ -109,6 +109,8 @@ export interface MessageWithSender extends Message {
   };
   /** Вложения — массив (как отдаёт сервер). */
   attachments?: MessageAttachment[];
+  /** Закреплено ли сообщение (тик. 1797603513 п.4; сервер отдаёт поле pinned). */
+  pinned?: boolean;
   /** @deprecated одиночное вложение — legacy-форма; читать через resolveAttachments(). */
   attachment?: {
     name?: string;

@@ -48,6 +48,14 @@ interface MessageBubbleProps {
   onReplyPrivately?: (message: MessageWithSender) => void;
   /** Тип чата: 'group' — показывать кнопку «Написать» на чужих сообщениях. */
   chatType?: string;
+  /**
+   * Тик. 1797603513 п.4: текущий пользователь — админ этого чата
+   * (право messages.moderate). На чужих сообщениях показываются кнопки
+   * модерации: «Закрепить» и «Удалить».
+   */
+  canModerate?: boolean;
+  /** Тик. 1797603513 п.4: закрепить сообщение (сервер снимает предыдущий пин). */
+  onPin?: (messageId: string) => void;
 }
 
 /** Вложения сообщения: сервер отдаёт массив, legacy — одиночный объект. */
@@ -104,6 +112,8 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
   onCreateChat,
   onReplyPrivately,
   chatType,
+  canModerate,
+  onPin,
 }) => {
   const { t } = useI18n();
   const [showActions, setShowActions] = useState(false);
@@ -750,6 +760,28 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
                 onClick={() => onReplyPrivately(message)}
               >
                 ↩️
+              </button>
+            )}
+            {/* Тик. 1797603513 п.4: модерация чужих сообщений админом чата
+                (право messages.moderate): закрепить и удалить. Серверный guard
+                — messageService.pinMessage/deleteMessage через hasChatPermission. */}
+            {!isOwn && canModerate && onPin && (
+              <button
+                className="message__action-btn"
+                title={message.pinned ? 'Сообщение закреплено' : 'Закрепить'}
+                onClick={() => onPin(message.id)}
+                style={message.pinned ? { opacity: 1, background: 'var(--bg-tertiary)' } : undefined}
+              >
+                📌
+              </button>
+            )}
+            {!isOwn && canModerate && (
+              <button
+                className="message__action-btn"
+                title="Удалить"
+                onClick={() => onDelete?.(message.id)}
+              >
+                🗑
               </button>
             )}
             {isOwn && (

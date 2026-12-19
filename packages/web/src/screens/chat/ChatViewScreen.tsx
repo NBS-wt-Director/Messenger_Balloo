@@ -153,6 +153,12 @@ export const ChatViewScreen: React.FC = () => {
   const [scheduledDraft, setScheduledDraft] = useState('');
   /** Сколько pending-сообщений на этот чат у автора — бейдж на кнопке ⏱. */
   const [scheduledCount, setScheduledCount] = useState(0);
+  /**
+   * Тик. 1797603513 п.4: текущий пользователь — админ этого чата
+   * (право messages.moderate). Загружается при открытии чата из GET
+   * /api/chats/:id/reactions — эндпоинт отдаёт myPermissions/myRole участника.
+   */
+  const [canModerate, setCanModerate] = useState(false);
 
   // ── Тик. 1796379696 S3: данные правой панели (требования 1 и 4) ──────────
   // Участники подгружаются при ОТКРЫТИИ панели, а не вместе с чатом: панель
@@ -300,6 +306,15 @@ export const ChatViewScreen: React.FC = () => {
           });
         }
         setActiveChat(chatId);
+
+        // Тик. 1797603513 п.4: права модерации чата (messages.moderate).
+        // Эндпоинт реакций отдаёт myPermissions участника; для не-участника — 403.
+        // typeof-страховка: юнит-тесты мокают api частично (без getChatReactions).
+        if (typeof api.getChatReactions === 'function') {
+          api.getChatReactions(chatId)
+            .then((res) => setCanModerate(Boolean(res?.myPermissions?.includes('messages.moderate'))))
+            .catch(() => setCanModerate(false));
+        }
 
         // Тикет 1795560001: presence собеседника direct-чата из REST (members).
         if (chatData?.members && Array.isArray(chatData.members)) {
@@ -659,6 +674,28 @@ export const ChatViewScreen: React.FC = () => {
     [chatId, deleteMessage]
   );
 
+  // Тик. 1797603513 п.4: закрепить сообщение (модерация чата, messages.moderate).
+  // Серверная семантика POST /api/messages/:id/pin: новое сообщение закрепляется,
+  // предыдущий пин в чате снимается — поэтому в сторе гасим все остальные pinned.
+  const handlePin = useCallback(
+    async (messageId: string) => {
+      if (!chatId) return;
+      try {
+        await api.pinMessage(messageId);
+        const state = useChatStore.getState();
+        (state.messages[chatId] || []).forEach((m) => {
+          if (m.pinned && m.id !== messageId) {
+            state.updateMessage(chatId, m.id, { pinned: false });
+          }
+        });
+        state.updateMessage(chatId, messageId, { pinned: true });
+      } catch (error) {
+        console.error('Failed to pin:', error);
+      }
+    },
+    [chatId]
+  );
+
   // Ответ на интерактивное не-файловое вложение (тик. 1795894524).
   const handleRespondAttachment = useCallback(
     async (attachmentId: string, itemIndex: number) => {
@@ -920,6 +957,8 @@ export const ChatViewScreen: React.FC = () => {
                 onCreateChat={handleContactWrite}
                 onReplyPrivately={handleReplyPrivately}
                 chatType={activeChat?.type}
+                canModerate={canModerate}
+                onPin={handlePin}
               />
 
               {/* Панель режима выделения (тик. 1796458062 B3, решение Q5) */}
