@@ -11,7 +11,17 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useCallStore, callStatusText } from '@/store/callStore';
-import { startOutgoingCall, hangupCall, resetEngine } from '@/services/callEngine';
+import {
+  startOutgoingCall,
+  hangupCall,
+  resetEngine,
+  toggleScreenShare,
+  setHold,
+  startSpeakingDetection,
+  stopSpeakingDetection,
+  startQualityMonitor,
+  stopQualityMonitor,
+} from '@/services/callEngine';
 import { PageChrome } from '@/components/chrome/PageChrome';
 
 const TERMINAL_STATUSES = new Set(['ended', 'missed', 'declined', 'cancelled', 'failed', 'offline']);
@@ -31,6 +41,11 @@ export default function ActiveCallScreen() {
   const active = useCallStore((s) => s.active);
   const localStream = useCallStore((s) => s.localStream);
   const remoteStream = useCallStore((s) => s.remoteStream);
+  // Тик. 1797603505: индикатор говорящего, пауза, демонстрация экрана.
+  const peerSpeaking = useCallStore((s) => s.peerSpeaking);
+  const hold = useCallStore((s) => s.hold);
+  const peerHold = useCallStore((s) => s.peerHold);
+  const screenSharing = useCallStore((s) => s.screenSharing);
 
   const [muted, setMuted] = useState(false);
   const [videoOn, setVideoOn] = useState(active?.callType === 'video');
@@ -77,6 +92,25 @@ export default function ActiveCallScreen() {
     }
   }, [remoteStream]);
 
+  // Тик. 1797603505 п.2: индикатор говорящего (audio level обеих сторон).
+  useEffect(() => {
+    if (localStream || remoteStream) {
+      startSpeakingDetection();
+      return () => stopSpeakingDetection();
+    }
+    return undefined;
+  }, [localStream, remoteStream]);
+
+  // Тик. 1797603505 п.3: монитор качества, пока звонок идёт.
+  useEffect(() => {
+    if (active?.status === 'ongoing') {
+      startQualityMonitor();
+      return () => stopQualityMonitor();
+    }
+    stopQualityMonitor();
+    return undefined;
+  }, [active?.status]);
+
   // Терминальный статус: показать его и вернуться к истории звонков.
   useEffect(() => {
     if (!active || !TERMINAL_STATUSES.has(active.status)) return;
@@ -102,6 +136,16 @@ export default function ActiveCallScreen() {
       return next;
     });
   }, [localStream]);
+
+  // Тик. 1797603505 п.1: демонстрация экрана.
+  const onToggleScreenShare = useCallback(() => {
+    void toggleScreenShare();
+  }, []);
+
+  // Тик. 1797603505 п.5: пауза/перевод звонка.
+  const onToggleHold = useCallback(() => {
+    setHold(!hold);
+  }, [hold]);
 
   const endCall = useCallback(() => {
     void hangupCall();
@@ -166,6 +210,12 @@ export default function ActiveCallScreen() {
             )}
             <div className="call-participant__info">
               <span className="call-participant__name">{peerName}</span>
+              {isOngoing && peerSpeaking && (
+                <span className="call-participant__speaking">говорит 🎤</span>
+              )}
+              {isOngoing && peerHold && (
+                <span className="call-participant__speaking">⏸ Абонент на паузе</span>
+              )}
               {!isOngoing && !isTerminal && (
                 <span className="call-participant__speaking">{statusText}</span>
               )}
@@ -218,6 +268,22 @@ export default function ActiveCallScreen() {
               {videoOn ? '📹' : '📷'}
             </button>
           )}
+          {/* Тик. 1797603505 п.1: демонстрация экрана */}
+          <button
+            className={`call-control ${screenSharing ? 'call-control--active' : ''}`}
+            onClick={onToggleScreenShare}
+            title={screenSharing ? 'Остановить демонстрацию' : 'Демонстрация экрана'}
+          >
+            🖥
+          </button>
+          {/* Тик. 1797603505 п.5: пауза звонка */}
+          <button
+            className={`call-control ${hold ? 'call-control--active' : ''}`}
+            onClick={onToggleHold}
+            title={hold ? 'Снять с паузы' : 'Пауза (вторая сторона не слышит/не видит)'}
+          >
+            {hold ? '▶️' : '⏸'}
+          </button>
           <button
             className="call-control call-control--danger"
             onClick={endCall}

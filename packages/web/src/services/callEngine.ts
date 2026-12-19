@@ -22,6 +22,20 @@ let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 /** Таймер первичного соединения: нет `connected` за CONNECT_TIMEOUT — сбой. */
 let connectTimer: ReturnType<typeof setTimeout> | null = null;
 const CONNECT_TIMEOUT_MS = 20_000;
+// ── Тик. 1797603505: дополнения MVP1 ──
+/** Сендеры для replaceTrack (скриншаринг, hold). */
+let audioSender: RTCRtpSender | null = null;
+let videoSender: RTCRtpSender | null = null;
+/** Исходная дорожка камеры — чтобы вернуть её после демонстрации экрана. */
+let cameraVideoTrack: MediaStreamTrack | null = null;
+let screenStream: MediaStream | null = null;
+/** Индикатор говорящего (п.2): AudioContext + анализ audio level. */
+let speakingCtx: AudioContext | null = null;
+let speakingRaf: number | null = null;
+/** Адаптивное качество (п.3): монитор packet loss. */
+let qualityTimer: ReturnType<typeof setInterval> | null = null;
+let lastVideoLost = 0;
+let lastVideoReceived = 0;
 
 // ============================================================
 // Сокет сигнализации (единый WS приложения — PresenceProvider)
@@ -213,6 +227,18 @@ async function flushPendingCandidates(): Promise<void> {
   }
 }
 
+/** Добавить локальные дорожки в pc и запомнить сендеры (тик. 1797603505). */
+function addLocalTracks(connection: RTCPeerConnection, stream: MediaStream): void {
+  for (const track of stream.getTracks()) {
+    const sender = connection.addTrack(track, stream);
+    if (track.kind === 'audio') audioSender = sender;
+    if (track.kind === 'video') {
+      videoSender = sender;
+      cameraVideoTrack = track;
+    }
+  }
+}
+
 // ============================================================
 // Публичное API
 // ============================================================
@@ -247,7 +273,7 @@ export async function startOutgoingCall(opts: {
     useCallStore.getState().setLocalStream(stream);
 
     pc = createPeerConnection();
-    stream.getTracks().forEach((track) => pc!.addTrack(track, stream));
+    addLocalTracks(pc, stream);
 
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
@@ -302,7 +328,7 @@ export async function acceptIncomingCall(): Promise<void> {
     useCallStore.getState().setLocalStream(stream);
 
     pc = createPeerConnection();
-    stream.getTracks().forEach((track) => pc!.addTrack(track, stream));
+    addLocalTracks(pc, stream);
 
     // Сервер: ringing → ongoing, таймер missed снимается.
     sendCallMessage({ type: 'call.answer', callId: incoming.callId });
@@ -326,9 +352,15 @@ export async function acceptIncomingCall(): Promise<void> {
 export async function handleCallSignal(
   callId: string,
   from: string,
-  data: { sdp?: unknown; candidate?: unknown }
+  data: { sdp?: unknown; candidate?: unknown; hold?: boolean }
 ): Promise<void> {
   if (!currentCallId || callId !== currentCallId) return;
+
+  // Тик. 1797603505 п.5: вторая сторона взяла паузу (hold).
+  if (typeof data.hold === 'boolean') {
+    useCallStore.getState().setHold(false, data.hold);
+    return;
+  }
 
   try {
     if (data.sdp) {
@@ -357,6 +389,208 @@ export async function handleCallSignal(
     }
   } catch (err) {
     console.warn('[callEngine] handleCallSignal failed:', err);
+  }
+}
+
+// ============================================================
+// Тик. 1797603505 — дополнения MVP1 (кроме записи, MVP2)
+// ============================================================
+
+/**
+ * П.1: демонстрация экрана (`getDisplayMedia`), переключение камера↔скрин.
+ * Если видео-сендер есть — replaceTrack (без ренегшиации); если звонок
+ * аудио — addTrack + ренегшиация (offer через сигнализацию).
+ */
+export async function toggleScreenShare(): Promise<void> {
+  const store = useCallStore.getState();
+  if (!pc || !currentCallId) return;
+
+  if (store.screenSharing) {
+    // Вернуться к камере.
+    if (videoSender && cameraVideoTrack) {
+      await videoSender.replaceTrack(cameraVideoTrack).catch(() => undefined);
+    }
+    screenStream?.getTracks().forEach((t) => t.stop());
+    screenStream = null;
+    store.setScreenSharing(false);
+    return;
+  }
+
+  try {
+    const display = await navigator.mediaDevices.getDisplayMedia({ video: true });
+    const screenTrack = display.getVideoTracks()[0];
+    if (!screenTrack) return;
+
+    // Пользователь мог остановить демонстрацию кнопкой браузера.
+    screenTrack.onended = () => {
+      void toggleScreenShare();
+    };
+
+    if (videoSender) {
+      await videoSender.replaceTrack(screenTrack);
+    } else {
+      // Аудиозвонок: добавляем видео и пересогласуемся.
+      pc.addTrack(screenTrack, display);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendCallMessage({
+        type: 'call.signal',
+        callId: currentCallId,
+        data: { sdp: pc.localDescription?.toJSON() },
+      });
+    }
+
+    screenStream = display;
+    store.setScreenSharing(true);
+  } catch (err) {
+    // Пользователь отменил выбор экрана — не ошибка звонка.
+    console.warn('[callEngine] getDisplayMedia cancelled/failed:', err);
+  }
+}
+
+/**
+ * П.5: пауза звонка (hold/unhold). Локальные дорожки выключаются (вторая
+ * сторона слышит тишину/видит стоп-кадр), на сервер идёт сигнальный кадр
+ * `hold` — вторая сторона показывает «абонент на паузе».
+ */
+export function setHold(on: boolean): void {
+  const store = useCallStore.getState();
+  if (!store.active) return;
+
+  store.setHold(on);
+  store.localStream?.getTracks().forEach((t) => (t.enabled = !on));
+
+  if (currentCallId) {
+    sendCallMessage({ type: 'call.signal', callId: currentCallId, data: { hold: on } });
+  }
+}
+
+/**
+ * П.2: индикатор говорящего — анализ audio level локального и удалённого
+ * потоков (AudioContext + AnalyserNode, RMS-порог с гистерезисом).
+ */
+export function startSpeakingDetection(): void {
+  stopSpeakingDetection();
+  const store = useCallStore.getState();
+  const local = store.localStream;
+  const remote = store.remoteStream;
+  if (!local && !remote) return;
+
+  try {
+    speakingCtx = new AudioContext();
+    const entries: Array<{
+      who: 'self' | 'peer';
+      analyser: AnalyserNode;
+      loud: boolean;
+    }> = [];
+
+    const attach = (stream: MediaStream, who: 'self' | 'peer') => {
+      if (stream.getAudioTracks().length === 0) return;
+      const source = speakingCtx!.createMediaStreamSource(stream);
+      const analyser = speakingCtx!.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      entries.push({ who, analyser, loud: false });
+    };
+    if (local) attach(local, 'self');
+    if (remote) attach(remote, 'peer');
+    if (entries.length === 0) return;
+
+    const buffers = entries.map((e) => new Uint8Array(e.analyser.frequencyBinCount));
+    const THRESHOLD = 18; // RMS-порог (0..255)
+    const HYSTERESIS = 4;
+
+    const tick = () => {
+      entries.forEach((entry, i) => {
+        entry.analyser.getByteTimeDomainData(buffers[i]);
+        const buffer = buffers[i];
+        let sum = 0;
+        for (let j = 0; j < buffer.length; j++) {
+          const v = (buffer[j] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / buffer.length) * 255;
+        const next = entry.loud
+          ? rms > THRESHOLD - HYSTERESIS
+          : rms > THRESHOLD;
+        if (next !== entry.loud) {
+          entry.loud = next;
+          useCallStore.getState().setSpeaking(entry.who, next);
+        }
+      });
+      speakingRaf = requestAnimationFrame(tick);
+    };
+    speakingRaf = requestAnimationFrame(tick);
+  } catch (err) {
+    console.warn('[callEngine] speaking detection failed:', err);
+  }
+}
+
+export function stopSpeakingDetection(): void {
+  if (speakingRaf !== null) {
+    cancelAnimationFrame(speakingRaf);
+    speakingRaf = null;
+  }
+  speakingCtx?.close().catch(() => undefined);
+  speakingCtx = null;
+}
+
+/**
+ * П.3: авто-переключение качества при плохой связи — упрощённая версия
+ * (решение записано в тикет): монитор `getStats` каждые 5 с; при packet loss
+ * видео > 10% видео-трек отключается (аудио сохраняется), при восстановлении
+ * (< 3%) — включается обратно. Полный adaptive bitrate — вне MVP1.
+ */
+export function startQualityMonitor(): void {
+  stopQualityMonitor();
+  lastVideoLost = 0;
+  lastVideoReceived = 0;
+
+  qualityTimer = setInterval(async () => {
+    if (!pc) return;
+    try {
+      const stats = await pc.getStats();
+      let lost = 0;
+      let received = 0;
+      stats.forEach((report) => {
+        if (report.type === 'inbound-rtp' && (report as any).kind === 'video') {
+          lost = (report as any).packetsLost ?? 0;
+          received = (report as any).packetsReceived ?? 0;
+        }
+      });
+      if (received === 0 && lost === 0) return;
+
+      const deltaLost = lost - lastVideoLost;
+      const deltaReceived = received - lastVideoReceived;
+      lastVideoLost = lost;
+      lastVideoReceived = received;
+
+      const total = deltaLost + deltaReceived;
+      if (total < 20) return; // мало данных — не судим
+      const lossRate = deltaLost / total;
+
+      const videoTrack = pc.getSenders().find((s) => s.track?.kind === 'video')?.track;
+      if (!videoTrack) return;
+
+      const store = useCallStore.getState();
+      if (lossRate > 0.1 && videoTrack.enabled) {
+        // Плохая связь — выключаем видео, оставляем аудио.
+        videoTrack.enabled = false;
+        store.patchActive({ statusMessage: 'Плохая связь — видео отключено' });
+      } else if (lossRate < 0.03 && !videoTrack.enabled && !store.hold) {
+        videoTrack.enabled = true;
+        store.patchActive({ statusMessage: null });
+      }
+    } catch {
+      /* getStats недоступен — пропускаем итерацию */
+    }
+  }, 5000);
+}
+
+export function stopQualityMonitor(): void {
+  if (qualityTimer) {
+    clearInterval(qualityTimer);
+    qualityTimer = null;
   }
 }
 
@@ -393,11 +627,20 @@ export async function hangupCall(): Promise<void> {
 /** Полный сброс движка (после завершения/сбоя звонка). */
 export function resetEngine(): void {
   stopHeartbeat();
+  stopSpeakingDetection();
+  stopQualityMonitor();
   if (connectTimer) {
     clearTimeout(connectTimer);
     connectTimer = null;
   }
   retryAttempts = 0;
+
+  // Тик. 1797603505: остановить демонстрацию экрана и вернуть камеру.
+  screenStream?.getTracks().forEach((t) => t.stop());
+  screenStream = null;
+  audioSender = null;
+  videoSender = null;
+  cameraVideoTrack = null;
 
   if (pc) {
     pc.onicecandidate = null;
@@ -414,4 +657,6 @@ export function resetEngine(): void {
   local?.getTracks().forEach((track) => track.stop());
   store.setLocalStream(null);
   store.setRemoteStream(null);
+  store.setScreenSharing(false);
+  store.setHold(false, false);
 }

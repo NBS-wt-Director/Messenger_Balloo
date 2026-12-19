@@ -48,11 +48,22 @@ interface CallState {
   active: ActiveCall | null;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
+  /** Тик. 1797603505 п.2: индикатор говорящего (audio level обеих сторон). */
+  selfSpeaking: boolean;
+  peerSpeaking: boolean;
+  /** Тик. 1797603505 п.5: пауза/перевод звонка (hold). */
+  hold: boolean;
+  peerHold: boolean;
+  /** Тик. 1797603505 п.1: демонстрация экрана активна. */
+  screenSharing: boolean;
   setIncoming: (incoming: IncomingCall | null) => void;
   setActive: (active: ActiveCall | null) => void;
   patchActive: (patch: Partial<ActiveCall>) => void;
   setLocalStream: (stream: MediaStream | null) => void;
   setRemoteStream: (stream: MediaStream | null) => void;
+  setSpeaking: (who: 'self' | 'peer', speaking: boolean) => void;
+  setHold: (hold: boolean, peerHold?: boolean) => void;
+  setScreenSharing: (on: boolean) => void;
   reset: () => void;
 }
 
@@ -61,18 +72,33 @@ export const useCallStore = create<CallState>((set) => ({
   active: null,
   localStream: null,
   remoteStream: null,
+  selfSpeaking: false,
+  peerSpeaking: false,
+  hold: false,
+  peerHold: false,
+  screenSharing: false,
   setIncoming: (incoming) => set({ incoming }),
   setActive: (active) => set({ active }),
   patchActive: (patch) =>
     set((s) => (s.active ? { active: { ...s.active, ...patch } } : s)),
   setLocalStream: (localStream) => set({ localStream }),
   setRemoteStream: (remoteStream) => set({ remoteStream }),
+  setSpeaking: (who, speaking) =>
+    set(who === 'self' ? { selfSpeaking: speaking } : { peerSpeaking: speaking }),
+  setHold: (hold, peerHold) =>
+    set(peerHold === undefined ? { hold } : { hold, peerHold }),
+  setScreenSharing: (on) => set({ screenSharing: on }),
   reset: () =>
     set({
       incoming: null,
       active: null,
       localStream: null,
       remoteStream: null,
+      selfSpeaking: false,
+      peerSpeaking: false,
+      hold: false,
+      peerHold: false,
+      screenSharing: false,
     }),
 }));
 
