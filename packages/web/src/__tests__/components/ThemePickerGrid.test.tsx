@@ -175,6 +175,20 @@ describe('ThemePickerGrid — окно «Больше тем»', () => {
     expect(screen.queryByTestId('theme-picker-modal')).toBeNull();
   });
 
+  // Тик. 1797603549 D-6: клик по «Поддержите разработку» закрывает окно и
+  // переводит на #/donat (раньше переход терялся — окно размонтировалось по
+  // внешнему mousedown раньше click).
+  it('клик по кнопке доната закрывает окно и меняет hash на #/donat', () => {
+    window.location.hash = '';
+    const { container } = renderGrid();
+    fireEvent.click(container.querySelector('[data-testid="theme-more-btn"]') as HTMLElement);
+
+    fireEvent.click(screen.getByTestId('donate-hint'));
+
+    expect(window.location.hash).toBe('#/donat');
+    expect(screen.queryByTestId('theme-picker-modal')).toBeNull();
+  });
+
   it('окно рендерится порталом в document.body (не внутри шапки)', () => {
     const { container } = renderGrid();
     fireEvent.click(container.querySelector('[data-testid="theme-more-btn"]') as HTMLElement);

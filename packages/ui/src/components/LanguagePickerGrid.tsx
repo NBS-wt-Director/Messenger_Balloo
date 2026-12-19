@@ -84,7 +84,7 @@ function LangWhatIsModal({ onClose }: { onClose: () => void }) {
         <span className="theme-picker__badge">{t('menu.langPartial')}</span>
         <p className="theme-picker__modal-text">{t('menu.langWhatIsText')}</p>
         {/* Призыв поддержать разработку донатом — как в окне тем (тик. 1797273700). */}
-        <DonateHint />
+        <DonateHint onNavigate={onClose} />
         <button type="button" className="btn btn--primary btn--block" onClick={onClose}>
           {t('common.done')}
         </button>

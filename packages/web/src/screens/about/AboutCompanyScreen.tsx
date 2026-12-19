@@ -61,9 +61,11 @@ export function AboutCompanyScreen() {
             Balloo создаётся небольшой командой разработчиков, дизайнеров и специалистов
             технической поддержки. Мы открыты к фидбеку и предложениям.
           </p>
-          <a href="/#/command" style={{ color: 'var(--accent)', fontSize: 14, textDecoration: 'none' }}>
-            → Портал сотрудников
-          </a>
+          {/* Тик. 1797603546 B-1: портал сотрудников (command) вне MVP1 (ответ 45) —
+              вместо битой ссылки на маршрут портала заглушка «Скоро». */}
+          <div style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
+            → Портал сотрудников: <span style={{ opacity: 0.7 }}>скоро</span>
+          </div>
         </div>
 
         {/* Legal */}

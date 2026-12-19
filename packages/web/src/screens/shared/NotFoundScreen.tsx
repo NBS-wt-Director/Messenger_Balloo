@@ -46,18 +46,37 @@ function NotFoundScreen() {
         <p style={{ color: 'var(--text-secondary)', marginBottom: '2rem' }}>
           Запрашиваемая страница не существует.
         </p>
-        <a
-          href="/"
-          style={{
-            padding: '0.75rem 1.5rem',
-            background: 'var(--accent)',
-            color: '#fff',
-            fontWeight: '600',
-            borderRadius: '0',
-          }}
-        >
-          На главную
-        </a>
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
+          {/* Тик. 1797603571 (ответ 73 «а», находка C-2): кнопка «← Назад». */}
+          <button
+            type="button"
+            data-testid="notfound-back"
+            onClick={() => window.history.back()}
+            style={{
+              padding: '0.75rem 1.5rem',
+              background: 'var(--bg-secondary)',
+              color: 'var(--text-primary)',
+              border: '1px solid var(--border-color)',
+              fontWeight: '600',
+              borderRadius: '0',
+              cursor: 'pointer',
+            }}
+          >
+            ← Назад
+          </button>
+          <a
+            href="/"
+            style={{
+              padding: '0.75rem 1.5rem',
+              background: 'var(--accent)',
+              color: '#fff',
+              fontWeight: '600',
+              borderRadius: '0',
+            }}
+          >
+            На главную
+          </a>
+        </div>
       </div>
     </PageChrome>
   );

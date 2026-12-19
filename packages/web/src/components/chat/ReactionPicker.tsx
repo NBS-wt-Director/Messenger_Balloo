@@ -87,10 +87,11 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
         zIndex: 1000,
         boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
         flexWrap: 'wrap',
-        maxWidth: '280px',
+        /* Тик. 1797603547: одна строка = 10 быстрых эмодзи + «+». */
+        maxWidth: '380px',
       }}
     >
-      {(showMore ? [...quickEmojis, ...moreEmojis] : quickEmojis).map((emoji) => (
+      {quickEmojis.map((emoji) => (
         <button
           key={emoji}
           className="reaction-float__btn"
@@ -118,8 +119,11 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
           {emoji}
         </button>
       ))}
-      {!showMore && moreEmojis.length > 0 && (
+      {moreEmojis.length > 0 && (
         <button
+          className="reaction-float__more"
+          title={showMore ? 'Свернуть' : 'Ещё эмодзи'}
+          aria-expanded={showMore}
           style={{
             fontSize: '14px',
             padding: '6px 8px',
@@ -127,11 +131,42 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
             color: 'var(--text-muted)',
             background: 'transparent',
           }}
-          onClick={() => setShowMore(true)}
+          onClick={() => setShowMore((v) => !v)}
         >
-          +
+          {showMore ? '−' : '+'}
         </button>
       )}
+      {/* Тик. 1797603547: вторая строка открывается в ТОМ ЖЕ поповере (не отдельным
+          меню); повторный клик по «+» сворачивает её. */}
+      {showMore &&
+        moreEmojis.map((emoji) => (
+          <button
+            key={`more-${emoji}`}
+            className="reaction-float__btn"
+            style={{
+              fontSize: '20px',
+              padding: '6px 8px',
+              cursor: 'pointer',
+              borderRadius: '4px',
+              transition: 'all 0.15s ease',
+              background: 'transparent',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'scale(1.3)';
+              e.currentTarget.style.background = 'var(--bg-hover)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'scale(1)';
+              e.currentTarget.style.background = 'transparent';
+            }}
+            onClick={() => {
+              onSelect(messageId, emoji);
+              onClose();
+            }}
+          >
+            {emoji}
+          </button>
+        ))}
     </div>
   );
 };

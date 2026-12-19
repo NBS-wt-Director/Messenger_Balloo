@@ -77,6 +77,27 @@ describe('ReactionPicker — набор реакций чата', () => {
     expect(onSelect).toHaveBeenCalledWith('m1', '🆕');
   });
 
+  // Тик. 1797603547: «+» раскрывает вторую строку в том же поповере, повторный
+  // клик сворачивает; первая строка остаётся видимой.
+  it('«+» раскрывает вторую строку в том же окне и сворачивает повторным кликом', async () => {
+    mocks.getChatReactions.mockRejectedValue(new Error('network'));
+    const { container } = render(makePicker());
+
+    await waitFor(() => expect(container.textContent).toContain('👍'));
+    const more = screen.getByTitle('Ещё эмодзи');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(more);
+    expect(screen.getByTitle('Свернуть').getAttribute('aria-expanded')).toBe('true');
+    // обе строки в одном поповере
+    expect(container.textContent).toContain('👍');
+    expect(container.textContent).toContain('😍');
+
+    fireEvent.click(screen.getByTitle('Свернуть'));
+    expect(screen.getByTitle('Ещё эмодзи')).toBeTruthy();
+    expect(container.textContent).not.toContain('😍');
+  });
+
   it('ошибка API — fallback на прежний захардкоженный набор', async () => {
     mocks.getChatReactions.mockRejectedValue(new Error('network'));
     const { container } = render(makePicker());

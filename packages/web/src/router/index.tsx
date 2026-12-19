@@ -61,6 +61,9 @@ const KnowledgeScreen = lazy(() => import('@/screens/knowledge/KnowledgeScreen')
 const KnowledgePageScreen = lazy(() => import('@/screens/knowledge/KnowledgePageScreen').then((m) => ({ default: m.KnowledgePageScreen })));
 const EditPageScreen = lazy(() => import('@/screens/knowledge/EditPageScreen').then((m) => ({ default: m.EditPageScreen })));
 const NotFoundScreen = lazy(() => import('@/screens/shared/NotFoundScreen'));
+// Тик. 1797603571: маршруты /403 и /500 — экраны уже существовали компонентами.
+const ForbiddenPage = lazy(() => import('@/pages/ForbiddenPage'));
+const ServerErrorPage = lazy(() => import('@/pages/ServerErrorPage'));
 const ComingSoonScreen = lazy(() => import('@/screens/shared/ComingSoonScreen'));
 const Error503Screen = lazy(() => import('@/screens/shared/Error503Screen'));
 const OfflineAuthedScreen = lazy(() => import('@/screens/shared/OfflineAuthedScreen'));
@@ -791,8 +794,19 @@ export const router = createHashRouter([
   },
 
   // --- Docs (узел 07) — тикет №58 ---
+  // Тик. 1797603541 P-3: ссылки ведут на /docs — оставляем /doc алиасом.
   {
     path: '/doc',
+    element: (
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingFallback />}>
+          <DocsScreen />
+        </Suspense>
+      </ErrorBoundary>
+    ),
+  },
+  {
+    path: '/docs',
     element: (
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
@@ -907,6 +921,28 @@ export const router = createHashRouter([
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
           <ComingSoonScreen />
+        </Suspense>
+      </ErrorBoundary>
+    ),
+  },
+
+  // --- Страницы ошибок (тик. 1797603571, ответы 71–73) ---
+  {
+    path: '/403',
+    element: (
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingFallback />}>
+          <ForbiddenPage />
+        </Suspense>
+      </ErrorBoundary>
+    ),
+  },
+  {
+    path: '/500',
+    element: (
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingFallback />}>
+          <ServerErrorPage />
         </Suspense>
       </ErrorBoundary>
     ),

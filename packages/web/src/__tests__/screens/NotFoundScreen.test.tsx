@@ -2,7 +2,7 @@
 // Проверяем: при монтировании экрана вызывается fetch('/api/client-errors', { method: 'POST' }).
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 // Моким fetch для проверки вызова
@@ -53,5 +53,24 @@ describe('NotFoundScreen — отправка client-error', () => {
 
     expect(screen.getByText('404')).toBeDefined();
     expect(screen.getByText('Страница не найдена')).toBeDefined();
+  });
+
+  // Тик. 1797603571 (ответ 73 «а», находка C-2): на 404 есть кнопка «← Назад».
+  it('кнопка «← Назад» вызывает history.back', async () => {
+    const back = vi.fn();
+    const original = window.history.back;
+    window.history.back = back;
+
+    const { default: NotFoundScreen } = await import('../../screens/shared/NotFoundScreen');
+    render(
+      <MemoryRouter>
+        <NotFoundScreen />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByTestId('notfound-back'));
+    expect(back).toHaveBeenCalledTimes(1);
+
+    window.history.back = original;
   });
 });

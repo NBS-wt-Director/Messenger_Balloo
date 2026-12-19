@@ -12,15 +12,18 @@ interface Props {
 interface State {
   hasError: boolean;
   error: Error | null;
+  /** Тик. 1797603571: отправлен ли переход на /500. */
+  redirected: boolean;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
     error: null,
+    redirected: false,
   };
 
-  public static getDerivedStateFromError(error: Error): State {
+  public static getDerivedStateFromError(error: Error): Partial<State> {
     return { hasError: true, error };
   }
 
@@ -28,12 +31,27 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error('ErrorBoundary caught:', error);
     console.error('Component stack:', errorInfo.componentStack);
     this.props.onError?.(error, errorInfo);
+
+    /*
+     * Тик. 1797603571 (ответ 72 «а»): вместо собственной заглушки показываем
+     * экран /500. Hash-роутер — переходим по хэшу; если мы уже на /500 (падает
+     * сам экран ошибки), заглушку не подменяем, чтобы не было петли.
+     */
+    if (!this.props.fallback && window.location.hash !== '#/500') {
+      window.location.hash = '#/500';
+      this.setState({ redirected: true });
+    }
   }
 
   public render() {
     if (this.state.hasError) {
       if (this.props.fallback) {
         return this.props.fallback;
+      }
+
+      // Переход на /500 уже отправлен — экран рисует маршрут (тик. 1797603571).
+      if (this.state.redirected || window.location.hash === '#/500') {
+        return null;
       }
 
       return (

@@ -24,16 +24,17 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('ok')).toBeInTheDocument();
   });
 
-  it('catches a render error and shows the fallback instead of children', () => {
+  it('catches a render error and redirects to /500 instead of children', () => {
+    // Тик. 1797603571 (ответ 72 «а»): вместо своей заглушки — экран /500.
+    window.location.hash = '';
     render(
       <ErrorBoundary>
         <Exploder boom={true} />
       </ErrorBoundary>,
     );
     expect(screen.queryByText('ok')).not.toBeInTheDocument();
-    // Default fallback: заголовок «Что-то пошло не так» + кнопка перезагрузки.
-    expect(screen.getByText('Что-то пошло не так')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Обновить страницу/ })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/500');
+    expect(screen.queryByText('Что-то пошло не так')).not.toBeInTheDocument();
   });
 
   it('uses the custom fallback when provided', () => {
@@ -58,28 +59,14 @@ describe('ErrorBoundary', () => {
     expect(onError.mock.calls[0][0].message).toBe('render exploded');
   });
 
-  it('recovers: click reloads the window (recovery = fresh page load), children render after error is gone', () => {
-    const reloadSpy = vi.fn();
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      writable: true,
-      value: { ...window.location, reload: reloadSpy },
-    });
-
-    const { rerender, unmount } = render(
+  it('recovers: children render after error is gone (fresh mount)', () => {
+    window.location.hash = '';
+    const { unmount } = render(
       <ErrorBoundary>
         <Exploder boom={true} />
       </ErrorBoundary>,
     );
-    expect(screen.getByText('Что-то пошло не так')).toBeInTheDocument();
-
-    // «Обновить страницу» перезагружает окно — в проде это и есть восстановление:
-    // страница грузится заново с чистым деревом. (Локальный reset внутри теста
-    // не восстанавливает рендер, пока дети бросают — клик по кнопке делает
-    // setState({hasError:false}), render видит детей с тем же throw и снова
-    // ловит ошибку. Это ожидаемое поведение boundary.)
-    fireEvent.click(screen.getByRole('button', { name: /Обновить страницу/ }));
-    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe('#/500');
 
     // После исчезновения источника ошибки новая страница (fresh mount)
     // рендерит детей.

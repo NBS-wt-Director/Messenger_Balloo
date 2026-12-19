@@ -481,10 +481,10 @@ export function DownloadScreen() {
           <div className="card text-center">
             <div className="text-sm text-secondary mb-2">Документация API</div>
             <a
-              href="https://api.balloo.su/doc"
+              href="https://api.balloo.su/docs"
               className="btn btn--tertiary"
             >
-              📚 api.balloo.su/doc →
+              📚 api.balloo.su/docs →
             </a>
           </div>
 

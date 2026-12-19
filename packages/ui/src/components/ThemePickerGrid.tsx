@@ -100,7 +100,7 @@ function MoreThemesModal({ onClose }: { onClose: () => void }) {
         <span className="theme-picker__badge">{t('menu.themeSoon')}</span>
         <p className="theme-picker__modal-text">{t('menu.themesSoonText')}</p>
         {/* Призыв поддержать разработку донатом — тот же блок, что в окне языка. */}
-        <DonateHint />
+        <DonateHint onNavigate={onClose} />
         <button type="button" className="btn btn--primary btn--block" onClick={onClose}>
           {t('common.done')}
         </button>

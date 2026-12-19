@@ -177,7 +177,7 @@ export function DownloadProgressScreen() {
           {/* Ссылки на документацию */}
           <div className="card text-center mb-3">
             <div className="text-sm text-secondary mb-2">Нужна помощь?</div>
-            <a href="https://api.balloo.su/doc" className="btn btn--tertiary">
+            <a href="https://api.balloo.su/docs" className="btn btn--tertiary">
               📚 Документация API →
             </a>
           </div>
