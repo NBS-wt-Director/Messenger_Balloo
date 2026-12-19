@@ -57,6 +57,6 @@
 - Mobile: sidebar скрывается, редактор на весь экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Markdown-редактор (react-markdown / @uiw/react-md-editor)
 - Загрузка файлов: MinIO / Yandex Disk

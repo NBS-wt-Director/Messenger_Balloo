@@ -110,6 +110,6 @@
 
 ## Технологии
 - HTML + CSS (common.css) + JS (common.js)
-- Фреймворк: React / Next.js
+- Фреймворк: React / Vite
 - Состояние: React Context / Zustand
 - Таймер: `setInterval` с синхронизацией по WebSocket

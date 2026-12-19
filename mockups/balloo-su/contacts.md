@@ -57,9 +57,9 @@
 - `ContactCard` — детальная карточка (аватар, инфо, действия)
 
 ## API
-- `GET /api/v1/contacts` — список контактов
-- `GET /api/v1/contacts/:id` — детальная информация
-- `DELETE /api/v1/contacts/:id` — удаление из контактов
+- `GET /api/contacts` — список контактов
+- `GET /api/contacts/:id` — детальная информация
+- `DELETE /api/contacts/:id` — удаление из контактов
 
 ## WebSocket
 - `contact:status` — изменение статуса контакта (online/offline/DND)
@@ -69,6 +69,6 @@
 - Mobile: одна панель, список → карточка
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `contactStore` (contacts[], selectedId)
 - WebSocket: статусы контактов в realtime

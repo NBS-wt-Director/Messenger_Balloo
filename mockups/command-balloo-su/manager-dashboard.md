@@ -116,6 +116,6 @@
 
 ## Технологии
 - HTML + CSS (common.css) + JS (common.js)
-- Фреймворк: React / Next.js
+- Фреймворк: React / Vite
 - Chart: SVG inline (без библиотек)
 - Состояние: React Query / SWR для кэширования

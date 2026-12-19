@@ -50,6 +50,6 @@
 - Mobile: карточки wrap, график скроллится
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Графики: recharts / CSS bars
 - Авторизация админа (2FA)

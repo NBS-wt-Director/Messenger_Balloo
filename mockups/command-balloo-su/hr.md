@@ -65,12 +65,12 @@ HR-модуль: статистика (сотрудники, вакансии, �
 - `BroadcastModal` — модалка рассылки сотрудникам
 
 ## API
-- `GET /api/v1/command/hr/stats` — статистика HR
-- `GET /api/v1/command/hr/applications` — заявки на работу
-- `PATCH /api/v1/command/hr/applications/:id` — изменение статуса
-- `GET /api/v1/command/hr/onboarding` — сотрудники на онбординге
-- `GET /api/v1/command/team` — список команды
-- `POST /api/v1/command/broadcast` — рассылка сотрудникам
+- `GET /api/command/hr/stats` — статистика HR
+- `GET /api/command/hr/applications` — заявки на работу
+- `PATCH /api/command/hr/applications/:id` — изменение статуса
+- `GET /api/command/hr/onboarding` — сотрудники на онбординге
+- `GET /api/command/team` — список команды
+- `POST /api/command/broadcast` — рассылка сотрудникам
 
 ## Безопасность
 - SSO / OAuth для входа
@@ -82,6 +82,6 @@ HR-модуль: статистика (сотрудники, вакансии, �
 - Mobile: sidebar → drawer, карточки
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `commandStore` (hrStats, applications, onboarding, team)
 - Рассылки: email + in-app уведомления

@@ -15,4 +15,4 @@
 - `POST /api/donate/track-source` — фиксация источника (download.balloo.su)
 
 ## Технологии
-- React 19 / Next.js 15 (SSR)
+- React 18 + Vite (SSR)

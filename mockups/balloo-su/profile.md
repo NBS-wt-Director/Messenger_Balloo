@@ -71,17 +71,17 @@
 - `DangerZone` — удаление аккаунта
 
 ## API
-- `GET /api/v1/users/me` — данные профиля
-- `PATCH /api/v1/users/me` — обновление профиля
-- `POST /api/v1/users/me/avatar` — загрузка аватара
-- `PATCH /api/v1/users/me/theme` — смена темы
-- `PATCH /api/v1/users/me/language` — смена языка
-- `POST /api/v1/yandex-disk/connect` — подключение диска
-- `DELETE /api/v1/yandex-disk` — отключение диска
-- `GET /api/v1/devices` — список устройств
-- `DELETE /api/v1/devices/:id/session` — выход из сессии
-- `PATCH /api/v1/users/me/privacy` — настройки приватности
-- `DELETE /api/v1/users/me` — удаление аккаунта (анонимизация 90 дней)
+- `GET /api/users/me` — данные профиля
+- `PATCH /api/users/me` — обновление профиля
+- `POST /api/users/me/avatar` — загрузка аватара
+- `PATCH /api/users/me/theme` — смена темы
+- `PATCH /api/users/me/language` — смена языка
+- `POST /api/yandex-disk/connect` — подключение диска
+- `DELETE /api/yandex-disk` — отключение диска
+- `GET /api/devices` — список устройств
+- `DELETE /api/devices/:id/session` — выход из сессии
+- `PATCH /api/users/me/privacy` — настройки приватности
+- `DELETE /api/users/me` — удаление аккаунта (анонимизация 90 дней)
 
 ## WebSocket
 - `user:status` — изменение статуса пользователя
@@ -92,7 +92,7 @@
 - Mobile: полный экран, карточки подряд
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `userStore` (profile, theme, language, devices[])
 - Yandex Disk API — OAuth, загрузка файлов
 - Аватары — MinIO storage

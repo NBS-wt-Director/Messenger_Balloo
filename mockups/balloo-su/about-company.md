@@ -45,12 +45,12 @@
 - `CompanyCard` — карточка секции (заголовок + контент)
 
 ## API
-- `GET /api/v1/company` — информация о компании (SSR)
+- `GET /api/company` — информация о компании (SSR)
 
 ## Адаптивность
 - Desktop: page-container--narrow
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js (SSR для SEO)
+- React 18 + Vite SPA
 - Статичный контент из CMS / БД

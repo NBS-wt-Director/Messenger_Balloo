@@ -121,7 +121,7 @@
 - `Tray` API — системный трей
 - `globalShortcut` — глобальные хоткеи
 - `BrowserWindow` — управление окном
-- React 19 + Next.js для контента
+- React 18 + Vite SPA для контента
 
 ## Дизайн-требования
 - Дизайн-система: `@balloo/shared`

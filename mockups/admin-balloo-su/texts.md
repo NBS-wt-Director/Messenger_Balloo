@@ -85,18 +85,18 @@
 - `OnboardingPreview` — модалка предпросмотра
 
 ## API
-- `GET /api/v1/admin/texts/onboarding` — список шагов онбординга
-- `POST /api/v1/admin/texts/onboarding` — создание шага
-- `PATCH /api/v1/admin/texts/onboarding/:id` — обновление шага (заголовок, текст, порядок, активен)
-- `DELETE /api/v1/admin/texts/onboarding/:id` — удаление шага
-- `PATCH /api/v1/admin/texts/onboarding/reorder` — изменение порядка (массив ID)
-- `POST /api/v1/admin/texts/onboarding/:id/illustration` — загрузка иллюстрации (multipart)
-- `DELETE /api/v1/admin/texts/onboarding/:id/illustration` — удаление иллюстрации
-- `GET /api/v1/admin/texts/onboarding/:id/translations` — переводы шага
-- `PUT /api/v1/admin/texts/onboarding/:id/translations` — обновление переводов
-- `GET /api/v1/onboarding/steps` — публичный endpoint (для приложения): активные шаги на языке пользователя
-- `GET /api/v1/admin/texts/pages/:slug` — контент информационной страницы (rules, about-company, about-balloo)
-- `PUT /api/v1/admin/texts/pages/:slug` — обновление контента страницы
+- `GET /api/admin/texts/onboarding` — список шагов онбординга
+- `POST /api/admin/texts/onboarding` — создание шага
+- `PATCH /api/admin/texts/onboarding/:id` — обновление шага (заголовок, текст, порядок, активен)
+- `DELETE /api/admin/texts/onboarding/:id` — удаление шага
+- `PATCH /api/admin/texts/onboarding/reorder` — изменение порядка (массив ID)
+- `POST /api/admin/texts/onboarding/:id/illustration` — загрузка иллюстрации (multipart)
+- `DELETE /api/admin/texts/onboarding/:id/illustration` — удаление иллюстрации
+- `GET /api/admin/texts/onboarding/:id/translations` — переводы шага
+- `PUT /api/admin/texts/onboarding/:id/translations` — обновление переводов
+- `GET /api/onboarding/steps` — публичный endpoint (для приложения): активные шаги на языке пользователя
+- `GET /api/admin/texts/pages/:slug` — контент информационной страницы (rules, about-company, about-balloo)
+- `PUT /api/admin/texts/pages/:slug` — обновление контента страницы
 
 ## База данных
 - `OnboardingStep` — шаг онбординга (порядок, иллюстрация, активен)
@@ -114,7 +114,7 @@
 - Mobile: sidebar → drawer, карточки вместо таблицы
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `adminTextsStore` (steps[], pages[], translations)
 - Drag-and-drop: @dnd-kit/core
 - Загрузка файлов: multipart/form-data → MinIO

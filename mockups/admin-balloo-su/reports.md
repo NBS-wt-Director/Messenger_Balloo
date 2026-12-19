@@ -56,10 +56,10 @@
 - `EmptyState` — пустое состояние
 
 ## API
-- `GET /api/v1/admin/reports?status=pending|in_progress|resolved` — жалобы по статусу
-- `POST /api/v1/admin/reports/:id/ban-request` — запрос бана
-- `POST /api/v1/admin/reports/:id/dismiss` — отклонить
-- `GET /api/v1/admin/reports/:id` — детали жалобы
+- `GET /api/admin/reports?status=pending|in_progress|resolved` — жалобы по статусу
+- `POST /api/admin/reports/:id/ban-request` — запрос бана
+- `POST /api/admin/reports/:id/dismiss` — отклонить
+- `GET /api/admin/reports/:id` — детали жалобы
 
 ## Безопасность
 - Содержимое жалоб — только метаданные (без текста сообщений)
@@ -72,6 +72,6 @@
 - Mobile: sidebar → drawer
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `adminStore` (reports[], activeTab)
 - Приватность: жалобы хранят только метаданные

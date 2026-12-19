@@ -54,7 +54,7 @@
 - `globalShortcut` — глобальные хоткеи
 - `BrowserWindow` — управление окном
 - `Notification` API — нативные уведомления ОС
-- React 19 + Next.js для контента
+- React 18 + Vite SPA для контента
 
 ## Дизайн-требования
 - Дизайн-система: `@balloo/shared`

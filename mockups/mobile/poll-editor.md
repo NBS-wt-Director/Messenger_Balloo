@@ -67,7 +67,7 @@
 - Аватар topbar → `profile.html`
 
 ## API
-- `POST /api/groups/:id/polls` — создание опроса/квиза/списка/персонали
+- `POST /api/chats/:id/polls` — создание опроса/квиза/списка/персонали
 - WebSocket: `poll:created`, `poll:vote`
 
 ## Адаптация под mobile

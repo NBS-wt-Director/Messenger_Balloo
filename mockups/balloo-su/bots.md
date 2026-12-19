@@ -25,7 +25,7 @@
    - Кнопка «📋 Копировать токен»
 4. **Карточка «API документация»**:
    - Описание: Balloo Bot API на REST, Webhook
-   - Пример кода (monospace): `POST /api/v1/bots/{token}/sendMessage`
+   - Пример кода (monospace): `POST /api/bots/{token}/sendMessage`
    - Кнопка «📚 Полная документация API →» → `../docs-balloo-su/api-docs.html`
 
 ## Функционал
@@ -47,10 +47,10 @@
 - `ApiDocPreview` — превью API с примером кода
 
 ## API
-- `POST /api/v1/bots` — создание бота (генерация токена)
-- `GET /api/v1/bots` — список ботов пользователя
-- `DELETE /api/v1/bots/:id` — удаление бота
-- `POST /api/v1/bots/:token/sendMessage` — отправка сообщения от бота
+- `POST /api/bots` — создание бота (генерация токена)
+- `GET /api/bots` — список ботов пользователя
+- `DELETE /api/bots/:id` — удаление бота
+- `POST /api/bots/:token/sendMessage` — отправка сообщения от бота
 - Webhook: `POST {webhook_url}` — получение обновлений
 
 ## Адаптивность
@@ -58,7 +58,7 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `botStore` (bots[], create, delete)
 - Bot API: REST + Webhook
 - Токены: криптографическая генерация

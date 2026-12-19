@@ -19,5 +19,5 @@
 - `PUT /api/admin/features/:id/status` — изменить статус
 
 ## Технологии
-- React 19
+- React 18
 - Единое API (те же данные, что в features.balloo.su)

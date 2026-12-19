@@ -29,5 +29,5 @@
 - `GET /api/channels/:id/messages` — история сообщений
 
 ## Технологии
-- WebSocket (Hono + uWebSockets.js)
-- React 19
+- WebSocket (native Node.js, пакет `ws`)
+- React 18

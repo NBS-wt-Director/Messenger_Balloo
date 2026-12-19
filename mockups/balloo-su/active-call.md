@@ -62,8 +62,8 @@
 - `CallTimer` — таймер звонка
 
 ## API
-- `POST /api/v1/calls/:id/end` — завершение звонка
-- `POST /api/v1/calls/:id/record` — запуск записи (v2)
+- `POST /api/calls/:id/end` — завершение звонка
+- `POST /api/calls/:id/record` — запуск записи (v2)
 
 ## WebSocket
 - `call:participant_joined` — участник присоединился
@@ -78,7 +78,7 @@
 - Mobile: полный экран, PiP для собственного видео, полоса участников скроллится
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - WebRTC: медиа-стримы, peer-to-peer / SFU
 - Zustand: `callStore` (participants[], muted, videoOn, screenSharing, timer)
 - WebSocket: сигналинг, состояние участников

@@ -51,11 +51,11 @@
 - `SearchFilters` — slide-up панель фильтров поиска
 
 ## API
-- `GET /api/v1/kb/articles?category=&tags=&sort=date` — статьи
-- `GET /api/v1/kb/articles/:id` — статья по ID
-- `GET /api/v1/kb/changelog` — changelog
-- `GET /api/v1/kb/documents` — документы
-- `POST /api/v1/kb/articles/read` — отметить как прочитанное
+- `GET /api/kb/articles?category=&tags=&sort=date` — статьи
+- `GET /api/kb/articles/:id` — статья по ID
+- `GET /api/kb/changelog` — changelog
+- `GET /api/kb/documents` — документы
+- `POST /api/kb/articles/read` — отметить как прочитанное
 
 ## WebSocket
 - `kb:article_updated` — статья обновлена
@@ -66,5 +66,5 @@
 - Mobile: sidebar → drawer
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `kbStore` (articles, documents, progress)

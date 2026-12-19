@@ -42,8 +42,8 @@
 - `CommentInput` — поле ввода комментария
 
 ## API
-- `GET /api/v1/features/:id` — детали фичи
-- `POST /api/v1/features/:id/vote` — голосование
-- `GET /api/v1/features/:id/comments` — комментарии
-- `POST /api/v1/features/:id/comments` — добавить комментарий
-- `POST /api/v1/comments/:id/vote` — голос за комментарий
+- `GET /api/features/:id` — детали фичи
+- `POST /api/features/:id/vote` — голосование
+- `GET /api/features/:id/comments` — комментарии
+- `POST /api/features/:id/comments` — добавить комментарий
+- `POST /api/comments/:id/vote` — голос за комментарий

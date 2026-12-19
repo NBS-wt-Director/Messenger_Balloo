@@ -12,6 +12,6 @@
 4. Novyj parol
 
 ## API
-- POST /api/v1/auth/password-reset/request
-- POST /api/v1/auth/password-reset/verify-captcha
-- POST /api/v1/auth/password-reset/submit
+- POST /api/auth/password-reset/request
+- POST /api/auth/password-reset/verify-captcha
+- POST /api/auth/password-reset/submit

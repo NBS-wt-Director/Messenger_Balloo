@@ -56,9 +56,9 @@
 
 ## API
 
-- `POST /api/v1/bans/appeal` — подача обжалования (body: `{ text: string }`)
-- `GET /api/v1/bans/appeal/status` — статус текущего обжалования (confirmations, decision)
-- `GET /api/v1/bans/me` — информация о текущем бане
+- `POST /api/bans/appeal` — подача обжалования (body: `{ text: string }`)
+- `GET /api/bans/appeal/status` — статус текущего обжалования (confirmations, decision)
+- `GET /api/bans/me` — информация о текущем бане
 - WebSocket events:
   - `ban:appeal:started` — отсчёт инициализирован → открыть оверлей
   - `ban:appeal:confirmation` — получено подтверждение от администратора (0/4 → 1/4 ...)

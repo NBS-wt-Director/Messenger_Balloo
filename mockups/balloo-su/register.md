@@ -62,17 +62,17 @@
 - `EmailCodeStep` — шаг подтверждения email (поле кода, кнопка «Подтвердить», повторная отправка)
 
 ## API
-- `POST /api/v1/auth/register` — регистрация по email (создание аккаунта, отправка кода на email)
-- `POST /api/v1/auth/verify-email` — подтверждение email по коду
-- `POST /api/v1/auth/resend-code` — повторная отправка кода (не чаще 1 раза в 60 сек)
-- `GET /api/v1/auth/captcha` — получение изображения капчи (серверная генерация)
-- `POST /api/v1/auth/captcha/verify` — проверка кода капчи
-- `POST /api/v1/auth/avatar/auto` — генерация автоаватара (из имени, случайный градиент)
-- `POST /api/v1/auth/avatar/upload` — загрузка своей аватарки (PNG/JPEG/SVG)
-- `GET /api/v1/auth/oauth/:provider` — редирект (302) на authorize URL провайдера; провайдер не настроен → 302 на `/#/login?oauth_error=not_configured`
-- `GET /api/v1/auth/oauth/yandex-callback` — callback Яндекс
-- `GET /api/v1/auth/oauth/vk/callback` — callback VK
-- `GET /api/v1/auth/oauth/mailru/callback` — callback Mail.ru
+- `POST /api/auth/register` — регистрация по email (создание аккаунта, отправка кода на email)
+- `POST /api/auth/verify-email` — подтверждение email по коду
+- `POST /api/auth/resend-code` — повторная отправка кода (не чаще 1 раза в 60 сек)
+- `GET /api/auth/captcha` — получение изображения капчи (серверная генерация)
+- `POST /api/auth/captcha/verify` — проверка кода капчи
+- `POST /api/auth/avatar/auto` — генерация автоаватара (из имени, случайный градиент)
+- `POST /api/auth/avatar/upload` — загрузка своей аватарки (PNG/JPEG/SVG)
+- `GET /api/auth/oauth/:provider` — редирект (302) на authorize URL провайдера; провайдер не настроен → 302 на `/#/login?oauth_error=not_configured`
+- `GET /api/auth/oauth/yandex-callback` — callback Яндекс
+- `GET /api/auth/oauth/vk/callback` — callback VK
+- `GET /api/auth/oauth/mailru/callback` — callback Mail.ru
 
 ## Безопасность
 - Пароль: минимум 8 символов, bcrypt/argon2, поддерживает кириллицу
@@ -86,7 +86,7 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - NextAuth.js — OAuth-провайдеры
 - Zustand: `authStore` (register, token, user)
 - Валидация: zod / react-hook-form

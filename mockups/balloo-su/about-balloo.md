@@ -19,9 +19,9 @@
    - Версия: 1.0.0 (v1) + chip «Актуальная»
    - Описание: кроссплатформенный (Web, Desktop, iOS, Android)
 3. **Карточка «Технологии»**:
-   - Next.js 15, PostgreSQL 16, Prisma, WebSocket (Hono + uWebSockets), Expo, Electron, Docker, Kubernetes
+   - Vite, PostgreSQL 16, Prisma, WebSocket (native Node.js, пакет `ws`), Expo, Electron, Docker, Kubernetes
 4. **Карточка «Лицензии»**:
-   - MIT License, Google Fonts (Open Font License), React (MIT), Next.js (MIT), Expo (MIT)
+   - MIT License, Google Fonts (Open Font License), React (MIT), Vite (MIT), Expo (MIT)
 5. **Карточка «Ссылки»**:
    - ⬇️ Скачать приложение → `../download-balloo-su/downloads.html`
    - 📜 История версий → `../history-balloo-su/changelog.html`
@@ -54,12 +54,12 @@
 - `RoadmapCard` — дорожная карта (v1 / v2)
 
 ## API
-- `GET /api/v1/app/info` — информация о приложении (версия, технологии, лицензии)
+- `GET /api/app/info` — информация о приложении (версия, технологии, лицензии)
 
 ## Адаптивность
 - Desktop: page-container--narrow
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js (SSR для SEO)
+- React 18 + Vite SPA
 - Статичный контент

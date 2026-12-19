@@ -70,17 +70,17 @@
 - `NewVacancyModal` — модалка создания вакансии
 
 ## API
-- `GET /api/v1/command/hiring/funnel` — данные воронки
-- `GET /api/v1/command/hiring/vacancies` — список вакансий
-- `POST /api/v1/command/hiring/vacancies` — создание вакансии
-- `GET /api/v1/command/hiring/candidates` — кандидаты на собеседовании
-- `PATCH /api/v1/command/hiring/candidates/:id/stage` — изменение этапа
+- `GET /api/command/hiring/funnel` — данные воронки
+- `GET /api/command/hiring/vacancies` — список вакансий
+- `POST /api/command/hiring/vacancies` — создание вакансии
+- `GET /api/command/hiring/candidates` — кандидаты на собеседовании
+- `PATCH /api/command/hiring/candidates/:id/stage` — изменение этапа
 
 ## Адаптивность
 - Desktop: sidebar + content, таблицы
 - Mobile: sidebar → drawer, воронка подряд
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `commandStore` (funnel, vacancies, candidates)
 - Интеграция: ATS-система (v2)

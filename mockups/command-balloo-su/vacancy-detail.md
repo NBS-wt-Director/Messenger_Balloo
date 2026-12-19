@@ -25,4 +25,4 @@
 - ID вакансии передается в URL: `?vacancy_id=ID`
 
 ## Технологии
-- React 19 / Next.js 15 (SSR для SEO)
+- React 18 + Vite (SSR для SEO)

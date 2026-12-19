@@ -60,9 +60,9 @@
 - `FileTypeStats` — статистика по типам файлов
 
 ## API
-- `GET /api/v1/admin/files/stats` — общая статистика файлов
-- `GET /api/v1/admin/files/buckets` — статистика MinIO buckets
-- `GET /api/v1/admin/files/types` — статистика по типам
+- `GET /api/admin/files/stats` — общая статистика файлов
+- `GET /api/admin/files/buckets` — статистика MinIO buckets
+- `GET /api/admin/files/types` — статистика по типам
 
 ## Безопасность
 - Только метаданные — содержимое файлов не читается
@@ -75,7 +75,7 @@
 - Mobile: sidebar → drawer, карточки
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `adminStore` (fileStats, buckets, types)
 - MinIO API — статистика buckets
 - Yandex Disk API — статистика подключённых дисков

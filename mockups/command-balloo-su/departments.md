@@ -19,4 +19,4 @@
 - `GET /api/departments/:id/members` — участники отдела (для превью)
 
 ## Технологии
-- React 19
+- React 18

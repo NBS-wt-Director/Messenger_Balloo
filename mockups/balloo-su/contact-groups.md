@@ -124,6 +124,6 @@ sidebar со списком групп (по образцу «Контакты»
   скролл
 
 ## Технологии
-- React 19 (packages/web), Zustand: `contactGroupStore`
+- React 18 (packages/web), Zustand: `contactGroupStore`
 - REST через `services/api.ts`; чекбоксы — нативные + счётчик
 - Макетная интерактивность — inline-скрипт по образцу `group-create.html`

@@ -39,14 +39,14 @@
 - `PublicGroupsList` — список публичных групп
 
 ## API
-- `GET /api/v1/users/:username/public` — публичный профиль (SSR)
-- `POST /api/v1/contacts` — добавление в контакты (требует авторизации)
+- `GET /api/users/:username/public` — публичный профиль (SSR)
+- `POST /api/contacts` — добавление в контакты (требует авторизации)
 
 ## Адаптивность
 - Desktop: page-container--narrow
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js (SSR для SEO)
+- React 18 + Vite SPA
 - Open Graph meta-теги
 - Zustand: `authStore` (проверка авторизации для кнопок)

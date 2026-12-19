@@ -29,5 +29,5 @@ CRUD глобальных объявлений и баннеров. Объявл
 - `announcements` — добавлено поле `createdByAdminId` (FK → users)
 
 ## Технологии
-- React 19 / Next.js 15
+- React 18 + Vite
 - Действия админа логируются в `audit_logs`

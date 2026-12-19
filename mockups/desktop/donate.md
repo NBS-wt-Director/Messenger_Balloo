@@ -20,4 +20,4 @@
 
 ## Технологии
 - Electron / Tauri
-- React 19
+- React 18

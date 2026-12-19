@@ -61,8 +61,8 @@
 - `DataTypeBadge` — badge Seed / Runtime
 
 ## API
-- `GET /api/v1/specifity/data` — каталог сущностей (группы, таблицы, модели, тип)
-- `GET /api/v1/specifity/data/:table` — детали таблицы (колонки, индексы, связи)
+- `GET /api/specifity/data` — каталог сущностей (группы, таблицы, модели, тип)
+- `GET /api/specifity/data/:table` — детали таблицы (колонки, индексы, связи)
 - Данные из Prisma-схемы / `docs/03-database-schema.md`, SSG
 
 ## Адаптивность / мобильные взаимодействия
@@ -70,6 +70,6 @@
 - Мобильный: таблицы горизонтально-скроллируемые
 
 ## Технологии
-- Next.js 14 + TypeScript (SSG)
+- Vite 14 + TypeScript (SSG)
 - Данные из Prisma-схемы (`packages/server/prisma/schema.prisma`)
 - Общий `SpecSidebar` (shared layout)

@@ -57,9 +57,9 @@
 - `RecentReportsTable` — таблица последних жалоб
 
 ## API
-- `GET /api/v1/admin/stats` — статистика (пользователи, сообщения, жалобы)
-- `GET /api/v1/admin/alerts` — активные алерты
-- `GET /api/v1/admin/reports?status=pending` — последние жалобы
+- `GET /api/admin/stats` — статистика (пользователи, сообщения, жалобы)
+- `GET /api/admin/alerts` — активные алерты
+- `GET /api/admin/reports?status=pending` — последние жалобы
 
 ## WebSocket
 - `admin:stats` — realtime обновление статистики
@@ -76,7 +76,7 @@
 - Mobile: sidebar → drawer
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `adminStore` (stats, alerts, reports)
 - WebSocket: realtime метрики
 - Prometheus: сбор метрик

@@ -20,5 +20,5 @@
 - `POST /api/applications` — отправка заявки (vacancy_id, name, email, phone, city, resume_url, github, experience, about, salary, start_date)
 
 ## Технологии
-- React 19 / Next.js 15
+- React 18 + Vite
 - Валидация на клиенте и сервере

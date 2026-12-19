@@ -59,5 +59,5 @@
 - Mobile: полный экран, реакции wrap
 
 ## Технологии
-- React 19 + Next.js (SSR для SEO)
+- React 18 + Vite SPA
 - Markdown-рендер (react-markdown)

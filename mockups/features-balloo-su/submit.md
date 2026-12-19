@@ -45,6 +45,6 @@
 - `PrioritySelect` — выбор приоритета
 
 ## API
-- `POST /api/v1/features` — создать фичу
-- `POST /api/v1/uploads` — загрузка скриншотов
-- `GET /api/v1/features?search=` — проверка дубликатов (suggest)
+- `POST /api/features` — создать фичу
+- `POST /api/uploads` — загрузка скриншотов
+- `GET /api/features?search=` — проверка дубликатов (suggest)

@@ -80,7 +80,7 @@
 
 | Метод | Endpoint | Описание |
 |---|---|---|
-| `GET` | `/api/v1/chats/{chatId}/attachments?type={type}&page={page}&q={query}` | Получить вложения чата по типу с пагинацией и поиском |
+| `GET` | `/api/chats/{chatId}/attachments?type={type}&page={page}&q={query}` | Получить вложения чата по типу с пагинацией и поиском |
 
 ### WebSocket events
 

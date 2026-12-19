@@ -19,5 +19,5 @@
 - `PUT /api/admin/applications/:id/stage` — изменение этапа
 
 ## Технологии
-- React 19
+- React 18
 - Единое API (те же данные, что в command.balloo.su)

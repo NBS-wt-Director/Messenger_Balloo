@@ -107,17 +107,17 @@
 - `CallOverlay` — overlay звонка
 
 ## API
-- `GET /api/v1/chats` — список чатов
-- `GET /api/v1/chats/:id/messages` — история сообщений (пагинация)
-- `POST /api/v1/chats/:id/messages` — отправка сообщения
-- `PATCH /api/v1/messages/:id` — редактирование
-- `DELETE /api/v1/messages/:id` — удаление
-- `POST /api/v1/chats/:id/messages/:id/reactions` — реакция
-- `POST /api/v1/chats/:id/polls` — создание опроса
-- `POST /api/v1/chats/:id/voice` — отправка голосового
-- `POST /api/v1/chats/:id/files` — загрузка вложения
-- `POST /api/v1/chats/:id/messages/:id/forward` — пересылка
-- `GET /api/v1/chats/:id/export` — экспорт в PDF
+- `GET /api/chats` — список чатов
+- `GET /api/chats/:id/messages` — история сообщений (пагинация)
+- `POST /api/chats/:id/messages` — отправка сообщения
+- `PATCH /api/messages/:id` — редактирование
+- `DELETE /api/messages/:id` — удаление
+- `POST /api/chats/:id/messages/:id/reactions` — реакция
+- `POST /api/chats/:id/polls` — создание опроса
+- `POST /api/chats/:id/voice` — отправка голосового
+- `POST /api/chats/:id/files` — загрузка вложения
+- `POST /api/chats/:id/messages/:id/forward` — пересылка
+- `GET /api/chats/:id/export` — экспорт в PDF
 
 ## WebSocket
 - `chat:message` — новое сообщение
@@ -136,7 +136,7 @@
 - Desktop: окно приложения с sidebar
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `chatStore` (chats[], activeChat, messages[])
 - WebSocket: realtime сообщения, статусы
 - WebRTC: звонки (медиа-стримы)

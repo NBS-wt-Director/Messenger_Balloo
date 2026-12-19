@@ -27,12 +27,12 @@
 - `VersionNavigation` — навигация между соседними версиями
 
 ## API
-- `GET /api/versions/:version` — детали конкретной версии
-- `GET /api/versions/:version/neighbors` — соседние версии (prev/next)
+- `GET /api/history/versions/:version` — детали конкретной версии
+- `GET /api/history/versions/:version/neighbors` — соседние версии (prev/next)
 
 ## Адаптивность
 - Desktop: полная ширина
 - Mobile: вертикальный стек, навигация сворачивается
 
 ## Технологии
-- React 19 / Next.js 15 (SSR, generateStaticParams для каждой версии)
+- React 18 + Vite (SSR, generateStaticParams для каждой версии)

@@ -33,5 +33,5 @@
 - `DELETE /admin/bots/:id` — НЕ добавлять (удаление только создателем через user-API)
 
 ## Технологии
-- React 19 / Next.js 15
+- React 18 + Vite
 - Действия админа логируются в `audit_logs`

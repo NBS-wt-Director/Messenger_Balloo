@@ -48,5 +48,5 @@
 - Mobile: полный экран, карточки вертикально
 
 ## Технологии
-- React 19 + Next.js (SSR для SEO)
+- React 18 + Vite SPA
 - Markdown-рендер для анонсов

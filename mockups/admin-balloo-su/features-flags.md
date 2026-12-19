@@ -10,6 +10,6 @@
 - Uvedomlenie: banner na vsekh ekrakh + push
 
 ## API
-- GET /api/v1/admin/feature-flags
-- PATCH /api/v1/admin/feature-flags/:key/toggle
-- POST /api/v1/admin/feature-flags/notify
+- GET /api/admin/feature-flags
+- PATCH /api/admin/feature-flags/:key/toggle
+- POST /api/admin/feature-flags/notify

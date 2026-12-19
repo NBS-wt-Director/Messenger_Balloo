@@ -53,9 +53,9 @@
 - `CreateGroupButton` — кнопка создания
 
 ## API
-- `POST /api/v1/groups` — создание группы
-- `POST /api/v1/groups/:id/avatar` — загрузка аватара
-- `POST /api/v1/groups/:id/invite-link` — генерация ссылки-приглашения
+- `POST /api/groups` — создание группы
+- `POST /api/chats/:id/avatar` — загрузка аватара
+- `POST /api/chats/:id/invite-link` — генерация ссылки-приглашения
 
 ## WebSocket
 - `group:created` — группа создана
@@ -66,7 +66,7 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `groupStore` (createGroup, groupTypes)
 - Аватары — MinIO storage
 - СМИ-группы — модерация документов (v2)

@@ -49,8 +49,8 @@
 - `SpecWsEventTable` — таблица WebSocket events
 
 ## API
-- `GET /api/v1/specifity/endpoints` — каталог эндпоинтов (группы, методы, пути, доступ)
-- `GET /api/v1/specifity/websocket-events` — список WS events
+- `GET /api/specifity/endpoints` — каталог эндпоинтов (группы, методы, пути, доступ)
+- `GET /api/specifity/websocket-events` — список WS events
 - Данные из `docs/04-api-websocket-spec.md` / OpenAPI-схемы, SSG
 
 ## Адаптивность / мобильные взаимодействия
@@ -58,6 +58,6 @@
 - Мобильный: таблицы горизонтально-скроллируемые
 
 ## Технологии
-- Next.js 14 + TypeScript (SSG)
+- Vite 14 + TypeScript (SSG)
 - Данные из OpenAPI-схемы + `docs/04-api-websocket-spec.md`
 - Общий `SpecSidebar` (shared layout)

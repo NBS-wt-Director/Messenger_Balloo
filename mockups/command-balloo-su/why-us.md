@@ -23,4 +23,4 @@
 - `GET /api/company/stack` — стек технологий
 
 ## Технологии
-- React 19 / Next.js 15 (SSR для SEO)
+- React 18 + Vite (SSR для SEO)

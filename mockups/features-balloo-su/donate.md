@@ -11,4 +11,4 @@
 - Единое API для всех узлов
 
 ## Технологии
-- React 19 / Next.js 15 (SSR)
+- React 18 + Vite (SSR)

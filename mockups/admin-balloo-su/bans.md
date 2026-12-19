@@ -62,12 +62,12 @@
 - `BanTimer` — таймер обжалования
 
 ## API
-- `GET /api/v1/admin/bans?status=active` — активные баны
-- `GET /api/v1/admin/bans/appeals` — обжалования
-- `GET /api/v1/admin/bans/requests` — запросы на бан
-- `POST /api/v1/admin/bans/:id/confirm` — подтверждение бана (4 админа)
-- `POST /api/v1/admin/bans/:id/unban` — снятие бана
-- `POST /api/v1/admin/bans/:id/appeal/reject` — отклонить обжалование
+- `GET /api/admin/bans?status=active` — активные баны
+- `GET /api/admin/bans/appeals` — обжалования
+- `GET /api/admin/bans/requests` — запросы на бан
+- `POST /api/admin/bans/:id/confirm` — подтверждение бана (4 админа)
+- `POST /api/admin/bans/:id/unban` — снятие бана
+- `POST /api/admin/bans/:id/appeal/reject` — отклонить обжалование
 
 ## WebSocket
 - `ban:appeal_submitted` — подано обжалование
@@ -85,7 +85,7 @@
 - Mobile: sidebar → drawer
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `adminStore` (bans[], appeals[], requests[])
 - Таймеры: cron job (проверка истечения обжалования)
 - Multi-admin confirmation: блокировка до 4 подтверждений

@@ -37,10 +37,10 @@
 - `QRLoginButton` — кнопка входа через QR
 
 ## API
-- `POST /api/v1/auth/command/login` — вход сотрудника
-- `POST /api/v1/auth/oauth/yandex` — OAuth Яндекс
-- `POST /api/v1/auth/sso` — Balloo SSO
-- `POST /api/v1/devices/pair-token` — QR-токен
+- `POST /api/auth/command/login` — вход сотрудника
+- `POST /api/auth/oauth/yandex` — OAuth Яндекс
+- `POST /api/auth/sso` — Balloo SSO
+- `POST /api/devices/pair-token` — QR-токен
 
 ## Безопасность
 - Доступ только для действующих сотрудников

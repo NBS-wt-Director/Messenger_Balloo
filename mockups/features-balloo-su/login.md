@@ -37,10 +37,10 @@
 - `GuestVotingNotice` — уведомление о гостевом голосовании
 
 ## API
-- `POST /api/v1/auth/login` — вход (общий endpoint)
-- `POST /api/v1/auth/oauth/:provider` — OAuth
-- `POST /api/v1/devices/pair-token` — QR-токен
-- `POST /api/v1/features/:id/vote` — голосование (требует auth для сохранения)
+- `POST /api/auth/login` — вход (общий endpoint)
+- `POST /api/auth/oauth/:provider` — OAuth
+- `POST /api/devices/pair-token` — QR-токен
+- `POST /api/features/:id/vote` — голосование (требует auth для сохранения)
 
 ## Особенности
 - Единый аккаунт Balloo для всех узлов (SSO)

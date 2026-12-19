@@ -43,14 +43,14 @@
 - `EmptyState` — пустое состояние
 
 ## API
-- `GET /api/v1/chats/archived` — список архивированных чатов
-- `POST /api/v1/chats/:id/unarchive` — восстановление
-- `DELETE /api/v1/chats/:id` — окончательное удаление
+- `GET /api/chats/archived` — список архивированных чатов
+- `POST /api/chats/:id/unarchive` — восстановление
+- `DELETE /api/chats/:id` — окончательное удаление
 
 ## Адаптивность
 - Desktop: page-container
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `chatStore` (archivedChats[], unarchive, deleteArchived)

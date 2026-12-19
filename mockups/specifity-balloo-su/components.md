@@ -47,8 +47,8 @@
 - `SpecCompChip` — chip компонента (с модификатором `--global`)
 
 ## API
-- `GET /api/v1/specifity/components` — каталог компонентов (узел, имя, тип global/private)
-- `GET /api/v1/specifity/components/:node` — компоненты конкретного узла
+- `GET /api/specifity/components` — каталог компонентов (узел, имя, тип global/private)
+- `GET /api/specifity/components/:node` — компоненты конкретного узла
 - Данные из `index_ecrans.json` (поле `components_*`) + каталога компании, SSG
 
 ## Адаптивность / мобильные взаимодействия
@@ -57,6 +57,6 @@
 - Мобильный: 1 колонка, chip-списки с переносом
 
 ## Технологии
-- Next.js 14 + TypeScript (SSG)
+- Vite 14 + TypeScript (SSG)
 - Данные из `index_ecrans.json` + `/general_files/components/`
 - Общий `SpecSidebar` (shared layout)

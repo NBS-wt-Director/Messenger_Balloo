@@ -18,6 +18,6 @@
 - `DELETE /api/admin/versions/:id` — удаление
 
 ## Технологии
-- React 19
+- React 18
 - Markdown-редактор для changelog
 - Единое API (те же данные, что в history.balloo.su)

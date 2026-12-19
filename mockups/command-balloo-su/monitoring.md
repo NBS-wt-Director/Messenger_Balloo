@@ -66,12 +66,12 @@
 - `AlertsList` — список алертов с Ack
 
 ## API
-- `GET /api/v1/command/monitoring/summary` — статус, uptime, latency, RPS
-- `GET /api/v1/command/monitoring/realtime` — активные пользователи
-- `GET /api/v1/command/monitoring/services` — статус сервисов
-- `GET /api/v1/command/monitoring/resources` — ресурсы серверов
-- `GET /api/v1/command/monitoring/alerts` — алерты за 24ч
-- `POST /api/v1/command/monitoring/alerts/:id/ack` — подтверждение алерта
+- `GET /api/command/monitoring/summary` — статус, uptime, latency, RPS
+- `GET /api/command/monitoring/realtime` — активные пользователи
+- `GET /api/command/monitoring/services` — статус сервисов
+- `GET /api/command/monitoring/resources` — ресурсы серверов
+- `GET /api/command/monitoring/alerts` — алерты за 24ч
+- `POST /api/command/monitoring/alerts/:id/ack` — подтверждение алерта
 
 ## WebSocket
 - `monitoring:metrics` — realtime обновление метрик
@@ -83,7 +83,7 @@
 - Mobile: sidebar → drawer, карточки подряд
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `commandStore` (monitoring, services, resources, alerts)
 - Prometheus — сбор метрик
 - Grafana — графики (embed / API)

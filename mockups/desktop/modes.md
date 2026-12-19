@@ -57,7 +57,7 @@
 - `Tray` + `Menu.buildFromTemplate()` для tray-popup
 - `globalShortcut.register()` для хоткеев
 - `app.setLoginItemSettings()` для auto-launch
-- React 19 для контента внутри окна
+- React 18 для контента внутри окна
 
 ## Дизайн-требования
 - Дизайн-система: `@balloo/shared`

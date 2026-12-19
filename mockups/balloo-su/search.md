@@ -40,15 +40,15 @@
 - `EmptyState` — пустое состояние для табов
 
 ## API
-- `GET /api/v1/search?q=...&type=all|chats|people|files|media|links` — глобальный поиск
-- `GET /api/v1/search/recent` — недавние поиски
+- `GET /api/search?q=...&type=all|chats|people|files|media|links` — глобальный поиск
+- `GET /api/search/recent` — недавние поиски
 
 ## Адаптивность
 - Desktop: page-container, центрированный
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `searchStore` (query, activeTab, results)
 - Debounce: 300ms перед запросом
 - Поиск: серверный (PostgreSQL full-text search)

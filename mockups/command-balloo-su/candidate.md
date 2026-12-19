@@ -27,10 +27,10 @@
 - `ActivityTimeline` — хронология действий
 
 ## API
-- `GET /api/v1/hiring/candidates/:id` — данные кандидата
-- `PATCH /api/v1/hiring/candidates/:id/stage` — смена этапа
-- `POST /api/v1/hiring/candidates/:id/notes` — добавить заметку
-- `POST /api/v1/hiring/candidates/:id/offer` — отправить оффер
-- `POST /api/v1/hiring/candidates/:id/reject` — отклонить
-- `GET /api/v1/hiring/candidates/:id/history` — история действий
-- `GET /api/v1/hiring/candidates/:id/resume` — скачать резюме
+- `GET /api/hiring/candidates/:id` — данные кандидата
+- `PATCH /api/hiring/candidates/:id/stage` — смена этапа
+- `POST /api/hiring/candidates/:id/notes` — добавить заметку
+- `POST /api/hiring/candidates/:id/offer` — отправить оффер
+- `POST /api/hiring/candidates/:id/reject` — отклонить
+- `GET /api/hiring/candidates/:id/history` — история действий
+- `GET /api/hiring/candidates/:id/resume` — скачать резюме

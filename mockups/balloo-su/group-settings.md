@@ -50,26 +50,26 @@
 - `AddChatModal` — подмодалка добавления чата
 
 ## API
-- `GET /api/v1/groups/:id` — данные группы
-- `PATCH /api/v1/groups/:id` — обновление основных настроек
-- `GET /api/v1/groups/:id/members` — список участников
-- `PATCH /api/v1/groups/:id/members/:userId/role` — изменение роли
-- `GET /api/v1/groups/:id/templates` — шаблоны сообщений
-- `POST /api/v1/groups/:id/templates` — создание шаблона
-- `PATCH /api/v1/groups/:id/templates/:id` — обновление шаблона
-- `GET /api/v1/groups/:id/showcase` — витрина товаров
-- `POST /api/v1/groups/:id/showcase` — добавить товар
-- `GET /api/v1/groups/:id/schedule` — расписание офисов
-- `PATCH /api/v1/groups/:id/schedule` — обновить расписание
-- `POST /api/v1/groups/:id/schedule` — добавить офис
-- `DELETE /api/v1/groups/:id/schedule/:officeId` — удалить офис
-- `PATCH /api/v1/groups/:id/client-chat-admins` — админы чата клиентов
-- `PATCH /api/v1/groups/:id/employee-chat-admins` — админы чата сотрудников
-- `POST /api/v1/groups/:id/advertising` — заказ рекламы
-- `GET /api/v1/groups/:id/additional-chats` — дополнительные чаты
-- `POST /api/v1/groups/:id/export` — экспорт настроек
-- `POST /api/v1/groups/:id/import` — импорт настроек
-- `DELETE /api/v1/groups/:id` — удаление (только при 0 участников)
+- `GET /api/chats/:id` — данные группы
+- `PATCH /api/chats/:id` — обновление основных настроек
+- `GET /api/chats/:id/members` — список участников
+- `PATCH /api/chats/:id/admins/:userId` — изменение роли
+- `GET /api/chats/:id/templates` — шаблоны сообщений
+- `POST /api/chats/:id/templates` — создание шаблона
+- `PATCH /api/chats/:id/templates/:id` — обновление шаблона
+- `GET /api/chats/:id/showcase` — витрина товаров
+- `POST /api/chats/:id/showcase` — добавить товар
+- `GET /api/chats/:id/schedule` — расписание офисов
+- `PATCH /api/chats/:id/schedule` — обновить расписание
+- `POST /api/chats/:id/schedule` — добавить офис
+- `DELETE /api/chats/:id/schedule/:officeId` — удалить офис
+- `PATCH /api/chats/:id/client-chat-admins` — админы чата клиентов
+- `PATCH /api/chats/:id/employee-chat-admins` — админы чата сотрудников
+- `POST /api/chats/:id/advertising` — заказ рекламы
+- `GET /api/chats/:id/additional-chats` — дополнительные чаты
+- `POST /api/chats/:id/export` — экспорт настроек
+- `POST /api/chats/:id/import` — импорт настроек
+- `DELETE /api/chats/:id` — удаление (только при 0 участников)
 
 ## WebSocket
 - `group:updated` — настройки обновлены
@@ -84,7 +84,7 @@
 - Mobile: список разделов → контент, подвкладки горизонтально скролятся, модалка на весь экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `groupStore` (group, members, roles, templates, showcase, schedule)
 - Подвкладки реализованы через data-tab-group
 - Модалки управляются через Zustand `modalStore`

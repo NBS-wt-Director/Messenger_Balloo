@@ -65,10 +65,10 @@
 - `OfflineCacheSettings` — оффлайн-кэш (SQLite)
 
 ## API
-- `GET /api/v1/users/me/settings` — получение настроек
-- `PATCH /api/v1/users/me/settings` — обновление настроек
-- `PATCH /api/v1/users/me/settings/notifications` — настройки уведомлений
-- `PATCH /api/v1/users/me/settings/dnd` — настройки DND
+- `GET /api/users/me/settings` — получение настроек
+- `PATCH /api/users/me/settings` — обновление настроек
+- `PATCH /api/users/me/settings/notifications` — настройки уведомлений
+- `PATCH /api/users/me/settings/dnd` — настройки DND
 
 ## WebSocket
 - `settings:sync` — синхронизация настроек между устройствами
@@ -78,7 +78,7 @@
 - Mobile: список разделов → контент
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `settingsStore` (notifications, dnd, calls, cache)
 - Оффлайн-кэш: SQLite (WA-SQLite для web, expo-sqlite для mobile)
 - Push: Web Push API / FCM / APNs

@@ -62,13 +62,13 @@
 - `ReCaptchaModal` — модалка reCAPTCHA
 
 ## API
-- `POST /api/v1/auth/login` — вход по email+пароль
-- `GET /api/v1/auth/oauth/:provider` — редирект (302) на authorize URL провайдера; провайдер не настроен → 302 на `/#/login?oauth_error=not_configured`
-- `GET /api/v1/auth/oauth/yandex-callback` — callback Яндекс
-- `GET /api/v1/auth/oauth/vk/callback` — callback VK
-- `GET /api/v1/auth/oauth/mailru/callback` — callback Mail.ru
-- `POST /api/v1/auth/recaptcha/verify` — проверка reCAPTCHA
-- `POST /api/v1/devices/pair-token` — QR-токен для входа через устройство
+- `POST /api/auth/login` — вход по email+пароль
+- `GET /api/auth/oauth/:provider` — редирект (302) на authorize URL провайдера; провайдер не настроен → 302 на `/#/login?oauth_error=not_configured`
+- `GET /api/auth/oauth/yandex-callback` — callback Яндекс
+- `GET /api/auth/oauth/vk/callback` — callback VK
+- `GET /api/auth/oauth/mailru/callback` — callback Mail.ru
+- `POST /api/auth/recaptcha/verify` — проверка reCAPTCHA
+- `POST /api/devices/pair-token` — QR-токен для входа через устройство
 
 ## Безопасность
 - JWT access + refresh tokens
@@ -82,7 +82,7 @@
 - Desktop: показывается в окне приложения
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - NextAuth.js — OAuth-провайдеры
 - Zustand: `authStore` (token, user, login, logout)
 - JWT в httpOnly cookies

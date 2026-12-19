@@ -25,5 +25,5 @@
 - `GET /api/command/employees/:id` — профиль сотрудника по ID
 
 ## Технологии
-- React 19 / Next.js 15
+- React 18 + Vite
 - SSO-авторизация сотрудников

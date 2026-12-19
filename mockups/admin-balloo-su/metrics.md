@@ -62,10 +62,10 @@
 - `PrometheusTargetsTable` — таблица targets
 
 ## API
-- `GET /api/v1/admin/metrics/summary` — uptime, latency, RPS, алерты
-- `GET /api/v1/admin/metrics/charts?type=cpu|ram|network` — данные графиков
-- `GET /api/v1/admin/logs?q=...` — поиск по логам (ELK)
-- `GET /api/v1/admin/prometheus/targets` — статус targets
+- `GET /api/admin/metrics/summary` — uptime, latency, RPS, алерты
+- `GET /api/admin/metrics/charts?type=cpu|ram|network` — данные графиков
+- `GET /api/admin/logs?q=...` — поиск по логам (ELK)
+- `GET /api/admin/prometheus/targets` — статус targets
 
 ## Безопасность
 - 2FA для админа
@@ -77,7 +77,7 @@
 - Mobile: sidebar → drawer, графики подряд
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `adminStore` (metrics, logs, targets)
 - Prometheus — сбор метрик
 - Grafana — графики (embed iframe / API)

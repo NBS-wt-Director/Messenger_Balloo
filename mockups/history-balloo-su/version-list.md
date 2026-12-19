@@ -25,13 +25,13 @@
 - `VersionTabs` — фильтры (Все / Релизы / В планах)
 
 ## API
-- `GET /api/versions` — список всех версий (с пагинацией)
-- `GET /api/versions?status=planned` — только планируемые
-- `GET /api/versions?status=released` — только релизные
+- `GET /api/history/versions` — список всех версий (с пагинацией)
+- `GET /api/history/versions?status=planned` — только планируемые
+- `GET /api/history/versions?status=released` — только релизные
 
 ## Адаптивность
 - Desktop: карточки на всю ширину
 - Mobile: вертикальный стек
 
 ## Технологии
-- React 19 / Next.js 15 (SSR, generateStaticParams)
+- React 18 + Vite (SSR, generateStaticParams)

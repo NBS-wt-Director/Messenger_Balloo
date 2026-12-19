@@ -37,10 +37,10 @@
    - Сессию можно отозвать в любой момент
 
 ## QR-код
-- Генерируется на сервере: `POST /api/v1/devices/pair-token`
+- Генерируется на сервере: `POST /api/devices/pair-token`
 - Содержит: `balloo://pair/<token>`
 - TTL: 60 секунд
-- После сканирования: `POST /api/v1/devices/pair/confirm` на обоих устройствах
+- После сканирования: `POST /api/devices/pair/confirm` на обоих устройствах
 - Октагон-логотип Balloo в центре QR (поверх данных с коррекцией ошибок)
 
 ## Дизайн-требования
@@ -57,9 +57,9 @@
 - `PairingSecurityInfo` — информация о безопасности
 
 ## API
-- `POST /api/v1/devices/pair-token` — генерация токена привязки (возвращает QR-данные)
-- `POST /api/v1/devices/pair/confirm` — подтверждение привязки (вызывается обоими устройствами)
-- `GET /api/v1/devices/pair/:token/status` — статус привязки (pending/confirmed/expired)
+- `POST /api/devices/pair-token` — генерация токена привязки (возвращает QR-данные)
+- `POST /api/devices/pair/confirm` — подтверждение привязки (вызывается обоими устройствами)
+- `GET /api/devices/pair/:token/status` — статус привязки (pending/confirmed/expired)
 
 ## Технологии
 - QR-генерация: `qrcode` npm package (server-side) или `qrcode.react` (client-side)

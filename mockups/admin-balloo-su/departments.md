@@ -18,4 +18,4 @@
 - `DELETE /api/admin/departments/:id` — удаление
 
 ## Технологии
-- React 19
+- React 18

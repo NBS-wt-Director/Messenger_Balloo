@@ -32,6 +32,6 @@
 - `service_status_snapshots` — nodeId, status (up/degraded/down), latencyMs, checkedAt (time-series)
 
 ## Технологии
-- React 19 / Next.js 15
+- React 18 + Vite
 - Health-check воркеры (cron) пишут в `service_status_snapshots`
 - WebSocket: `status.update` для real-time пуша в дашборд

@@ -26,4 +26,4 @@
 - `GET /api/departments/:id/sprint` — прогресс спринта
 
 ## Технологии
-- React 19
+- React 18

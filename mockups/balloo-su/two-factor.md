@@ -33,6 +33,6 @@
 - Mobile: без сайдбара, вертикальный стек
 
 ## Технологии
-- React 19 / Next.js 15
+- React 18 + Vite
 - TOTP-библиотека (otplib)
 - Секреты хранятся в `user_2fa_secrets` (totpSecret, backupCodes Json, isEnabled)

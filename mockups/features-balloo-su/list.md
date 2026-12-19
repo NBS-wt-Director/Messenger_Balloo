@@ -47,9 +47,9 @@
 - `FilterSidebar` — боковая панель фильтров
 
 ## API
-- `GET /api/v1/features?category=&status=&sort=` — список фич
-- `POST /api/v1/features/:id/vote` — голосование
-- `GET /api/v1/features/stats` — статистика
+- `GET /api/features?category=&status=&sort=` — список фич
+- `POST /api/features/:id/vote` — голосование
+- `GET /api/features/stats` — статистика
 
 ## Адаптивность
 - Desktop: sidebar + content

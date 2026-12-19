@@ -43,9 +43,9 @@
 - `QRLoginButton` — кнопка входа через QR
 
 ## API
-- `POST /api/v1/auth/admin/login` — вход с 2FA
-- `POST /api/v1/auth/admin/2fa/verify` — проверка TOTP кода
-- `POST /api/v1/devices/pair-token` — QR-токен (с требованием 2FA)
+- `POST /api/auth/admin/login` — вход с 2FA
+- `POST /api/auth/admin/2fa/verify` — проверка TOTP кода
+- `POST /api/devices/pair-token` — QR-токен (с требованием 2FA)
 
 ## Безопасность
 - 2FA обязательно (TOTP или SMS)

@@ -48,9 +48,9 @@
 - `AutoReplyTag` — тег автоответа
 
 ## API
-- `GET /api/v1/support/chat` — история чата с поддержкой
-- `POST /api/v1/support/chat/messages` — отправка сообщения
-- `GET /api/v1/support/status` — статус поддержки (онлайн, время ответа)
+- `GET /api/support/chat` — история чата с поддержкой
+- `POST /api/support/chat/messages` — отправка сообщения
+- `GET /api/support/status` — статус поддержки (онлайн, время ответа)
 
 ## WebSocket
 - `support:message` — новое сообщение от поддержки
@@ -62,7 +62,7 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `supportStore` (messages[], status, sendMessage)
 - WebSocket: realtime сообщения
 - Автоответ: серверный бот при первом обращении

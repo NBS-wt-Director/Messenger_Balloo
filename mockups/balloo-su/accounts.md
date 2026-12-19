@@ -71,12 +71,12 @@
 - `NotificationToggle` — toggle уведомлений аккаунта
 
 ## API
-- `GET /api/v1/accounts` — список подключённых аккаунтов на устройстве
-- `POST /api/v1/accounts/switch` — переключение активного аккаунта
-- `POST /api/v1/accounts/add` — добавление аккаунта (login flow)
-- `DELETE /api/v1/accounts/:id` — отключение аккаунта (сессия удаляется, данные остаются)
-- `PATCH /api/v1/accounts/:id/notifications` — вкл/выкл уведомлений для аккаунта
-- `GET /api/v1/accounts/:id/stats` — статистика аккаунта (чаты, контакты, непрочитанные)
+- `GET /api/accounts` — список подключённых аккаунтов на устройстве
+- `POST /api/accounts/switch` — переключение активного аккаунта
+- `POST /api/accounts/add` — добавление аккаунта (login flow)
+- `DELETE /api/accounts/:id` — отключение аккаунта (сессия удаляется, данные остаются)
+- `PATCH /api/accounts/:id/notifications` — вкл/выкл уведомлений для аккаунта
+- `GET /api/accounts/:id/stats` — статистика аккаунта (чаты, контакты, непрочитанные)
 
 ## WebSocket
 - `account:switch` — событие переключения аккаунта (сервер переключает WS-контекст)
@@ -90,7 +90,7 @@
 - Desktop sidebar: пункт «Аккаунты» в навигации
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `accountStore` (activeAccountId, accounts[], switchAccount, addAccount, removeAccount)
 - WebSocket: мультиплексирование — один WS, несколько аккаунтов (account_id в payload)
 - Push: метка аккаунта в уведомлении (title prefix или avatar)

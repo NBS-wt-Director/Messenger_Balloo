@@ -26,5 +26,5 @@
 - `GET /api/sprints/current` — текущий спринт
 
 ## Технологии
-- React 19
+- React 18
 - WebSocket для real-time обновлений

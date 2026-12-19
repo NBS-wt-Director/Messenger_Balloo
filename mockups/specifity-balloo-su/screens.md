@@ -40,8 +40,8 @@
 - `SpecScreenRow` — строка экрана (ID, название, файл, статус)
 
 ## API
-- `GET /api/v1/specifity/screens` — список всех экранов (ID, название, путь к макету, узел, статус, описание)
-- `GET /api/v1/specifity/nodes/:id/screens` — экраны конкретного узла
+- `GET /api/specifity/screens` — список всех экранов (ID, название, путь к макету, узел, статус, описание)
+- `GET /api/specifity/nodes/:id/screens` — экраны конкретного узла
 - Клик по экрану → переход на `specification.html?id=1_xx_yy` (split-view)
 - Данные из `index_ecrans.json`, SSG
 
@@ -50,6 +50,6 @@
 - Планшет/мобильный: таблицы горизонтально-скроллируемые, фильтры в строку с переносом
 
 ## Технологии
-- Next.js 14 + TypeScript (SSG)
+- Vite 14 + TypeScript (SSG)
 - Данные из `index_ecrans.json`
 - Общий `SpecSidebar` (shared layout)

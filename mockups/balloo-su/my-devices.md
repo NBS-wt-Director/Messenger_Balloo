@@ -50,11 +50,11 @@
 - `StopSessionButton` — кнопка остановки с подтверждением
 
 ## API
-- `GET /api/v1/devices` — список устройств с активными сессиями
-- `PATCH /api/v1/devices/:id` — переименовать устройство
-- `DELETE /api/v1/sessions/:id` — остановить сессию
-- `DELETE /api/v1/sessions` (except current) — завершить все другие
-- `GET /api/v1/sessions/:id` — детали сессии
+- `GET /api/devices` — список устройств с активными сессиями
+- `PATCH /api/devices/:id` — переименовать устройство
+- `DELETE /api/sessions/:id` — остановить сессию
+- `DELETE /api/sessions` (except current) — завершить все другие
+- `GET /api/sessions/:id` — детали сессии
 
 ## Адаптивность
 - Desktop: page-container--narrow

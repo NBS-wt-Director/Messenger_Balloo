@@ -218,7 +218,7 @@
 - archive.html, chat-attachments.html, report-message.html → Чаты (или без активного)
 
 **API-зависимости этого тикета:**
-- WebSocket: **native Node.js** (не Hono+uWebSockets). Подключение `ws://balloo.su/ws?token=<JWT>`
+- WebSocket: **native Node.js** (native Node.js). Подключение `ws://balloo.su/ws?token=<JWT>`
 - WS event `2fa.required`: payload `{userId, methods: ["email"]}` (не `["totp"]`)
 - Все WS события (message:new, call:invite, call:join, call:leave, chat:typing, message:read, user:status) — без изменений
 - Эндпоинт `POST /attachments/upload`: лимит **15 МБ** без облака (было 10 МБ), **1 ГБ** с облаком
@@ -287,7 +287,7 @@
 - **Нет** `POST /auth/2fa/backup-codes/regenerate` — удалён (backup-коды не нужны)
 - Капча: собственная серверная генерация (не reCAPTCHA/hCaptcha)
 - Rate limiting: 5 попыток/мин на login, капча после 3 неудач
-- OAuth: Яндекс, Mail.ru, Rambler (redirect URI `/api/v1/auth/oauth/<provider>/callback`)
+- OAuth: Яндекс, Mail.ru, Rambler (redirect URI `/api/auth/oauth/<provider>/callback`)
 - QR-привязка: `POST /devices/pair-token` (TTL 60 сек), `POST /devices/pair/confirm`
 - Управление устройствами: `GET /devices`, `GET /devices/:id`, `PATCH /devices/:id`, `DELETE /devices/:id`, `GET /sessions/:id`, `DELETE /sessions/:id`, `DELETE /sessions` (завершить все другие)
 
@@ -344,7 +344,7 @@
 **Layout:** Все 5 экранов — `window-sidebar` (320px) + `window-content` (flex:1).
 
 **API-зависимости этого тикета:**
-- WebSocket: **native Node.js** (не Hono+uWebSockets). Подключение `ws://balloo.su/ws?token=<JWT>`
+- WebSocket: **native Node.js** (native Node.js). Подключение `ws://balloo.su/ws?token=<JWT>`
 - Все WS события (message:new, call:invite, call:join, call:leave, chat:typing, message:read, user:status) — без изменений
 - WS event `2fa.required`: payload `{userId, methods: ["email"]}` (не `["totp"]`)
 - Эндпоинт `POST /attachments/upload`: лимит **15 МБ** без облака (было 10 МБ), **1 ГБ** с облаком

@@ -44,8 +44,8 @@
 - `MarkdownRenderer` — рендеринг Markdown-контента из файлов
 
 ## API
-- `GET /api/v1/content/rules` — получение текста правил (из `RULES.md`, SSR)
-- `GET /api/v1/content/privacy` — получение текста политики неразглашения (из `PRIVACY.md`, SSR)
+- `GET /api/content/rules` — получение текста правил (из `RULES.md`, SSR)
+- `GET /api/content/privacy` — получение текста политики неразглашения (из `PRIVACY.md`, SSR)
 
 ## Источник данных
 - `RULES.md` — файл в корне монорепо, содержит правила использования
@@ -57,7 +57,7 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js (SSR для SEO)
+- React 18 + Vite SPA
 - Markdown-парсер (react-markdown / mdx)
 - Файлы `RULES.md` и `PRIVACY.md` в корне монорепо
 - Версионирование: редакция от даты

@@ -21,5 +21,5 @@
 - `PUT /api/admin/donations/goal` — обновление цели
 
 ## Технологии
-- React 19
+- React 18
 - Единое API (данные со всех узлов с donate-страницами)

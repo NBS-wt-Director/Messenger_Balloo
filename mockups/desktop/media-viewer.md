@@ -82,7 +82,7 @@
 - CSS `transform: scale()` — зум
 - CSS `backdrop-filter: blur()` — glassmorphism overlay
 - Touch events — свайпы
-- React 19 + Next.js для контента
+- React 18 + Vite SPA для контента
 
 ## Дизайн-требования
 - Полностью тёмный фон (#000)

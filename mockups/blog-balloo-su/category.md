@@ -38,4 +38,4 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js (SSR для SEO)
+- React 18 + Vite SPA

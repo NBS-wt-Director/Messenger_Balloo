@@ -33,7 +33,7 @@
 ## API
 
 ### WebSocket
-- **native Node.js** (не Hono+uWebSockets). Подключение `ws://balloo.su/ws?token=<JWT>`
+- **native Node.js** (native Node.js). Подключение `ws://balloo.su/ws?token=<JWT>`
 - WS event `2fa.required`: payload `{userId, methods: ["email"]}` (не `["totp"]`)
 - Все WS события: message:new, call:invite, call:join, call:leave, chat:typing, message:read, user:status
 

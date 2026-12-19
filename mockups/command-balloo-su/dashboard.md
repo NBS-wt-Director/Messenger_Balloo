@@ -63,10 +63,10 @@
 - `NewsFeed` — лента новостей компании
 
 ## API
-- `GET /api/v1/command/dashboard` — данные дашборда (задачи, PR, спринт)
-- `GET /api/v1/command/tasks` — мои задачи
-- `GET /api/v1/command/metrics` — метрики продукта
-- `GET /api/v1/command/news` — новости компании
+- `GET /api/command/dashboard` — данные дашборда (задачи, PR, спринт)
+- `GET /api/command/tasks` — мои задачи
+- `GET /api/command/metrics` — метрики продукта
+- `GET /api/command/news` — новости компании
 
 ## WebSocket
 - `command:task_updated` — обновление задачи
@@ -81,6 +81,6 @@
 - Mobile: sidebar → drawer
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `commandStore` (dashboard, tasks, metrics, news)
 - Интеграция: GitHub API (PR), Jira (задачи), Mixpanel (метрики)

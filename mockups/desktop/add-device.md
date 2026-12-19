@@ -44,10 +44,10 @@
 - ● Подключено · WebSocket / 🔒 E2E / 💾 Yandex Disk / 📦 Кэш / v1.0.0-beta
 
 ## QR-код
-- Генерируется на сервере: `POST /api/v1/devices/pair-token`
+- Генерируется на сервере: `POST /api/devices/pair-token`
 - Содержит: `balloo://pair/<token>`
 - TTL: 60 секунд
-- После сканирования: `POST /api/v1/devices/pair/confirm` на обоих устройствах
+- После сканирования: `POST /api/devices/pair/confirm` на обоих устройствах
 - Октагон-логотип Balloo в центре QR (поверх данных с коррекцией ошибок)
 - На десктопе: QR показывается на экране, мобильное сканирует камерой
 - Двусторонний поток: мобильное может показать свой QR, а десктоп — не может сканировать (нет камеры), но может показать код для сканирования другим мобильным
@@ -69,13 +69,13 @@
 - `PairingSecurityInfo` — информация о безопасности
 
 ## API
-- `POST /api/v1/devices/pair-token` — генерация токена привязки (возвращает QR-данные)
-- `POST /api/v1/devices/pair/confirm` — подтверждение привязки (вызывается обоими устройствами)
-- `GET /api/v1/devices/pair/:token/status` — статус привязки (pending/confirmed/expired)
+- `POST /api/devices/pair-token` — генерация токена привязки (возвращает QR-данные)
+- `POST /api/devices/pair/confirm` — подтверждение привязки (вызывается обоими устройствами)
+- `GET /api/devices/pair/:token/status` — статус привязки (pending/confirmed/expired)
 
 ## Технологии
 - Electron 31 (primary) или Tauri (lightweight)
-- React 19 + Next.js для контента
+- React 18 + Vite SPA для контента
 - QR-генерация: `qrcode` npm package (server-side) или `qrcode.react` (client-side)
 - Deep link: `balloo://pair/<token>` обрабатывается мобильным приложением
 - WebSocket: уведомление об успешной привязке в реальном времени

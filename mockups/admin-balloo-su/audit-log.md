@@ -26,5 +26,5 @@
 - `audit_logs` — adminId, action, target, before (Json), after (Json), ip, createdAt. Поля достаточны для фильтров.
 
 ## Технологии
-- React 19 / Next.js 15
+- React 18 + Vite
 - Виртуализация: react-window / @tanstack/react-virtual

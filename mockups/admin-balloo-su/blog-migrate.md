@@ -52,5 +52,5 @@
 - Mobile: radio cards вертикально
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Авторизация админа (2FA)

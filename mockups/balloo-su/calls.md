@@ -38,8 +38,8 @@
 - `QuickCallButtons` — кнопки быстрого звонка (📞 / 📹)
 
 ## API
-- `GET /api/v1/calls` — история звонков (пагинация)
-- `POST /api/v1/calls` — инициация звонка
+- `GET /api/calls` — история звонков (пагинация)
+- `POST /api/calls` — инициация звонка
 
 ## WebSocket
 - `call:incoming` — входящий звонок
@@ -50,7 +50,7 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `callStore` (history[], initiate)
 - WebRTC: звонки
 

@@ -114,7 +114,7 @@
 
 ## Технологии
 - HTML + CSS (common.css) + JS (common.js)
-- Фреймворк: React / Next.js
+- Фреймворк: React / Vite
 - Календарь: CSS Grid (без библиотек)
 - Состояние: React Query / SWR
 - Авторизация: JWT (разные роли для сотрудников и руководителей)

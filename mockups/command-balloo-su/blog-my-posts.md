@@ -45,5 +45,5 @@
 - Mobile: sidebar скрывается, таблица скроллится
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Авторизация сотрудника (SSO/OAuth)

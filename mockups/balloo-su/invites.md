@@ -68,10 +68,10 @@
 - `InviteModal` — модалка быстрого создания
 
 ## API
-- `GET /api/v1/invites` — список приглашений
-- `POST /api/v1/invites` — создание приглашения (email, groups[], duration_type, duration_days?)
-- `DELETE /api/v1/invites/:id` — отмена приглашения
-- `POST /api/v1/invites/:id/accept` — принятие приглашения
+- `GET /api/invites` — список приглашений
+- `POST /api/invites` — создание приглашения (email, groups[], duration_type, duration_days?)
+- `DELETE /api/invites/:id` — отмена приглашения
+- `POST /api/invites/:id/accept` — принятие приглашения
 
 ## WebSocket
 - `invite:received` — входящее приглашение
@@ -83,6 +83,6 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Zustand: `inviteStore` (invites[], create, cancel)
 - WebSocket: статусы приглашений в realtime

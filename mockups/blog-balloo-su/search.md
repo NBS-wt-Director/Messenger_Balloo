@@ -40,5 +40,5 @@
 - Mobile: полный экран
 
 ## Технологии
-- React 19 + Next.js
+- React 18 + Vite SPA
 - Debounce на поиск (300ms)

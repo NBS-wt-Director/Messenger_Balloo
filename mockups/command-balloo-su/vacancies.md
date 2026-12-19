@@ -28,4 +28,4 @@
 - `GET /api/vacancies/stats` — статистика (вакансий, отделов, сотрудников)
 
 ## Технологии
-- React 19 / Next.js 15 (SSR для SEO)
+- React 18 + Vite (SSR для SEO)

@@ -6,5 +6,5 @@
 - Mozhet vojti v command.balloo.su
 
 ## API
-- GET /api/v1/admin/users
-- POST /api/v1/admin/users/:id/promote
+- GET /api/admin/users
+- POST /api/admin/users/:id/promote
