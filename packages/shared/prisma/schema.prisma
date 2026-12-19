@@ -151,6 +151,8 @@ model User {
   accountDeviceLinks AccountDeviceLink[]
   bansGiven          UserBan[]    @relation("UserBanAdmin")
   bansReceived       UserBan[]    @relation("UserBanUser")
+  warningsGiven      UserWarning[] @relation("UserWarningAdmin")
+  warningsReceived   UserWarning[] @relation("UserWarningUser")
   userChats          UserChat[]
   messages           Message[]    @relation("MessageSender")
   inviteLinks        InviteLink[]
@@ -366,6 +368,43 @@ model UserBan {
 }
 
 // ============================================================
+// Предупреждения пользователя (тик. 1797603514, решение владельца
+// 16.12.2026 — ответ 23, уточнения §8 от 19.12.2026)
+// ============================================================
+// Выдаёт глобальный админ (узел «Админ») либо админ чата в рамках своего
+// чата (chatId заполнен). 7 предупреждений = «дорога к бану»: бан выдаёт
+// админ вручную, автоматически его нет. Предупреждения копятся за всё время
+// и НЕ сбрасываются после бан-апела (§10 вопрос 1 «б»).
+//
+// Модель расширяемая (ответ 23.1 «а»): `type` — основание/категория,
+// `basis` — кто выдал, `expiresAt` — срок жизни (задел на будущее).
+model UserWarning {
+  id        String   @id @default(cuid()) @db.VarChar(25)
+  userId    String
+  adminId   String
+  reason    String   @db.Text
+  // Категория предупреждения (расширяется без миграции): spam | abuse |
+  // flood | content | other.
+  type      String   @default("other") @db.VarChar(30)
+  // Кто выдал: global_admin (узел «Админ») | chat_admin (в рамках своего чата).
+  basis     String   @default("global_admin") @db.VarChar(20)
+  // Чат, в рамках которого выдано (NULL — глобальное предупреждение).
+  chatId    String?
+  // Срок жизни предупреждения, unix seconds; NULL — бессрочное.
+  expiresAt BigInt?
+  createdAt BigInt   @default(0)
+
+  // Relations
+  user  User  @relation("UserWarningUser", fields: [userId], references: [id], onDelete: Cascade)
+  admin User  @relation("UserWarningAdmin", fields: [adminId], references: [id])
+  chat  Chat? @relation("ChatWarningChat", fields: [chatId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([chatId])
+  @@map("user_warnings")
+}
+
+// ============================================================
 // Models — Тикет #7: Chats + Messages
 // ============================================================
 
@@ -391,6 +430,7 @@ model Chat {
   inviteLinks  InviteLink[]
   polls        Poll[]
   chatBans     ChatBan[]    @relation("ChatBanChat")
+  warnings     UserWarning[] @relation("ChatWarningChat")
   mediaRequests GroupMediaRequest[]
   pinnedMessages PinnedMessage[]
   drafts       Draft[]

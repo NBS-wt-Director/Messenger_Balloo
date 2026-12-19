@@ -47,6 +47,7 @@ GET /api/admin/audit-logs
 GET /api/admin/bans
 GET /api/admin/bug-reports
 GET /api/admin/bug-reports/:id
+GET /api/admin/calls
 GET /api/admin/employees
 GET /api/admin/feature-flags
 GET /api/admin/groups/media-requests
@@ -61,6 +62,7 @@ GET /api/admin/support/tickets/:id
 GET /api/admin/system
 GET /api/admin/team-applications
 GET /api/admin/users
+GET /api/admin/users/:id/warnings
 GET /api/admin/versions
 GET /api/archive
 GET /api/attachments/:id/details
@@ -196,6 +198,7 @@ PATCH /api/users/contact-groups/:id
 PATCH /api/users/me/onboarding
 POST /api/accounts/switch
 POST /api/admin/announcements
+POST /api/admin/chats/:chatId/support-notice
 POST /api/admin/feature-flags/:id/toggle
 POST /api/admin/reactions
 POST /api/admin/reports/:id/resolve
@@ -207,6 +210,7 @@ POST /api/admin/users/:id/ban
 POST /api/admin/users/:id/delete
 POST /api/admin/users/:id/suspend
 POST /api/admin/users/:id/unban
+POST /api/admin/users/:id/warnings
 POST /api/admin/versions
 POST /api/archive/:id
 POST /api/archive/:id/restore
@@ -244,6 +248,7 @@ POST /api/chats/:chatId/messages
 POST /api/chats/:id/invite
 POST /api/chats/:id/leave
 POST /api/chats/:id/members
+POST /api/chats/:id/members/:userId/warning
 POST /api/chats/:id/reactions
 POST /api/chats/:id/scheduled
 POST /api/chats/invite/:code

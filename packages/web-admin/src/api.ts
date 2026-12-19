@@ -223,6 +223,43 @@ export interface SystemInfo {
   startedAt: string;
 }
 
+// --- Предупреждения: «дорога к бану» (тик. 1797603514) ---
+
+export interface AdminWarning {
+  id: string;
+  userId: string;
+  adminId: string;
+  adminName: string | null;
+  reason: string;
+  /** Категория: spam | abuse | flood | content | other. */
+  type: string;
+  /** global_admin | chat_admin. */
+  basis: string;
+  chatId: string | null;
+  chatName: string | null;
+  /** Unix seconds, null = бессрочное. */
+  expiresAt: number | null;
+  createdAt: number;
+}
+
+export interface WarningStats {
+  userId: string;
+  /** Сколько предупреждений за всё время (не сбрасываются). */
+  total: number;
+  threshold: number;
+  /** true при 7+ — «дорога к бану» открыта (бан решает админ). */
+  banRoadOpen: boolean;
+  remaining: number;
+  lastWarningAt: number | null;
+}
+
+export interface AdminWarningsResponse {
+  warnings: AdminWarning[];
+  stats: WarningStats;
+  threshold: number;
+  types: string[];
+}
+
 export const adminApi = {
   /** Текущий пользователь по cookie основного домена (SSO). */
   getMe: () => request<AdminUser>('/api/users/me'),
@@ -313,4 +350,27 @@ export const adminApi = {
     const qs = params.toString();
     return request<AdminCallsResponse>(`/api/admin/calls${qs ? `?${qs}` : ''}`);
   },
+
+  /**
+   * Предупреждения пользователя (тик. 1797603514). Право: users.manage
+   * (superadmin проходит всегда). 7 предупреждений = «дорога к бану».
+   */
+  listUserWarnings: (userId: string, limit = 50) =>
+    request<AdminWarningsResponse>(`/api/admin/users/${userId}/warnings?limit=${limit}`),
+
+  issueUserWarning: (userId: string, data: { reason: string; type?: string; expiresAt?: number }) =>
+    request<{ warning: AdminWarning; stats: WarningStats; threshold: number }>(
+      `/api/admin/users/${userId}/warnings`,
+      { method: 'POST', data }
+    ),
+
+  /**
+   * Уведомление от лица поддержки администраторам чата (ответ 23.8 «в»):
+   * глобальный админ в чужой чат не пишет, только передаёт сообщение.
+   */
+  sendSupportNotice: (chatId: string, text: string) =>
+    request<{ chatId: string; recipients: number }>(
+      `/api/admin/chats/${chatId}/support-notice`,
+      { method: 'POST', data: { text } }
+    ),
 };

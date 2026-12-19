@@ -359,12 +359,13 @@ export interface WsScheduledSent {
 /**
  * Уведомление для морзе-тикера подвала и колокольчика (тик. 1795677854):
  * `source` — что случилось (чат/группа/контакт/приглашение/вызов/обновление),
- * `body` — тело для правого тикера.
+ * `body` — тело для правого тикера. `moderation` добавлен тик. 1797603514
+ * (предупреждения модерации и уведомления поддержки).
  */
 export interface WsNotificationNew {
   type: 'notification.new';
   notificationId?: string;
-  kind: 'chat' | 'group' | 'contact' | 'invite' | 'call' | 'update' | 'emergency';
+  kind: 'chat' | 'group' | 'contact' | 'invite' | 'call' | 'update' | 'emergency' | 'moderation';
   source: string;
   body: string;
   priority: 'notification' | 'update' | 'emergency';

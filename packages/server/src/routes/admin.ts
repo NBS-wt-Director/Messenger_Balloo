@@ -37,6 +37,11 @@ import {
   setUserRoleCtrl,
 } from '../controllers/teamApplicationController';
 import { adminListCallsCtrl } from '../controllers/callController';
+import {
+  listUserWarningsCtrl,
+  issueUserWarningCtrl,
+  sendSupportNoticeCtrl,
+} from '../controllers/warningController';
 import { authRequired, adminOnly, superadminOnly } from '../middleware/auth';
 import { requireAdminPermission } from '../middleware/permissions';
 import {
@@ -73,6 +78,22 @@ router.post('/users/:id/suspend', authRequired, adminOnly, suspendUser);
 
 // POST /api/admin/users/:id/delete — удаление аккаунта
 router.post('/users/:id/delete', authRequired, adminOnly, deleteUser);
+
+// ----------------------------------------------------------
+// Предупреждения пользователя (тик. 1797603514)
+// Доступ: superadmin и admin с правом users.manage. 7 предупреждений =
+// «дорога к бану» (бан выдаёт админ вручную, автобана нет).
+// ----------------------------------------------------------
+
+// GET /api/admin/users/:id/warnings — история и счётчик предупреждений
+router.get('/users/:id/warnings', authRequired, adminOnly, requireAdminPermission('users.manage'), listUserWarningsCtrl);
+
+// POST /api/admin/users/:id/warnings — выдать предупреждение
+router.post('/users/:id/warnings', authRequired, adminOnly, requireAdminPermission('users.manage'), issueUserWarningCtrl);
+
+// POST /api/admin/chats/:chatId/support-notice — уведомление от лица поддержки
+// администраторам чата (ответ 23.8 «в»: в чужой чат глобальный админ не пишет).
+router.post('/chats/:chatId/support-notice', authRequired, adminOnly, requireAdminPermission('chats.moderate'), sendSupportNoticeCtrl);
 
 // ----------------------------------------------------------
 // Жалобы

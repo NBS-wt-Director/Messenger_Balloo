@@ -11,7 +11,16 @@ import { serializeWsMessage, type WsNotificationNew } from '../ws/types';
 
 const prisma = new PrismaClient();
 
-export type NotificationKind = 'chat' | 'group' | 'contact' | 'invite' | 'call' | 'update' | 'emergency';
+export type NotificationKind =
+  | 'chat'
+  | 'group'
+  | 'contact'
+  | 'invite'
+  | 'call'
+  | 'update'
+  | 'emergency'
+  // Тик. 1797603514: предупреждения модерации и уведомления поддержки.
+  | 'moderation';
 export type NotificationPriority = 'notification' | 'update' | 'emergency';
 
 const PRIORITY_BY_KIND: Record<NotificationKind, NotificationPriority> = {
@@ -22,6 +31,7 @@ const PRIORITY_BY_KIND: Record<NotificationKind, NotificationPriority> = {
   contact: 'notification',
   invite: 'notification',
   call: 'notification',
+  moderation: 'notification',
 };
 
 const PREVIEW_LIMIT = 200;

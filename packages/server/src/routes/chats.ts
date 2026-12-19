@@ -37,6 +37,7 @@ import {
   chatSetAdminPermissions,
 } from '../controllers/reactionController';
 import { requireChatAdminPermission } from '../middleware/permissions';
+import { issueChatMemberWarningCtrl } from '../controllers/warningController';
 
 // ============================================================
 // POST /api/chats — создание чата (group/channel)
@@ -154,5 +155,18 @@ router.get('/:id/reactions/admins', authRequired, chatListAdmins);
 router.post('/:id/reactions', authRequired, requireChatAdminPermission('reactions.manage'), chatAddReaction);
 router.delete('/:id/reactions/:reactionId', authRequired, requireChatAdminPermission('reactions.manage'), chatDeleteReaction);
 router.put('/:id/reactions/admins/:userId', authRequired, chatSetAdminPermissions);
+
+// ============================================================
+// Предупреждения участника (тик. 1797603514, ответ 23.2 «б»):
+// админ чата выдаёт предупреждение в рамках своего чата.
+// Право: members.manage (owner проходит всегда).
+// POST /api/chats/:id/members/:userId/warning
+// ============================================================
+router.post(
+  '/:id/members/:userId/warning',
+  authRequired,
+  requireChatAdminPermission('members.manage'),
+  issueChatMemberWarningCtrl
+);
 
 export { router };

@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
-import { adminApi, AdminApiError } from '../api';
+import { adminApi, AdminApiError, type AdminWarning, type WarningStats } from '../api';
 import { ApiErrorState } from '../components/ApiErrorState';
 import { useSessionStore } from '../sessionStore';
 
@@ -96,6 +96,20 @@ export function UserDetailScreen() {
 
   const [showPromoteMenu, setShowPromoteMenu] = useState(false);
 
+  // Тик. 1797603514: предупреждения — счётчик за всё время, 7 = «дорога к бану»
+  // (красная подсветка), кнопка выдачи и уведомление от лица поддержки админам чата.
+  const [warnings, setWarnings] = useState<AdminWarning[]>([]);
+  const [warningStats, setWarningStats] = useState<WarningStats | null>(null);
+  const [warningsError, setWarningsError] = useState<string | null>(null);
+  const [showWarningForm, setShowWarningForm] = useState(false);
+  const [warningReason, setWarningReason] = useState('');
+  const [warningType, setWarningType] = useState('other');
+  const [warningProcessing, setWarningProcessing] = useState(false);
+  const [supportNoticeChat, setSupportNoticeChat] = useState<{ chatId: string; chatName: string | null } | null>(null);
+  const [supportNoticeText, setSupportNoticeText] = useState('');
+  const [supportNoticeProcessing, setSupportNoticeProcessing] = useState(false);
+  const [supportNoticeError, setSupportNoticeError] = useState<string | null>(null);
+
   // Тик. 1795888510: назначение ролей — только суперадмин (сервер вернёт 403).
   const currentRole = useSessionStore((s) => s.user?.role);
   const isSuperadmin = currentRole === 'superadmin';
@@ -177,7 +191,27 @@ export function UserDetailScreen() {
       }
     };
 
-    Promise.all([fetchUserDetail(), fetchDevices(), fetchAuditLog()]).finally(() => {
+    // Тик. 1797603514: предупреждения за всё время; при ошибке — сообщение,
+    // выдуманные записи не показываем.
+    const fetchWarnings = async () => {
+      if (!userId) return;
+      try {
+        const data = await adminApi.listUserWarnings(userId);
+        setWarnings(Array.isArray(data?.warnings) ? data.warnings : []);
+        setWarningStats(data?.stats ?? null);
+        setWarningsError(null);
+      } catch (err) {
+        setWarnings([]);
+        setWarningStats(null);
+        setWarningsError(
+          err instanceof AdminApiError && err.message
+            ? `Не удалось загрузить предупреждения: ${err.message}`
+            : 'Предупреждения недоступны. Попробуйте снова.'
+        );
+      }
+    };
+
+    Promise.all([fetchUserDetail(), fetchDevices(), fetchAuditLog(), fetchWarnings()]).finally(() => {
       setIsLoading(false);
     });
   }, [userId, reloadKey]);
@@ -256,6 +290,53 @@ export function UserDetailScreen() {
     }
   };
 
+  // --- Тик. 1797603514: предупреждения ---
+
+  /** Выдать предупреждение: сервер вернёт новый счётчик и признак «дороги». */
+  const executeWarning = async () => {
+    if (!user || !warningReason.trim() || warningProcessing) return;
+    setWarningProcessing(true);
+    try {
+      const result = await adminApi.issueUserWarning(user.id, {
+        reason: warningReason.trim(),
+        type: warningType,
+      });
+      setWarningStats(result.stats);
+      setWarnings((prev) => [result.warning, ...prev]);
+      setShowWarningForm(false);
+      setWarningReason('');
+      setWarningType('other');
+    } catch (err) {
+      setWarningsError(
+        err instanceof AdminApiError && err.message
+          ? `Не удалось выдать предупреждение: ${err.message}`
+          : 'Не удалось выдать предупреждение'
+      );
+    } finally {
+      setWarningProcessing(false);
+    }
+  };
+
+  /** Уведомление от лица поддержки администраторам чата (ответ 23.8 «в»). */
+  const executeSupportNotice = async () => {
+    if (!supportNoticeChat || !supportNoticeText.trim() || supportNoticeProcessing) return;
+    setSupportNoticeProcessing(true);
+    setSupportNoticeError(null);
+    try {
+      await adminApi.sendSupportNotice(supportNoticeChat.chatId, supportNoticeText.trim());
+      setSupportNoticeChat(null);
+      setSupportNoticeText('');
+    } catch (err) {
+      setSupportNoticeError(
+        err instanceof AdminApiError && err.message
+          ? err.message
+          : 'Не удалось отправить уведомление'
+      );
+    } finally {
+      setSupportNoticeProcessing(false);
+    }
+  };
+
   const actionButtonStyle: React.CSSProperties = {
     padding: '8px 16px',
     border: 'none',
@@ -275,6 +356,25 @@ export function UserDetailScreen() {
     fontWeight: 600,
     color: 'var(--text-primary)',
     marginBottom: 6,
+  };
+
+  // Тик. 1797603514: стили таблицы предупреждений.
+  const tableHeadStyle: React.CSSProperties = {
+    textAlign: 'left',
+    padding: '8px 12px',
+    color: 'var(--text-muted)',
+    fontWeight: 500,
+    borderBottom: '1px solid var(--border-color)',
+    fontSize: 12,
+    textTransform: 'uppercase',
+    letterSpacing: '0.5px',
+  };
+
+  const tableCellStyle: React.CSSProperties = {
+    padding: '8px 12px',
+    borderBottom: '1px solid var(--border-color)',
+    color: 'var(--text-secondary)',
+    verticalAlign: 'top',
   };
 
   const tabStyle = (active: boolean): React.CSSProperties => ({
@@ -627,6 +727,126 @@ export function UserDetailScreen() {
             🗑 Удалить
           </button>
         </div>
+      </div>
+
+      {/* Тик. 1797603514: предупреждения — «дорога к бану».
+          7 предупреждений = дорога открыта: карточка подсвечивается красным,
+          бан по-прежнему выдаёт админ вручную (автоматического бана нет). */}
+      <div
+        className="card"
+        style={{
+          padding: 20,
+          marginBottom: 20,
+          border: warningStats?.banRoadOpen ? '1px solid var(--danger)' : '1px solid var(--border-color)',
+          background: warningStats?.banRoadOpen ? 'rgba(239, 68, 68, 0.08)' : undefined,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginBottom: 12,
+          }}
+        >
+          <div>
+            <h2
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                color: warningStats?.banRoadOpen ? 'var(--danger)' : 'var(--text-primary)',
+                marginBottom: 4,
+              }}
+            >
+              ⚠ Предупреждения
+            </h2>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+              {warningStats
+                ? `${warningStats.total} из ${warningStats.threshold} за всё время` +
+                  (warningStats.banRoadOpen
+                    ? ' — дорога к бану открыта, бан выдаётся админом вручную'
+                    : ` — до «дороги к бану» осталось ${warningStats.remaining}`)
+                : 'Счётчик предупреждений недоступен'}
+            </p>
+          </div>
+          <button
+            onClick={() => setShowWarningForm(true)}
+            style={{
+              ...actionButtonStyle,
+              background: warningStats?.banRoadOpen ? 'var(--danger)' : 'var(--bg-tertiary)',
+              color: warningStats?.banRoadOpen ? '#fff' : 'var(--text-primary)',
+              border: warningStats?.banRoadOpen ? 'none' : '1px solid var(--border-color)',
+            }}
+          >
+            ⚠ Выдать предупреждение
+          </button>
+        </div>
+
+        {warningsError && (
+          <p style={{ fontSize: 12, color: 'var(--danger)', marginBottom: 12 }}>⚠ {warningsError}</p>
+        )}
+
+        {warnings.length === 0 ? (
+          <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Предупреждений нет</p>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr>
+                <th style={tableHeadStyle}>Дата</th>
+                <th style={tableHeadStyle}>Причина</th>
+                <th style={tableHeadStyle}>Кто выдал</th>
+                <th style={tableHeadStyle}>Чат</th>
+              </tr>
+            </thead>
+            <tbody>
+              {warnings.map((w) => (
+                <tr key={w.id}>
+                  <td style={tableCellStyle}>{formatDate(w.createdAt)}</td>
+                  <td style={tableCellStyle}>
+                    {w.reason}
+                    <span style={{ color: 'var(--text-muted)', fontSize: 11 }}> · {w.type}</span>
+                  </td>
+                  <td style={tableCellStyle}>
+                    {w.adminName || w.adminId}
+                    <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>
+                      {' '}
+                      · {w.basis === 'chat_admin' ? 'админ чата' : 'глобальный админ'}
+                    </span>
+                  </td>
+                  <td style={tableCellStyle}>
+                    {w.chatId ? (
+                      <button
+                        onClick={() => {
+                          setSupportNoticeChat({ chatId: w.chatId!, chatName: w.chatName });
+                          setSupportNoticeText(
+                            `Участнику ${user.displayName || user.username} выдано предупреждение: ${w.reason}. Просим усилить модерацию в чате.`
+                          );
+                          setSupportNoticeError(null);
+                        }}
+                        style={{
+                          padding: '4px 10px',
+                          background: 'var(--bg-tertiary)',
+                          border: '1px solid var(--border-color)',
+                          borderRadius: 4,
+                          cursor: 'pointer',
+                          fontSize: 12,
+                          color: 'var(--text-primary)',
+                          fontFamily: 'var(--font-primary)',
+                        }}
+                      >
+                        📨 Уведомить админов чата
+                      </button>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       {/* Tabs */}
@@ -1022,6 +1242,191 @@ export function UserDetailScreen() {
                 }}
               >
                 {deleteProcessing ? 'Удаление...' : 'Удалить'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Тик. 1797603514: форма предупреждения */}
+      {showWarningForm && (
+        <div
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            background: 'rgba(0,0,0,0.6)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+          }}
+          onClick={() => setShowWarningForm(false)}
+        >
+          <div
+            className="card"
+            style={{
+              width: 460, maxWidth: '90vw', padding: 24,
+              border: warningStats?.banRoadOpen ? '1px solid var(--danger)' : '1px solid var(--warning)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3
+              style={{
+                fontSize: 18, fontWeight: 700, marginBottom: 8,
+                color: warningStats?.banRoadOpen ? 'var(--danger)' : 'var(--warning)',
+              }}
+            >
+              ⚠ Предупреждение пользователя
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
+              {user.displayName || user.username}
+              {warningStats
+                ? ` · уже ${warningStats.total} из ${warningStats.threshold}`
+                : ''}
+            </p>
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label style={labelStyle}>Причина</label>
+              <textarea
+                className="form-textarea"
+                placeholder="Опишите нарушение..."
+                value={warningReason}
+                onChange={(e) => setWarningReason(e.target.value)}
+                style={{
+                  width: '100%', minHeight: 90, padding: 10,
+                  background: 'var(--input-bg)', border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)', fontSize: 13,
+                  fontFamily: 'var(--font-primary)', outline: 'none', resize: 'vertical',
+                }}
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 16 }}>
+              <label style={labelStyle}>Категория</label>
+              <select
+                value={warningType}
+                onChange={(e) => setWarningType(e.target.value)}
+                style={{
+                  width: '100%', padding: '8px 12px',
+                  background: 'var(--input-bg)', border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)', fontSize: 13,
+                  fontFamily: 'var(--font-primary)', outline: 'none', cursor: 'pointer',
+                }}
+              >
+                <option value="other">Другое</option>
+                <option value="spam">Спам</option>
+                <option value="abuse">Оскорбление</option>
+                <option value="flood">Флуд</option>
+                <option value="content">Недопустимый контент</option>
+              </select>
+            </div>
+            {warningStats?.banRoadOpen && (
+              <div
+                style={{
+                  fontSize: 12, color: 'var(--danger)', marginBottom: 16,
+                  padding: '8px 12px', background: 'rgba(239, 68, 68, 0.08)',
+                  borderRadius: 4, border: '1px solid rgba(239, 68, 68, 0.3)',
+                }}
+              >
+                🚨 Дорога к бану открыта ({warningStats.total} из {warningStats.threshold}).
+                Бан выдаётся админом вручную — автоматически его нет.
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => { setShowWarningForm(false); setWarningReason(''); }}
+                style={{
+                  padding: '8px 16px', background: 'var(--bg-tertiary)',
+                  border: '1px solid var(--border-color)', borderRadius: 4,
+                  cursor: 'pointer', fontSize: 13, color: 'var(--text-primary)',
+                  fontFamily: 'var(--font-primary)',
+                }}
+              >
+                Отмена
+              </button>
+              <button
+                onClick={executeWarning}
+                disabled={!warningReason.trim() || warningProcessing}
+                style={{
+                  padding: '8px 16px',
+                  background: warningReason.trim() && !warningProcessing ? 'var(--warning)' : 'var(--bg-tertiary)',
+                  border: 'none', borderRadius: 4,
+                  cursor: warningReason.trim() && !warningProcessing ? 'pointer' : 'not-allowed',
+                  fontSize: 13, fontWeight: 600,
+                  color: warningReason.trim() && !warningProcessing ? '#fff' : 'var(--text-muted)',
+                  fontFamily: 'var(--font-primary)',
+                }}
+              >
+                {warningProcessing ? 'Обработка...' : 'Выдать предупреждение'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Тик. 1797603514: уведомление от лица поддержки админам чата */}
+      {supportNoticeChat && (
+        <div
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            background: 'rgba(0,0,0,0.6)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+          }}
+          onClick={() => setSupportNoticeChat(null)}
+        >
+          <div
+            className="card"
+            style={{ width: 460, maxWidth: '90vw', padding: 24 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--accent)', marginBottom: 8 }}>
+              📨 Уведомление от лица поддержки
+            </h3>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
+              Чат: {supportNoticeChat.chatName || supportNoticeChat.chatId}. Сообщение получат
+              администраторы чата (колокольчик + push). Глобальный админ в чат не пишет.
+            </p>
+            <div className="form-group" style={{ marginBottom: 16 }}>
+              <label style={labelStyle}>Текст уведомления</label>
+              <textarea
+                className="form-textarea"
+                placeholder="Что сообщить администраторам чата..."
+                value={supportNoticeText}
+                onChange={(e) => setSupportNoticeText(e.target.value)}
+                style={{
+                  width: '100%', minHeight: 90, padding: 10,
+                  background: 'var(--input-bg)', border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)', fontSize: 13,
+                  fontFamily: 'var(--font-primary)', outline: 'none', resize: 'vertical',
+                }}
+              />
+            </div>
+            {supportNoticeError && (
+              <p style={{ fontSize: 12, color: 'var(--danger)', marginBottom: 12 }}>
+                ⚠ {supportNoticeError}
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => { setSupportNoticeChat(null); setSupportNoticeError(null); }}
+                style={{
+                  padding: '8px 16px', background: 'var(--bg-tertiary)',
+                  border: '1px solid var(--border-color)', borderRadius: 4,
+                  cursor: 'pointer', fontSize: 13, color: 'var(--text-primary)',
+                  fontFamily: 'var(--font-primary)',
+                }}
+              >
+                Отмена
+              </button>
+              <button
+                onClick={executeSupportNotice}
+                disabled={!supportNoticeText.trim() || supportNoticeProcessing}
+                style={{
+                  padding: '8px 16px',
+                  background: supportNoticeText.trim() && !supportNoticeProcessing
+                    ? 'var(--accent)' : 'var(--bg-tertiary)',
+                  border: 'none', borderRadius: 4,
+                  cursor: supportNoticeText.trim() && !supportNoticeProcessing ? 'pointer' : 'not-allowed',
+                  fontSize: 13, fontWeight: 600,
+                  color: supportNoticeText.trim() && !supportNoticeProcessing ? '#fff' : 'var(--text-muted)',
+                  fontFamily: 'var(--font-primary)',
+                }}
+              >
+                {supportNoticeProcessing ? 'Отправка...' : 'Отправить'}
               </button>
             </div>
           </div>
