@@ -2,6 +2,7 @@
 // Табы: Активные баны / Обжалования / Запросы на бан
 
 import { useState, useEffect, useCallback } from 'react';
+import { ApiErrorState } from '../components/ApiErrorState';
 import { api } from '@/services/api';
 
 // --- Types ---
@@ -74,6 +75,8 @@ export function BansScreen() {
   const [appeals, setAppeals] = useState<AppealEntry[]>([]);
   // Ban requests
   const [requests, setRequests] = useState<BanRequestEntry[]>([]);
+  // Тик. 1797603511: ошибка API вместо моков.
+  const [error, setError] = useState<string | null>(null);
 
   // Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,45 +109,13 @@ export function BansScreen() {
       setBans(Array.isArray(bansRes) ? bansRes : []);
       setAppeals(Array.isArray(appealsRes) ? appealsRes : []);
       setRequests(Array.isArray(requestsRes) ? requestsRes : []);
+      setError(null);
     } catch {
-      // Fallback mock data
-      setBans([
-        {
-          id: 'b1', userId: 'u_spam', username: 'user_spam', displayName: 'Спамер',
-          reason: 'Спам', reportCount: 7, reporterCount: 5, confirmedBy: 4,
-          banDate: 1752547200, appealExpiresAt: 1752558000, isGlobal: true,
-          banType: 'spam',
-        },
-        {
-          id: 'b2', userId: 'u_toxic', username: 'user_toxic', displayName: 'Токсик',
-          reason: 'Ненормативная лексика', reportCount: 5, reporterCount: 5, confirmedBy: 4,
-          banDate: 1751856000, appealExpiresAt: 1751866800, isGlobal: true,
-          banType: 'profanity',
-        },
-      ]);
-      setAppeals([
-        {
-          id: 'a1', userId: 'u_spam', username: 'user_spam', displayName: 'Спамер',
-          appealText: 'Я не спамил, это были legit сообщения',
-          bannedBy: 'Админ Алексей', bannedById: 'admin_alex',
-          appealSubmittedAt: 1752547200, appealExpiresAt: 1752558000,
-          remainingMs: 2 * 3600000 + 15 * 60000,
-        },
-      ]);
-      setRequests([
-        {
-          id: 'r1', userId: 'u_new_spam', username: 'user_new_spam', displayName: 'Новый спамер',
-          reason: 'Спам', reportCount: 6,
-          requestedBy: 'user_reporter', requestedById: 'user_reporter',
-          requestedAt: 1752806400, confirmedBy: 2, requiredConfirmations: 4,
-        },
-        {
-          id: 'r2', userId: 'u_fake', username: 'user_fake', displayName: 'Фейк',
-          reason: 'Токсичность', reportCount: 3,
-          requestedBy: 'user_mod1', requestedById: 'user_mod1',
-          requestedAt: 1752892800, confirmedBy: 1, requiredConfirmations: 4,
-        },
-      ]);
+      // Тик. 1797603511: моки банов убраны — ошибка API + кнопка «Повторить».
+      setBans([]);
+      setAppeals([]);
+      setRequests([]);
+      setError('Не удалось загрузить баны. Проверьте соединение и попробуйте снова.');
     }
   }, []);
 
@@ -286,6 +257,9 @@ export function BansScreen() {
       <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 20 }}>
         Баны и обжалования
       </h1>
+
+      {/* Тик. 1797603511: ошибка API + «Повторить» вместо моков. */}
+      {error && <ApiErrorState message={error} onRetry={fetchData} />}
 
       {/* Tabs */}
       <div style={{ marginBottom: 16, borderBottom: '1px solid var(--border-color)' }}>

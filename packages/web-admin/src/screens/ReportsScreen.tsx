@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '@/services/api';
+import { ApiErrorState } from '../components/ApiErrorState';
 
 // --- Types ---
 interface ReportEntry {
@@ -50,6 +51,8 @@ export function ReportsScreen() {
 
   const [reports, setReports] = useState<ReportEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // Тик. 1797603511: ошибка API вместо моков.
+  const [error, setError] = useState<string | null>(null);
 
   // Selected report for detail modal
   const [selectedReport, setSelectedReport] = useState<ReportEntry | null>(null);
@@ -65,32 +68,14 @@ export function ReportsScreen() {
   const fetchReports = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await api.getReports('pending').catch(() => []);
+      const data = await api.getReports('pending');
       const list = Array.isArray(data) ? data : [];
       setReports(list);
+      setError(null);
     } catch {
-      // Fallback mock data
-      const mock: ReportEntry[] = [
-        {
-          id: 'r1', userId: 'u_spam', username: 'user_spam', displayName: 'Спамер',
-          reason: 'spam', reasonChip: 'danger', reportCount: 7, uniqueReporters: 5,
-          messageId: 'msg_abc123', reportedAt: 1752547200, status: 'pending',
-          contentWarning: 'Содержимое жалобы доступно только как метаданные (без текста сообщения)',
-        },
-        {
-          id: 'r2', userId: 'u_toxic', username: 'user_toxic', displayName: 'Токсик',
-          reason: 'profanity', reasonChip: 'warning', reportCount: 5, uniqueReporters: 5,
-          reportedAt: 1752460800, status: 'pending',
-          contentWarning: 'Содержимое жалобы доступно только как метаданные (без текста сообщения)',
-        },
-        {
-          id: 'r3', userId: 'u_fake', username: 'user_fake', displayName: 'Фейковый аккаунт',
-          reason: 'other', reasonChip: 'info', reportCount: 3, uniqueReporters: 2,
-          messageId: 'msg_def456', reportedAt: 1752374400, status: 'pending',
-          contentWarning: 'Содержимое жалобы доступно только как метаданные (без текста сообщения)',
-        },
-      ];
-      setReports(mock);
+      // Тик. 1797603511: выдуманные жалобы не показываем — ошибка + «Повторить».
+      setReports([]);
+      setError('Не удалось загрузить жалобы. Проверьте соединение и попробуйте снова.');
     } finally {
       setIsLoading(false);
     }
@@ -214,6 +199,9 @@ export function ReportsScreen() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 60 }}>
           <div className="spinner" />
         </div>
+      ) : error ? (
+        /* Тик. 1797603511: ошибка API + «Повторить». */
+        <ApiErrorState message={error} onRetry={fetchReports} />
       ) : activeTab === 'pending' ? (
         <div>
           {filteredReports.length === 0 ? (

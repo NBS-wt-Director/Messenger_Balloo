@@ -6,6 +6,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
+import { AdminApiError } from '../api';
+import { ApiErrorState } from '../components/ApiErrorState';
 
 interface AdminUser {
   id: string;
@@ -118,21 +120,17 @@ export function UsersScreen() {
       setUsers(data);
       setTotalUsers(total);
       setTotalPages(Math.ceil(total / PAGE_SIZE) || 1);
-    } catch {
-      // Fallback mock data
-      const mockUsers: AdminUser[] = [
-        { id: '1', email: 'ivan@example.com', username: 'ivanov', displayName: 'Иван Иванов', status: 'active', role: 'user', createdAt: 1704067200, lastActiveAt: 1722000000 },
-        { id: '2', email: 'maria@example.com', username: 'maria_a', displayName: 'Мария Андреева', status: 'active', role: 'mod', createdAt: 1704153600, lastActiveAt: 1721900000 },
-        { id: '3', email: 'spam@example.com', username: 'spammer123', displayName: 'Спамер', status: 'banned', role: 'user', createdAt: 1720588800, lastActiveAt: 1721500000 },
-        { id: '4', email: 'admin@balloo.su', username: 'admin', displayName: 'Админ', status: 'active', role: 'super_admin', createdAt: 1704067200, lastActiveAt: 1722100000 },
-        { id: '5', email: 'petr@example.com', username: 'petrov', displayName: 'Пётр Петров', status: 'active', role: 'user', createdAt: 1704240000, lastActiveAt: 1721800000 },
-        { id: '6', email: 'sasha@example.com', username: 'alex_s', displayName: 'Александр Сидоров', status: 'suspended', role: 'user', createdAt: 1704326400, lastActiveAt: 1721000000 },
-        { id: '7', email: 'elena@example.com', username: 'elena_k', displayName: 'Елена Кузнецова', status: 'active', role: 'admin', createdAt: 1704412800, lastActiveAt: 1722000000 },
-        { id: '8', email: 'deleted@example.com', username: 'deleted_user', displayName: 'Удалённый', status: 'deleted', role: 'user', createdAt: 1704499200, lastActiveAt: 1719000000 },
-      ];
-      setUsers(mockUsers);
-      setTotalUsers(mockUsers.length);
+    } catch (err) {
+      // Тик. 1797603511: выдуманных пользователей не показываем — только ошибка
+      // и кнопка «Повторить» (единый паттерн: components/ApiErrorState).
+      setUsers([]);
+      setTotalUsers(0);
       setTotalPages(1);
+      setError(
+        err instanceof AdminApiError && err.message
+          ? `Не удалось загрузить пользователей: ${err.message}`
+          : 'Не удалось загрузить пользователей. Проверьте соединение и попробуйте снова.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -452,15 +450,8 @@ export function UsersScreen() {
             <div className="spinner" />
           </div>
         ) : error ? (
-          <div
-            style={{
-              padding: 40,
-              textAlign: 'center',
-              color: 'var(--danger)',
-            }}
-          >
-            {error}
-          </div>
+          /* Тик. 1797603511: ошибка API + «Повторить» (повторяет fetchUsers). */
+          <ApiErrorState message={error} onRetry={fetchUsers} />
         ) : (
           <table
             style={{

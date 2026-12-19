@@ -2,50 +2,82 @@
 // Sidebar + breadcrumbs + user info + outlet
 // P35: единая шапка (@balloo/ui) — Topbar с лого-меню и breadcrumb в title
 
+import { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useSessionStore } from '../sessionStore';
 import { clearAuthCookies } from '@/services/api';
 import { AppTopbar } from '@/components/chrome/AppTopbar';
 import { AppFooter } from '@/components/chrome/AppFooter';
 
-// Sidebar navigation items
-const NAV_ITEMS = [
-  { path: '/', label: 'Дашборд', icon: '📊', exact: true },
-  { path: '/users', label: 'Пользователи', icon: '👤' },
-  // Тик. 1795888510: заявки в команду — сразу после пользователей
-  { path: '/team-applications', label: 'Заявки в команду', icon: '📨' },
-  { path: '/reports', label: 'Жалобы', icon: '🚩' },
-  { path: '/support', label: 'Поддержка', icon: '🛠️' },
-  // Отчёты «Сообщить о баге» (тик. 1796805236)
-  { path: '/bug-reports', label: 'Баги', icon: '🐞' },
-  { path: '/bans', label: 'Баны', icon: '🔨' },
-  { path: '/analytics', label: 'Метрики', icon: '📈' },
-  { path: '/feature-flags', label: 'Feature Flags', icon: '🎛️' },
-  { path: '/announcements', label: 'Объявления', icon: '📢' },
-  { path: '/downloads', label: 'Файлы', icon: '📁' },
-  { path: '/texts', label: 'Тексты', icon: '📝' },
-  { separator: true },
-  { path: '/departments', label: 'Отделы', icon: '🏢' },
-  { path: '/employees', label: 'Сотрудники', icon: '👤' },
-  { path: '/vacancies', label: 'Вакансии', icon: '💼' },
-  { path: '/versions', label: 'Версии', icon: '📜' },
-  { path: '/features', label: 'Фичи (модерация)', icon: '💡' },
-  { path: '/donations', label: 'Донаты', icon: '💚' },
-  { separator: true },
-  { path: '/blog/queue', label: 'Блог: Очередь', icon: '📝' },
-  { path: '/blog/channels', label: 'Блог: Каналы', icon: '📡' },
-  { path: '/blog/categories', label: 'Блог: Категории', icon: '🏷️' },
-  { separator: true },
-  { path: '/bots', label: 'Боты', icon: '🤖' },
-  { path: '/groups', label: 'Группы', icon: '👥' },
-  { path: '/files-stats', label: 'Файлы (стат)', icon: '📁' },
-  { path: '/service-status', label: 'Статус сервиса', icon: '🚦' },
-  { separator: true },
-  { path: '/audit-logs', label: 'Логи действий', icon: '📋' },
-  // Тик. 1797324754: реакции и права администраторов узла «Админ»
-  { path: '/reactions', label: 'Реакции', icon: '😊' },
-  { path: '/admin-permissions', label: 'Права админов', icon: '🔑' },
-  { path: '/system-settings', label: 'Настройки системы', icon: '⚙️' },
+/**
+ * Пункты меню сайдбара (тик. 1797603517 — группировка по блокам
+ * «Пользователи / Клиент / Контент / Система»; тик. 1797603519 — моки скрыты).
+ *
+ * `hidden: true` — экран на моках/без API: маршрут остаётся достижимым по
+ * URL, но из меню не рекламируется (ответ 20 «моки — позже»).
+ */
+interface NavItem {
+  path: string;
+  label: string;
+  icon: string;
+  exact?: boolean;
+  hidden?: boolean;
+}
+
+const DASHBOARD_ITEM: NavItem = { path: '/', label: 'Дашборд', icon: '📊', exact: true };
+
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'Пользователи',
+    items: [
+      { path: '/users', label: 'Пользователи', icon: '👤' },
+      // Тик. 1795888510: заявки в команду — сразу после пользователей
+      { path: '/team-applications', label: 'Заявки в команду', icon: '📨' },
+      { path: '/reports', label: 'Жалобы', icon: '🚩' },
+      { path: '/bans', label: 'Баны', icon: '🔨' },
+      { path: '/support', label: 'Поддержка', icon: '🛠️' },
+      // Отчёты «Сообщить о баге» (тик. 1796805236)
+      { path: '/bug-reports', label: 'Баги', icon: '🐞' },
+    ],
+  },
+  {
+    title: 'Клиент',
+    items: [
+      { path: '/versions', label: 'Версии', icon: '📜' },
+      { path: '/features', label: 'Фичи (модерация)', icon: '💡' },
+      { path: '/donations', label: 'Донаты', icon: '💚' },
+      { path: '/announcements', label: 'Объявления', icon: '📢' },
+      { path: '/downloads', label: 'Файлы', icon: '📁' },
+      { path: '/texts', label: 'Тексты', icon: '📝' },
+      { path: '/groups', label: 'Группы', icon: '👥', hidden: true },
+      { path: '/bots', label: 'Боты', icon: '🤖', hidden: true },
+      { path: '/files-stats', label: 'Файлы (стат)', icon: '📁', hidden: true },
+    ],
+  },
+  {
+    title: 'Контент',
+    items: [
+      { path: '/departments', label: 'Отделы', icon: '🏢' },
+      { path: '/employees', label: 'Сотрудники', icon: '👤' },
+      { path: '/vacancies', label: 'Вакансии', icon: '💼' },
+      { path: '/blog/queue', label: 'Блог: Очередь', icon: '📝', hidden: true },
+      { path: '/blog/channels', label: 'Блог: Каналы', icon: '📡', hidden: true },
+      { path: '/blog/categories', label: 'Блог: Категории', icon: '🏷️', hidden: true },
+    ],
+  },
+  {
+    title: 'Система',
+    items: [
+      { path: '/feature-flags', label: 'Feature Flags', icon: '🎛️' },
+      { path: '/audit-logs', label: 'Логи действий', icon: '📋' },
+      // Тик. 1797324754: реакции и права администраторов узла «Админ»
+      { path: '/reactions', label: 'Реакции', icon: '😊' },
+      { path: '/admin-permissions', label: 'Права админов', icon: '🔑' },
+      { path: '/system-settings', label: 'Настройки системы', icon: '⚙️' },
+      { path: '/analytics', label: 'Метрики', icon: '📈', hidden: true },
+      { path: '/service-status', label: 'Статус сервиса', icon: '🚦', hidden: true },
+    ],
+  },
 ];
 
 // Breadcrumb mapping
@@ -101,12 +133,53 @@ export function AdminLayout() {
   }
 
   // Determine if a nav item is active
-  const isActive = (item: typeof NAV_ITEMS[0]) => {
-    if ('separator' in item && item.separator) return false;
-    if ('exact' in item && item.exact) {
+  const isActive = (item: NavItem) => {
+    if (item.exact) {
       return currentPath === item.path;
     }
-    return currentPath.startsWith(item.path || '');
+    return currentPath.startsWith(item.path);
+  };
+
+  // Тик. 1797603517: блоки меню сворачиваются; по умолчанию — развёрнуты.
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const toggleGroup = (title: string) =>
+    setCollapsed((prev) => ({ ...prev, [title]: !prev[title] }));
+
+  const renderNavItem = (item: NavItem) => {
+    const active = isActive(item);
+    return (
+      <button
+        key={item.path}
+        data-testid={`nav-item-${item.path}`}
+        onClick={() => navigate(item.path)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          width: '100%',
+          padding: '10px 20px',
+          border: 'none',
+          background: active ? 'var(--bg-tertiary)' : 'transparent',
+          color: active ? 'var(--accent)' : 'var(--text-secondary)',
+          cursor: 'pointer',
+          fontSize: 13,
+          fontWeight: active ? 600 : 400,
+          fontFamily: 'var(--font-primary)',
+          transition: 'all 0.15s ease',
+          textAlign: 'left',
+          borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
+        }}
+        onMouseEnter={(e) => {
+          if (!active) e.currentTarget.style.background = 'var(--bg-tertiary)';
+        }}
+        onMouseLeave={(e) => {
+          if (!active) e.currentTarget.style.background = 'transparent';
+        }}
+      >
+        <span style={{ fontSize: 14, width: 20, textAlign: 'center' }}>{item.icon}</span>
+        <span>{item.label}</span>
+      </button>
+    );
   };
 
   return (
@@ -172,57 +245,44 @@ export function AdminLayout() {
             padding: '8px 0',
           }}
         >
-          {NAV_ITEMS.map((item, index) => {
-            if ('separator' in item && item.separator) {
-              return (
-                <div
-                  key={`sep-${index}`}
-                  style={{
-                    height: 1,
-                    background: 'var(--border-color)',
-                    margin: '8px 16px',
-                  }}
-                />
-              );
-            }
+          {/* Дашборд — вне блоков (верхний пункт, тик. 1797603517). */}
+          {renderNavItem(DASHBOARD_ITEM)}
 
-            const active = isActive(item);
-
-            return (
+          {/* Тик. 1797603517: меню сгруппировано по блокам; заголовки сворачиваются. */}
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title}>
               <button
-                key={item.path}
-                onClick={() => navigate(item.path!)}
+                type="button"
+                data-testid={`nav-group-${group.title}`}
+                aria-expanded={!collapsed[group.title]}
+                onClick={() => toggleGroup(group.title)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 10,
+                  justifyContent: 'space-between',
                   width: '100%',
-                  padding: '10px 20px',
+                  padding: '8px 20px 4px',
                   border: 'none',
-                  background: active ? 'var(--bg-tertiary)' : 'transparent',
-                  color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                  background: 'transparent',
+                  color: 'var(--text-muted)',
                   cursor: 'pointer',
-                  fontSize: 13,
-                  fontWeight: active ? 600 : 400,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
                   fontFamily: 'var(--font-primary)',
-                  transition: 'all 0.15s ease',
-                  textAlign: 'left',
-                  borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
-                }}
-                onMouseEnter={(e) => {
-                  if (!active) e.currentTarget.style.background = 'var(--bg-tertiary)';
-                }}
-                onMouseLeave={(e) => {
-                  if (!active) e.currentTarget.style.background = 'transparent';
                 }}
               >
-                <span style={{ fontSize: 14, width: 20, textAlign: 'center' }}>
-                  {item.icon}
-                </span>
-                <span>{item.label}</span>
+                <span>{group.title}</span>
+                <span aria-hidden="true">{collapsed[group.title] ? '▸' : '▾'}</span>
               </button>
-            );
-          })}
+
+              {!collapsed[group.title] &&
+                group.items
+                  .filter((item) => !item.hidden)
+                  .map((item) => renderNavItem(item))}
+            </div>
+          ))}
         </div>
 
         {/* User info */}

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { adminApi, AdminApiError } from '../api';
+import { ApiErrorState } from '../components/ApiErrorState';
 import { useSessionStore } from '../sessionStore';
 
 interface UserDetail {
@@ -75,6 +76,9 @@ export function UserDetailScreen() {
   const [devices, setDevices] = useState<DeviceSession[]>([]);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // Тик. 1797603511: ошибка API вместо моков; «Повторить» перезапускает загрузку.
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [activeTab, setActiveTab] = useState<'info' | 'sessions' | 'audit'>('info');
 
   // Action states
@@ -121,7 +125,8 @@ export function UserDetailScreen() {
     if (!userId) return;
     setIsLoading(true);
 
-    // Fetch user detail from API, fallback to mock
+    // Тик. 1797603511: при ошибке/отсутствии пользователя — ошибка + «Повторить»,
+    // выдуманный профиль не показываем.
     const fetchUserDetail = async () => {
       try {
         const userData = await api.getAdminUsers({ search: userId });
@@ -130,28 +135,17 @@ export function UserDetailScreen() {
           : null;
         if (foundUser) {
           setUser(foundUser);
+          setError(null);
         } else {
           throw new Error('Not found');
         }
-      } catch {
-        // Mock data
-        setUser({
-          id: userId,
-          email: 'ivan@example.com',
-          username: 'ivanov',
-          displayName: 'Иван Иванов',
-          phone: '+7 (999) 123-45-67',
-          status: 'active',
-          role: 'user',
-          language: 'ru',
-          createdAt: 1704067200,
-          updatedAt: 1722000000,
-          lastActiveAt: 1722100000,
-          emailVerified: true,
-          twoFAEnabled: false,
-          bio: 'Разработчик из Москвы',
-          website: 'https://ivanov.dev',
-        });
+      } catch (err) {
+        setUser(null);
+        setError(
+          err instanceof AdminApiError && err.message
+            ? `Не удалось загрузить пользователя: ${err.message}`
+            : 'Пользователь не найден или API недоступен. Попробуйте снова.'
+        );
       }
     };
 
@@ -186,7 +180,7 @@ export function UserDetailScreen() {
     Promise.all([fetchUserDetail(), fetchDevices(), fetchAuditLog()]).finally(() => {
       setIsLoading(false);
     });
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   const formatDate = (ts: number) => {
     const d = new Date(ts * 1000);
@@ -312,6 +306,14 @@ export function UserDetailScreen() {
   }
 
   if (!user) {
+    // Тик. 1797603511: ошибка загрузки — сообщение + «Повторить».
+    if (error) {
+      return (
+        <div className="page-container fade-in">
+          <ApiErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} />
+        </div>
+      );
+    }
     return (
       <div className="page-container fade-in">
         <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-primary)' }}>
