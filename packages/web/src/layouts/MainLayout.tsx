@@ -10,6 +10,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useStoriesStore } from '@/store/storiesStore';
 import { Sidebar } from '@/components/sidebar/Sidebar';
 import { ChatList } from '@/components/chat/ChatList';
+import { StoriesTray } from '@/components/stories/StoriesTray';
 import { AppTopbar } from '@/components/chrome/AppTopbar';
 import { AppFooter } from '@/components/chrome/AppFooter';
 import { sectionTitleForPath } from '@/components/chrome/sectionTitles';
@@ -144,9 +145,15 @@ function MainLayout() {
             свёрнутая она рейл 48px (раскрытие — клик по иконке в Sidebar). */}
         <Sidebar />
 
-        {/* Column 2: Chat list */}
+        {/* Column 2: Stories tray + Chat list.
+            Тик. 1797663653 (B-4): лента историй — над списком чатов
+            (макет mockups/balloo-su/stories.html: «Stories Tray (above chat
+            list)»). Пустая лента ничего не рендерит. */}
         {showChatList && (
-          <ChatList onChatSelect={(chatId) => navigate(`/chat/${chatId}`)} />
+          <div className="main__chat-column">
+            <StoriesTray />
+            <ChatList onChatSelect={(chatId) => navigate(`/chat/${chatId}`)} />
+          </div>
         )}
 
         {/* Column 3: Chat view / content */}
