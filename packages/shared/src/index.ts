@@ -14,6 +14,9 @@ export * from './utils/strings';
 export * from './utils/morse';
 export * from './utils/bugSanitize';
 
+// Shared screens catalog (contracts + registry, no React — see components/README.md)
+export * from './components/index';
+
 // Constants
 export * from './constants/languages';
 export * from './constants/themes';
