@@ -10,6 +10,7 @@
 // настоящий `url` из API.
 
 import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '@balloo/ui';
 import { detectPlatform, type PlatformKey } from '../lib/detectPlatform';
 import { QRCodeImage } from './QRCodeImage';
 
@@ -63,6 +64,7 @@ function firstUrl(list: DownloadItem[] | undefined): string | null {
 
 export function DownloadPage() {
   const detected = useMemo(() => detectPlatform(), []);
+  const { t } = useI18n();
   const [tiles, setTiles] = useState<PlatformTile[]>(
     BASE_TILES.map((t) => ({ ...t, href: t.isPwa ? APP_URL : null }))
   );
@@ -200,7 +202,7 @@ export function DownloadPage() {
                       userSelect: 'none',
                     }}
                   >
-                    Скоро
+                    {t('info.comingSoon')}
                   </span>
                   <div
                     style={{

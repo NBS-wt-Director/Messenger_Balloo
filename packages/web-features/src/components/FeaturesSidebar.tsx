@@ -7,15 +7,22 @@
 //   done «Реализовано», in_progress «В процессе», planned «В плане».
 
 import type { ReactNode } from 'react';
+import { useI18n } from '@balloo/ui';
 
 export type FeatureStatusKey = 'all' | 'done' | 'in_progress' | 'planned' | 'idea';
 export type FeatureSortKey = 'votes' | 'comments' | 'date';
 
-export const STATUS_SIDEBAR: Array<{ key: FeatureStatusKey; label: string }> = [
+// Тик. 1797603534: подписи статусов — из i18n (i18nKey); «Все фичи»/«Идеи»
+// и сортировки — навигация раздела, остаются на русском.
+export const STATUS_SIDEBAR: Array<{
+  key: FeatureStatusKey;
+  label: string;
+  i18nKey?: 'info.status.done' | 'info.status.in_progress' | 'info.status.planned';
+}> = [
   { key: 'all', label: '📋 Все фичи' },
-  { key: 'done', label: '✅ Реализовано' },
-  { key: 'in_progress', label: '🔄 В процессе' },
-  { key: 'planned', label: '📌 В плане' },
+  { key: 'done', label: '✅ Реализовано', i18nKey: 'info.status.done' },
+  { key: 'in_progress', label: '🔄 В процессе', i18nKey: 'info.status.in_progress' },
+  { key: 'planned', label: '📌 В плане', i18nKey: 'info.status.planned' },
   { key: 'idea', label: '💡 Идеи' },
 ];
 
@@ -53,6 +60,7 @@ export function FeaturesSidebar({
   showFilters = true,
   footer,
 }: Props) {
+  const { t } = useI18n();
   return (
     <div className="sidebar sidebar--narrow">
       <div className="sidebar__search">
@@ -86,7 +94,7 @@ export function FeaturesSidebar({
               }}
               style={{ cursor: 'pointer' }}
             >
-              {item.label}
+              {item.i18nKey ? `${item.label.split(' ')[0]} ${t(item.i18nKey)}` : item.label}
               {item.key !== 'all' && (
                 <span className="badge" style={{ marginLeft: 'auto' }}>
                   {counts[item.key] || 0}

@@ -10,18 +10,22 @@
 // Раньше узел был заглушкой «Раздел в разработке».
 
 import { HashRouter, Routes, Route } from 'react-router-dom';
-import { StandaloneChrome } from '@balloo/ui';
+import { StandaloneChrome, ThemeProvider, I18nProvider } from '@balloo/ui';
 import { DownloadPage } from './screens/DownloadPage';
 
 export default function App() {
   return (
-    <HashRouter>
-      <StandaloneChrome title="Скачать Balloo">
-        <Routes>
-          <Route path="/" element={<DownloadPage />} />
-          <Route path="*" element={<DownloadPage />} />
-        </Routes>
-      </StandaloneChrome>
-    </HashRouter>
+    <ThemeProvider>
+      <I18nProvider>
+        <HashRouter>
+          <StandaloneChrome title="Скачать Balloo">
+            <Routes>
+              <Route path="/" element={<DownloadPage />} />
+              <Route path="*" element={<DownloadPage />} />
+            </Routes>
+          </StandaloneChrome>
+        </HashRouter>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }
