@@ -10,6 +10,9 @@ const INFO_KEYS = [
   'info.status.planned',
   'info.wave',
   'info.comingSoon',
+  // Хвост тик. 1797603534: статусы версий в истории (web)
+  'info.version.released',
+  'info.version.planned',
 ] as const;
 
 describe('i18n инфо-узлов — 20 языков', () => {

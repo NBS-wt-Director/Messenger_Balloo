@@ -64,6 +64,9 @@ export type TranslationKey =
   | 'info.status.planned'
   | 'info.wave'
   | 'info.comingSoon'
+  // --- Инфо-узлы: статусы версий в истории (тик. 1797603534, хвост) ---
+  | 'info.version.released'
+  | 'info.version.planned'
   // --- Экраны авторизации (P22, 2026-09-18): login/register ---
   | 'auth.loginPage'
   | 'auth.loginTitle'
@@ -4443,6 +4446,54 @@ export const translations: Translations = {
     hi: 'जल्द आ रहा है',
     be: 'Хутка',
     fr: 'Bientôt',
+  },
+  // --- Инфо-узлы: статусы версий (тик. 1797603534, хвост 20.12.2026) ---
+  // Русские значения — точно по макету mockups/history-balloo-su/version-detail.*
+  // («Релиз», «В планах»). Для 13 языков народов РФ — общие значения группы
+  // (прецедент файла; проверка носителями — триггер v2).
+  'info.version.released': {
+    ru: 'Релиз',
+    en: 'Release',
+    tt: 'Релиз',
+    ba: 'Релиз',
+    ce: 'Релиз',
+    cv: 'Релиз',
+    av: 'Релиз',
+    dar: 'Релиз',
+    udm: 'Релиз',
+    lez: 'Релиз',
+    kbd: 'Релиз',
+    chm: 'Релиз',
+    os: 'Релиз',
+    sah: 'Релиз',
+    bua: 'Релиз',
+    uk: 'Реліз',
+    zh: '发布',
+    hi: 'रिलीज़',
+    be: 'Рэліз',
+    fr: 'Version',
+  },
+  'info.version.planned': {
+    ru: 'В планах',
+    en: 'Planned',
+    tt: 'Планда',
+    ba: 'Планда',
+    ce: 'Планда',
+    cv: 'Планда',
+    av: 'Планда',
+    dar: 'Планда',
+    udm: 'Планда',
+    lez: 'Планда',
+    kbd: 'Планда',
+    chm: 'Планда',
+    os: 'Планда',
+    sah: 'Планда',
+    bua: 'Планда',
+    uk: 'У планах',
+    zh: '计划中',
+    hi: 'योजना में',
+    be: 'У планах',
+    fr: 'Prévu',
   },
 };
 

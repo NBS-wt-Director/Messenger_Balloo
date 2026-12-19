@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
+import { useI18n } from '@/components/providers/I18nProvider';
 
 interface ChangelogSection {
   new?: string[];
@@ -57,6 +58,8 @@ const STATS_LABELS: Record<string, { label: string; color: string }> = {
 export function VersionDetailScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  // Тик. 1797603534 (хвост): подписи статусов версии — из i18n (20 языков)
+  const { t } = useI18n();
 
   const [version, setVersion] = useState<VersionDetail | null>(null);
   const [neighbors, setNeighbors] = useState<Neighbors | null>(null);
@@ -159,10 +162,10 @@ export function VersionDetailScreen() {
                     className="chip"
                     style={{ background: 'rgba(232,163,23,0.12)', color: 'var(--warning)', borderColor: 'var(--warning)' }}
                   >
-                    📋 В планах
+                    📋 {t('info.version.planned')}
                   </span>
                 ) : (
-                  <span className="chip chip--accent">Релиз</span>
+                  <span className="chip chip--accent">{t('info.version.released')}</span>
                 )}
               </div>
               <span className="text-sm text-muted">

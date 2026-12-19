@@ -1,6 +1,8 @@
 // HistoryTimeline — компонент timeline для визуализации истории версий
 // Тикет №56 — History: changelog (узел 05)
 
+import { useI18n } from '@/components/providers/I18nProvider';
+
 interface TimelineVersion {
   id: string;
   version: string;
@@ -19,6 +21,9 @@ interface HistoryTimelineProps {
 }
 
 export function HistoryTimeline({ versions, onSelect }: HistoryTimelineProps) {
+  // Тик. 1797603534 (хвост): подписи статусов версии — из i18n (20 языков)
+  const { t } = useI18n();
+
   if (versions.length === 0) {
     return (
       <div className="card text-center py-8">
@@ -89,13 +94,13 @@ export function HistoryTimeline({ versions, onSelect }: HistoryTimelineProps) {
                   <span className="chip">
                     {v.type === 'major' ? 'Мажорная' : v.type === 'minor' ? 'Минорная' : 'Патч'}
                   </span>
-                  {v.isLatest && <span className="chip chip--accent">Релиз</span>}
+                  {v.isLatest && <span className="chip chip--accent">{t('info.version.released')}</span>}
                   {isPlanned && (
                     <span
                       className="chip"
                       style={{ background: 'rgba(232,163,23,0.12)', color: 'var(--warning)', borderColor: 'var(--warning)' }}
                     >
-                      📋 В планах
+                      📋 {t('info.version.planned')}
                     </span>
                   )}
                 </div>
