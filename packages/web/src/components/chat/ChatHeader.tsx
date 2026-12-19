@@ -13,6 +13,11 @@ interface ChatHeaderProps {
   onBack?: () => void;
   onCall?: (type: 'audio' | 'video') => void;
   /**
+   * Тик. 1797603506: групповые звонки ещё не реализованы (тик. 1797603508) —
+   * в групповом/канальном чате кнопки 📞/📹 показываются как «Скоро» и неактивны.
+   */
+  callDisabled?: boolean;
+  /**
    * 📎 в шапке — панель прикрепления нового вложения (тик. 1795677071).
    * Не путать с onViewAttachments: скрепка в меню чата — просмотр вложений.
    */
@@ -60,6 +65,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onlineStatus,
   onBack,
   onCall,
+  callDisabled,
   onAttachments,
   onMenu,
   onPin,
@@ -181,10 +187,20 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         <button className="topbar__actions-btn" title="Прикрепить вложение" onClick={onAttachments}>
           📎
         </button>
-        <button className="topbar__actions-btn" title="Аудиозвонок" onClick={() => onCall?.('audio')}>
+        <button
+          className="topbar__actions-btn"
+          title={callDisabled ? 'Групповой звонок — скоро' : 'Аудиозвонок'}
+          disabled={callDisabled}
+          onClick={() => onCall?.('audio')}
+        >
           📞
         </button>
-        <button className="topbar__actions-btn" title="Видеозвонок" onClick={() => onCall?.('video')}>
+        <button
+          className="topbar__actions-btn"
+          title={callDisabled ? 'Групповой видеозвонок — скоро' : 'Видеозвонок'}
+          disabled={callDisabled}
+          onClick={() => onCall?.('video')}
+        >
           📹
         </button>
         <button

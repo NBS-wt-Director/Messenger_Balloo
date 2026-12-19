@@ -740,10 +740,31 @@ export const ChatViewScreen: React.FC = () => {
     [navigate]
   );
 
-  // Handle call
-  const handleCall = useCallback((type: 'audio' | 'video') => {
-    console.log(`${type} call`);
-  }, []);
+  /**
+   * Звонок из шапки чата (тик. 1797603506): в direct-чате создаём звонок на
+   * сервере (POST /api/calls, статус ringing) и открываем экран активного
+   * звонка — тот же путь, что у CallStartModal (тик. 1797603501).
+   * Групповые звонки не реализованы (тик. 1797603508) — кнопки 📞/📹 disabled.
+   */
+  const handleCall = useCallback(
+    async (type: 'audio' | 'video') => {
+      if (!activeChat || activeChat.type !== 'direct' || !activeChat.peer) return;
+      try {
+        const call = await api.startCall(activeChat.peer.id, type);
+        navigate('/active-call', {
+          state: {
+            callId: call?.id,
+            peerId: activeChat.peer.id,
+            peerName: activeChat.peer.displayName || activeChat.peer.username || 'Собеседник',
+            callType: type,
+          },
+        });
+      } catch (error) {
+        console.error('Failed to start call:', error);
+      }
+    },
+    [activeChat, navigate]
+  );
 
   if (isLoading) {
     return (
@@ -773,6 +794,7 @@ export const ChatViewScreen: React.FC = () => {
             <ChatHeader
               chat={activeChat}
               onCall={handleCall}
+              callDisabled={activeChat.type !== 'direct'}
               onAttachments={() => setAttachmentPanelOpen((v) => !v)}
               // Тик. 1796379696 S3: клик по ⋮ больше НЕ открывает правую
               // панель — панель открывается кликом по названию (требование 1),
