@@ -109,6 +109,10 @@ const ReactionsScreen = lazy(() =>
 const AdminPermissionsScreen = lazy(() =>
   import('./screens/AdminPermissionsScreen').then((m) => ({ default: m.AdminPermissionsScreen }))
 );
+// Тик. 1797603516: раздел «Звонки» (право calls.read)
+const CallsScreen = lazy(() =>
+  import('./screens/CallsScreen').then((m) => ({ default: m.CallsScreen }))
+);
 
 // Layout
 const AdminLayout = lazy(() =>
@@ -175,6 +179,7 @@ export default function App() {
               <Route path="audit-logs" element={<AuditLogsScreen />} />
               <Route path="reactions" element={<ReactionsScreen />} />
               <Route path="admin-permissions" element={<AdminPermissionsScreen />} />
+              <Route path="calls" element={<CallsScreen />} />
               <Route path="system-settings" element={<SystemSettingsScreen />} />
             </Route>
 

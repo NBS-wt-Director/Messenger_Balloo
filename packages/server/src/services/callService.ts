@@ -483,6 +483,235 @@ export const failCall = async (callId: string, reason: string): Promise<void> =>
   }
 };
 
+// ============================================================
+// Админский раздел «Звонки» (тик. 1797603516)
+//
+// Факты (кто, когда, длительность, пропущен) + метрики качества/неудач.
+// Записи звонков нет (MVP2, ответ 40) — только данные о состояниях.
+// ============================================================
+
+/** Период выборки админского раздела (тот же набор, что у статистики реакций). */
+export type AdminCallPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
+
+const ADMIN_PERIOD_SECONDS: Record<AdminCallPeriod, number> = {
+  day: 24 * 60 * 60,
+  week: 7 * 24 * 60 * 60,
+  month: 30 * 24 * 60 * 60,
+  year: 365 * 24 * 60 * 60,
+  all: 0,
+};
+
+/** Все статусы звонка (callService.CallStatus) — допустимые значения фильтра. */
+export const ADMIN_CALL_STATUSES: CallStatus[] = [
+  'ringing',
+  'ongoing',
+  'ended',
+  'missed',
+  'declined',
+  'cancelled',
+  'failed',
+];
+
+export interface AdminCallFilters {
+  /** day | week | month | year | all (по умолчанию all). */
+  period?: string;
+  /** ringing | ongoing | ended | missed | declined | cancelled | failed. */
+  status?: string;
+  /** audio | video. */
+  type?: string;
+  /** id участника: звонки, где он участвовал. */
+  participantId?: string;
+  page?: number;
+  limit?: number;
+}
+
+/** Строка для агрегатов: статус и таймстемпы звонка (сек). */
+export interface CallStatRow {
+  status: string;
+  startedAt: bigint | null;
+  endedAt: bigint | null;
+}
+
+export interface CallStats {
+  total: number;
+  /** Количество звонков в каждом статусе (все 7 статусов, нули включены). */
+  byStatus: Record<CallStatus, number>;
+  /** Ответившие: ongoing | ended. */
+  answered: number;
+  missed: number;
+  declined: number;
+  cancelled: number;
+  failed: number;
+  ringing: number;
+  /** Успех, %: ответившие от всех завершённых (ringing не учитывается). */
+  successRate: number;
+  /** Средняя длительность завершённого звонка, сек. */
+  avgDurationSec: number;
+  /** Суммарная длительность завершённых звонков, сек. */
+  totalDurationSec: number;
+}
+
+/** Длительность звонка в секундах (0, если не завершён или нет таймстемпов). */
+export const callDurationSec = (row: CallStatRow): number =>
+  row.startedAt && row.endedAt ? Number(row.endedAt) - Number(row.startedAt) : 0;
+
+/**
+ * Агрегаты по звонкам выборки (тик. 1797603516): успех/неудача и длительность.
+ * Чистая функция — те же цифры считает контроллер и юнит-тест.
+ */
+export const computeCallStats = (rows: CallStatRow[]): CallStats => {
+  const byStatus = {
+    ringing: 0,
+    ongoing: 0,
+    ended: 0,
+    missed: 0,
+    declined: 0,
+    cancelled: 0,
+    failed: 0,
+  } as Record<CallStatus, number>;
+
+  let totalDurationSec = 0;
+  let completed = 0;
+
+  for (const row of rows) {
+    const status = row.status as CallStatus;
+    if (status in byStatus) byStatus[status] += 1;
+    // Длительность считаем только по завершённым звонкам: у ongoing/missed
+    // endedAt либо отсутствует, либо не отражает разговор.
+    if (status === 'ended') {
+      const duration = callDurationSec(row);
+      totalDurationSec += duration;
+      completed += 1;
+    }
+  }
+
+  const answered = byStatus.ongoing + byStatus.ended;
+  // Успех = ответившие от всех завершённых попыток (без `ringing` — он ещё идёт).
+  const finished = answered + byStatus.missed + byStatus.declined + byStatus.cancelled + byStatus.failed;
+  const successRate = finished > 0 ? Math.round((answered / finished) * 1000) / 10 : 0;
+
+  return {
+    total: rows.length,
+    byStatus,
+    answered,
+    missed: byStatus.missed,
+    declined: byStatus.declined,
+    cancelled: byStatus.cancelled,
+    failed: byStatus.failed,
+    ringing: byStatus.ringing,
+    successRate,
+    avgDurationSec: completed > 0 ? Math.round(totalDurationSec / completed) : 0,
+    totalDurationSec,
+  };
+};
+
+/** Участник звонка в админском списке. */
+export interface AdminCallParticipant {
+  userId: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
+/** Звонок в админском списке. */
+export interface AdminCallDto {
+  id: string;
+  chatId: string;
+  chatName: string | null;
+  /** Медиа-тип: audio | video. */
+  type: string;
+  status: CallStatus;
+  isGroup: boolean;
+  /** Сек (unix) — когда звонок начат/создан. */
+  startedAt: number | null;
+  endedAt: number | null;
+  durationSec: number;
+  participants: AdminCallParticipant[];
+}
+
+/**
+ * GET /api/admin/calls — список звонков + агрегаты (тик. 1797603516).
+ *
+ * Фильтры применяются и к списку, и к агрегатам: метрики описывают ту же
+ * выборку, что показывает таблица.
+ */
+export const listAdminCalls = async (filters: AdminCallFilters = {}) => {
+  const period: AdminCallPeriod =
+    filters.period && ADMIN_PERIOD_SECONDS[filters.period as AdminCallPeriod] !== undefined
+      ? (filters.period as AdminCallPeriod)
+      : 'all';
+  const page = Math.max(1, Math.floor(filters.page ?? 1));
+  const limit = Math.min(Math.max(1, Math.floor(filters.limit ?? 50)), 100);
+  const skip = (page - 1) * limit;
+
+  const where: Record<string, unknown> = {};
+  const periodLen = ADMIN_PERIOD_SECONDS[period];
+  if (periodLen > 0) {
+    where.createdAt = { gte: BigInt(Math.floor(Date.now() / 1000) - periodLen) };
+  }
+  if (filters.status && ADMIN_CALL_STATUSES.includes(filters.status as CallStatus)) {
+    where.status = filters.status;
+  }
+  if (filters.type === 'audio' || filters.type === 'video') {
+    where.type = filters.type;
+  }
+  if (filters.participantId) {
+    where.participants = { some: { userId: filters.participantId } };
+  }
+
+  const [calls, total, statRows] = await Promise.all([
+    prisma.call.findMany({
+      where,
+      include: {
+        chat: { select: { id: true, name: true } },
+        participants: {
+          include: {
+            user: { select: { id: true, username: true, displayName: true, avatarUrl: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
+    }),
+    prisma.call.count({ where }),
+    // Агрегаты по всей выборке (не по странице): статус + таймстемпы.
+    prisma.call.findMany({ where, select: { status: true, startedAt: true, endedAt: true } }),
+  ]);
+
+  const items: AdminCallDto[] = calls.map((c) => ({
+    id: c.id,
+    chatId: c.chatId,
+    chatName: c.chat?.name ?? null,
+    type: c.type,
+    status: c.status as CallStatus,
+    isGroup: c.isGroup,
+    startedAt: c.startedAt === null ? null : Number(c.startedAt),
+    endedAt: c.endedAt === null ? null : Number(c.endedAt),
+    durationSec: callDurationSec({ status: c.status, startedAt: c.startedAt, endedAt: c.endedAt }),
+    participants: c.participants.map((p) => ({
+      userId: p.user.id,
+      username: p.user.username,
+      displayName: p.user.displayName,
+      avatarUrl: p.user.avatarUrl,
+    })),
+  }));
+
+  return {
+    calls: items,
+    stats: computeCallStats(statRows),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      hasNext: page * limit < total,
+      hasPrev: page > 1,
+    },
+    filters: { period, status: filters.status ?? null, type: filters.type ?? null },
+  };
+};
+
 /** Снять все таймеры ringing и watch (для тестов и graceful shutdown). */
 export const __clearAllRingTimers = (): void => {
   for (const timer of ringTimers.values()) clearTimeout(timer);

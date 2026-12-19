@@ -1,7 +1,13 @@
 // callController.ts — Контроллер для истории и инициации звонков (тик. 1792160007)
 import { Request, Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { getCallHistory, createCall, endCall, cancelCall } from '../services/callService';
+import {
+  getCallHistory,
+  createCall,
+  endCall,
+  cancelCall,
+  listAdminCalls,
+} from '../services/callService';
 import { internalError } from '../middleware/errorHandler';
 
 export const getCallHistoryCtrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -99,5 +105,31 @@ export const cancelCallCtrl = async (req: AuthenticatedRequest, res: Response, n
     } else {
       internalError(res, error, 'callController.cancelCallCtrl');
     }
+  }
+};
+
+/**
+ * GET /api/admin/calls — админский раздел «Звонки» (тик. 1797603516):
+ * список звонков (фильтры: период, статус, участник, тип) + агрегаты
+ * (успех/неудача, средняя длительность). Право: calls.read.
+ */
+export const adminListCallsCtrl = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { period, status, type, participantId, page, limit } = _req.query;
+    const result = await listAdminCalls({
+      period: typeof period === 'string' ? period : undefined,
+      status: typeof status === 'string' ? status : undefined,
+      type: typeof type === 'string' ? type : undefined,
+      participantId: typeof participantId === 'string' ? participantId : undefined,
+      page: parseInt(String(page), 10) || 1,
+      limit: parseInt(String(limit), 10) || 50,
+    });
+    res.json(result);
+  } catch (error: any) {
+    internalError(res, error, 'callController.adminListCallsCtrl');
   }
 };

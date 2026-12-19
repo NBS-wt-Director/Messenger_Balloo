@@ -51,7 +51,8 @@ describe('AdminLayout — скрытие экранов на моках (тик.
 
   it('показывает пункты с реальным API', () => {
     renderLayout();
-    for (const path of ['/users', '/reports', '/bans', '/reactions', '/admin-permissions']) {
+    // Тик. 1797603516: «Звонки» — экран с реальным API (GET /api/admin/calls).
+    for (const path of ['/users', '/reports', '/bans', '/reactions', '/admin-permissions', '/calls']) {
       expect(screen.getByTestId(`nav-item-${path}`)).toBeTruthy();
     }
   });

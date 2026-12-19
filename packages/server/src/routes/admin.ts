@@ -36,6 +36,7 @@ import {
   messageTeamApplicantCtrl,
   setUserRoleCtrl,
 } from '../controllers/teamApplicationController';
+import { adminListCallsCtrl } from '../controllers/callController';
 import { authRequired, adminOnly, superadminOnly } from '../middleware/auth';
 import { requireAdminPermission } from '../middleware/permissions';
 import {
@@ -147,6 +148,12 @@ router.post('/reactions', authRequired, adminOnly, requireAdminPermission('react
 router.get('/reactions/stats', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminReactionStats);
 router.get('/reactions/chats', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminReactionChats);
 router.delete('/reactions/:reactionId', authRequired, adminOnly, requireAdminPermission('reactions.manage'), adminDeleteReaction);
+
+// ----------------------------------------------------------
+// Звонки: факты + метрики качества/неудач (тик. 1797603516).
+// Доступ: superadmin и admin с правом calls.read (тик. 1797603512).
+// ----------------------------------------------------------
+router.get('/calls', authRequired, adminOnly, requireAdminPermission('calls.read'), adminListCallsCtrl);
 
 // ----------------------------------------------------------
 // Права администраторов узла «Админ» (тик. 1797324754).

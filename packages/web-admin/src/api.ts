@@ -139,6 +139,80 @@ export interface AdminPermissionsResponse {
   myPermissions?: string[];
 }
 
+// --- Звонки: факты + метрики (тик. 1797603516) ---
+
+export type CallPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
+
+export type CallStatus =
+  | 'ringing'
+  | 'ongoing'
+  | 'ended'
+  | 'missed'
+  | 'declined'
+  | 'cancelled'
+  | 'failed';
+
+export interface CallParticipantRef {
+  userId: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+}
+
+export interface AdminCall {
+  id: string;
+  chatId: string;
+  chatName: string | null;
+  /** audio | video */
+  type: string;
+  status: CallStatus;
+  isGroup: boolean;
+  /** Unix seconds. */
+  startedAt: number | null;
+  endedAt: number | null;
+  durationSec: number;
+  participants: CallParticipantRef[];
+}
+
+export interface CallStats {
+  total: number;
+  byStatus: Record<CallStatus, number>;
+  /** Answered calls (ongoing | ended). */
+  answered: number;
+  missed: number;
+  declined: number;
+  cancelled: number;
+  failed: number;
+  ringing: number;
+  /** Success rate in %, over finished calls (ringing excluded). */
+  successRate: number;
+  avgDurationSec: number;
+  totalDurationSec: number;
+}
+
+export interface AdminCallsResponse {
+  calls: AdminCall[];
+  stats: CallStats;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrev: boolean;
+  };
+  filters: { period: CallPeriod; status: string | null; type: string | null };
+}
+
+export interface AdminCallsQuery {
+  period?: CallPeriod;
+  status?: string;
+  type?: string;
+  participantId?: string;
+  page?: number;
+  limit?: number;
+}
+
 export interface SystemInfo {
   appVersion: string;
   prismaVersion: string;
@@ -223,4 +297,20 @@ export const adminApi = {
 
   /** Информация о системе (тик. 1797663663): версия приложения/Prisma, БД, окружение. */
   getSystemInfo: () => request<SystemInfo>('/api/admin/system'),
+
+  /**
+   * Звонки: список + агрегаты (тик. 1797603516). Право: calls.read
+   * (superadmin проходит всегда).
+   */
+  listCalls: (query: AdminCallsQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.period) params.set('period', query.period);
+    if (query.status) params.set('status', query.status);
+    if (query.type) params.set('type', query.type);
+    if (query.participantId) params.set('participantId', query.participantId);
+    if (query.page) params.set('page', String(query.page));
+    if (query.limit) params.set('limit', String(query.limit));
+    const qs = params.toString();
+    return request<AdminCallsResponse>(`/api/admin/calls${qs ? `?${qs}` : ''}`);
+  },
 };

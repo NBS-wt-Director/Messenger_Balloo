@@ -70,6 +70,10 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { path: '/feature-flags', label: 'Feature Flags', icon: '🎛️' },
       { path: '/audit-logs', label: 'Логи действий', icon: '📋' },
+      // Тик. 1797603516: звонки (право calls.read). Порядок разделов — ответ 19:
+      // чаты → истории → звонки; разделы «Чаты» и «Истории» добавляются
+      // соседними тикетами, поэтому пункт стоит в начале доступной части блока.
+      { path: '/calls', label: 'Звонки', icon: '📞' },
       // Тик. 1797324754: реакции и права администраторов узла «Админ»
       { path: '/reactions', label: 'Реакции', icon: '😊' },
       { path: '/admin-permissions', label: 'Права админов', icon: '🔑' },
@@ -108,6 +112,7 @@ const BREADCRUMBS: Record<string, string> = {
   '/files-stats': 'Файлы (статистика)',
   '/service-status': 'Статус сервиса',
   '/audit-logs': 'Логи действий',
+  '/calls': 'Звонки',
   '/reactions': 'Реакции',
   '/admin-permissions': 'Права администраторов',
   '/system-settings': 'Настройки системы',
