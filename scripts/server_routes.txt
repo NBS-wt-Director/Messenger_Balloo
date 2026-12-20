@@ -1,5 +1,6 @@
 DELETE /api/accounts/:userId
 DELETE /api/admin/reactions/:reactionId
+DELETE /api/admin/stories/:id
 DELETE /api/archive/:id
 DELETE /api/auth/devices/:deviceId
 DELETE /api/blocked/channels/:id
@@ -48,15 +49,22 @@ GET /api/admin/bans
 GET /api/admin/bug-reports
 GET /api/admin/bug-reports/:id
 GET /api/admin/calls
+GET /api/admin/chats/reports/:id/context
+GET /api/admin/chats/stats
+GET /api/admin/devices
 GET /api/admin/employees
 GET /api/admin/feature-flags
 GET /api/admin/groups/media-requests
+GET /api/admin/invites
 GET /api/admin/metrics
+GET /api/admin/notifications
+GET /api/admin/payments
 GET /api/admin/permissions
 GET /api/admin/reactions
 GET /api/admin/reactions/chats
 GET /api/admin/reactions/stats
 GET /api/admin/reports
+GET /api/admin/stories
 GET /api/admin/support/tickets
 GET /api/admin/support/tickets/:id
 GET /api/admin/system
@@ -72,6 +80,8 @@ GET /api/auth/oauth/mailru/callback
 GET /api/auth/oauth/vk/callback
 GET /api/auth/oauth/yandex-callback
 GET /api/auth/ws-token
+GET /api/bans/appeal/status
+GET /api/bans/me
 GET /api/blog-landing/categories
 GET /api/blog-landing/channels
 GET /api/blog-landing/featured
@@ -231,6 +241,7 @@ POST /api/auth/register
 POST /api/auth/request-reset
 POST /api/auth/reset-password
 POST /api/auth/verify-email
+POST /api/bans/appeal
 POST /api/blog-landing/subscribe
 POST /api/blog/channels
 POST /api/blog/channels/:id/follow
