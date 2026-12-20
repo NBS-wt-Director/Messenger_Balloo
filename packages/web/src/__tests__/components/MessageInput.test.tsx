@@ -353,7 +353,7 @@ describe('Порядок кнопок панели ввода — слайдер
     }
   });
 
-  it('CSS: кнопки сверху, поле снизу, правая колонка side', () => {
+  it('CSS мобильной (базовой) раскладки: кнопки сверху, поле снизу, side', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/chat.css'), 'utf8');
 
     expect(css).toContain('grid-template-columns: 1fr 40px;');
@@ -363,6 +363,54 @@ describe('Порядок кнопок панели ввода — слайдер
     expect(css).toContain('overflow-x: auto;');
     // Слайдер без кнопок переключения: только прокрутка.
     expect(css).not.toContain('scroll-btn');
+  });
+});
+
+// Тик. 1797603550 (D-7, повторный открытие 20.12.2026): на десктопе (>600px)
+// панель ввода — сетка 4×4 (решение владельца 14.12.2026, тик. 1797273800).
+// Мобильная раскладка (≤600px) — прежняя «кнопки сверху» (тесты выше).
+describe('MessageInput — десктопная сетка 4×4 (тик. 1797603550 D-7)', () => {
+  it('CSS >600px: сетка 1fr repeat(4, 40px) × repeat(4, 40px), отправка 2×2 справа снизу', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chat.css'), 'utf8');
+    // Ищем именно блок медиазапроса с открывающей скобкой: без неё indexOf
+    // попадает в комментарий-пояснение выше и срез захватывает базовые правила.
+    const desk = css.slice(css.indexOf('@media (min-width: 601px) {'));
+
+    expect(desk).toContain('grid-template-columns: 1fr repeat(4, 40px);');
+    expect(desk).toContain('grid-template-rows: repeat(4, 40px);');
+    // Отправка — одна кнопка 2×2 (ячейки 11/12/15/16: колонки 4–5, строки 3–4).
+    expect(desk).toContain('grid-column: 4 / 6;');
+    expect(desk).toContain('grid-row: 3 / 5;');
+    // pad/side — display:contents, чтобы их дети стали прямыми grid-элементами.
+    expect(desk).toContain('display: contents;');
+    // ℹ/⇄ скрыты на десктопе: свободных ячеек в сетке 4×4 нет (12 действий + отправка 2×2).
+    expect(desk).toContain('display: none;');
+  });
+
+  it('ячейки панели получают инлайн-позиции grid-column/grid-row по cellPosition', () => {
+    const { container } = renderInput();
+    const pad = screen.getByTestId('input-pad');
+    const cells = [...pad.querySelectorAll('[data-cell]')] as HTMLElement[];
+
+    expect(cells.length).toBe(12);
+    for (const el of cells) {
+      const cell = Number(el.getAttribute('data-cell'));
+      // Колонки сдвинуты на +1: колонка 1 — поле ввода, сетка кнопок в 2…5.
+      const expectCol = ((cell - 1) % 4) + 2;
+      const expectRow = Math.ceil(cell / 4);
+      expect(el.style.gridColumn).toBe(String(expectCol));
+      expect(el.style.gridRow).toBe(String(expectRow));
+    }
+  });
+
+  it('поле на десктопе растянуто на всю высоту сетки (height: 100% в >600px)', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chat.css'), 'utf8');
+    const desk = css.slice(css.indexOf('@media (min-width: 601px) {'));
+    const start = desk.indexOf('.input-area__field {');
+    const fieldRules = desk.slice(start, desk.indexOf('}', start));
+
+    expect(fieldRules).toContain('height: 100%;');
+    expect(fieldRules).toContain('max-height: none;');
   });
 });
 

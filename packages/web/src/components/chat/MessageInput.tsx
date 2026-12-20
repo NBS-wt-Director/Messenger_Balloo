@@ -1,10 +1,30 @@
-// MessageInput — панель ввода (тик. 1797314243 баг 4: «вверху кнопки, внизу поле»)
+// MessageInput — панель ввода. ДВЕ раскладки (тик. 1797603550 D-7, повторный
+// открытие 20.12.2026): десктоп (>600px) — сетка 4×4, мобильный (≤600px) —
+// «кнопки сверху, поле снизу» + слайдер.
 //
-// РАСКЛАДКА ВЛАДЕЛЬЦА 15.12.2026 (дословно, см. тикет 1797314243 п.4/п.7):
-// «вверху кнопки, внизу поле ввода. Кнопка отправки — квадратная по высоте всех
-// кнопок, по центру правой колонки; над ней полукнопка (описание чата для групп
-// / профиль собеседника для п2п); под ней полукнопка — неактивна (MVP3: выбор
-// канала отправки)».
+// ДЕСКТОП (>600px) — сетка 4×4 (решение владельца 14.12.2026, тик. 1797273800;
+// возвращена тик. 1797603550, т.к. правка 15.12 `524ff6c` заменила её на
+// «кнопки сверху» и на десктопе тоже):
+//
+//   ┌───────────────────────┬────┬────┬────┬────┐
+//   │                       │ 1 ⏱│ 2 ⋯│ 3 🎤│ 4 📎│
+//   │  textarea (на всю     ├────┼────┼────┼────┤
+//   │  высоту сетки)        │ 5 ⋯│ 6 ⋯│ 7 🎥│ 8 😊│
+//   │                       ├────┼────┤11 12│
+//   │                       ├────┼────┤    │ ← отправка 2×2
+//   │                       │13 ⋯│14 ⋯┤15 16│
+//   └───────────────────────┴────┴────┴────┴────┘
+//
+//   Позиции ячеек задаёт cellPosition() инлайном; .input-area__pad на десктопе —
+//   display:contents (кнопки — прямые grid-элементы). Отправка — одна кнопка
+//   2×2 справа снизу (.input-area__btn--send: grid-column 4/6, grid-row 3/5).
+//   Полукнопки ℹ/⇄ на десктопе скрыты: в сетке 4×4 нет свободных ячеек
+//   (12 действий + отправка 2×2 = 16). ℹ/⇄ сохранены на мобильном.
+//
+// МОБИЛЬНЫЙ (≤600px) — раскладка 15.12.2026 (тик. 1797314243 баг 4): «вверху
+// кнопки, внизу поле ввода». Отправка — квадратная по высоте кнопок, по центру
+// правой колонки; над ней полукнопка (описание чата / профиль собеседника),
+// под ней полукнопка канала отправки (неактивна, MVP3).
 //
 //   ┌────────────────────────────────────────────┬──────┐
 //   │ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⏱ 🎥 🎤 😊 📎   (полоса,     │  ℹ   │ ← полукнопка
@@ -14,9 +34,6 @@
 //   │                                            ├──────┤
 //   │                                            │  ⇄   │ ← полукнопка,
 //   └────────────────────────────────────────────┴──────┘   disabled (MVP3)
-//
-// До тикета 1797314243 была сетка 4×4 (тик. 1797273800): поле ввода слева на
-// всю высоту, кнопки справа — владелец принял это как «перевёрнутую панель».
 //
 // Аудио и видео — РАЗДЕЛЬНЫЕ кнопки (тик. 1797273800): прежнее переключение
 // двойным кликом (тик. 1796027870 C6) убрано. Типы вложений (опрос/квиз/списки/
@@ -103,6 +120,20 @@ export const INPUT_PAD_CELLS: PadCellDef[] = [
   { action: 'emoji', cell: 8 },
   { action: 'attach', cell: 4 },
 ];
+
+/**
+ * Позиция ячейки в сетке 4×4: колонка/строка по номеру (1…16).
+ * Колонки сдвинуты на +1: первая колонка `.input-area__grid` — поле ввода,
+ * сетка кнопок живёт в колонках 2…5.
+ *
+ * Тик. 1797603550 (D-7, повторный открытие 20.12.2026): позиции нужны для
+ * десктопной сетки 4×4 (>600px, .input-area__pad — display:contents, кнопки
+ * становятся прямыми grid-элементами). На мобильном (≤600px) .input-area__pad —
+ * flex-слайдер, инлайн grid-column/grid-row там игнорируются.
+ */
+function cellPosition(cell: number): { gridColumn: number; gridRow: number } {
+  return { gridColumn: ((cell - 1) % 4) + 2, gridRow: Math.ceil(cell / 4) };
+}
 
 /**
  * Высота поля — ФИКСИРОВАННО 3 строки (тик. 1797314243 баг 6, решение
@@ -314,12 +345,16 @@ export const MessageInput: React.FC<MessageInputProps> = ({
           data-testid="input-pad"
         >
           {INPUT_PAD_CELLS.map(({ action, cell }) => {
+            // Тик. 1797603550 (D-7): инлайн-позиция для десктопной сетки 4×4
+            // (>600px). На мобильном (≤600px) flex-слайдер эти значения игнорирует.
+            const style = cellPosition(cell);
             switch (action) {
               case 'attach':
                 return (
                   <button
                     key={cell}
                     className="input-area__btn"
+                    style={style}
                     data-testid="attach-btn"
                     data-cell={cell}
                     title={t('input.attach')}
@@ -333,6 +368,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn"
+                    style={style}
                     data-testid="emoji-btn"
                     data-cell={cell}
                     title={t('input.emoji')}
@@ -346,6 +382,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn"
+                    style={style}
                     data-testid="scheduled-btn"
                     data-cell={cell}
                     title={t('input.scheduled')}
@@ -364,6 +401,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn"
+                    style={style}
                     data-testid="voice-btn"
                     data-cell={cell}
                     title={t('input.voice')}
@@ -377,6 +415,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn input-area__btn--video"
+                    style={style}
                     data-testid="video-btn"
                     data-cell={cell}
                     title={t('input.video')}
@@ -390,6 +429,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn input-area__btn--more"
+                    style={style}
                     data-testid="more-btn"
                     data-cell={cell}
                     title={`${t('input.more')} — ${t('input.moreSoon')}`}
@@ -405,6 +445,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                   <button
                     key={cell}
                     className="input-area__btn input-area__btn--soon"
+                    style={style}
                     data-testid={`soon-btn-${cell}`}
                     data-cell={cell}
                     title={t('input.soon')}
