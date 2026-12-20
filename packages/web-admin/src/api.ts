@@ -213,6 +213,132 @@ export interface AdminCallsQuery {
   limit?: number;
 }
 
+// --- Разделы по порядку ответа 19 (тик. 1797603520) ---
+// Сервер — packages/server/src/controllers/adminSectionsController.ts.
+
+export interface AdminPageInfo {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface AdminUserRef {
+  id: string;
+  username: string | null;
+  displayName: string | null;
+}
+
+/** Истории (право stories.moderate). */
+export interface AdminStory {
+  id: string;
+  userId: string;
+  author: AdminUserRef;
+  /** image | video */
+  type: string;
+  mediaUrl: string;
+  /** all | friends | self | selective */
+  visibility: string;
+  viewCount: number;
+  viewsCount: number;
+  framesCount: number;
+  /** Unix seconds (BigInt → string). */
+  expiresAt: string | number;
+  createdAt: string | number;
+  expired: boolean;
+}
+
+export interface AdminStoriesResponse {
+  stories: AdminStory[];
+  pagination: AdminPageInfo;
+}
+
+/** Платежи и баллы (право payments.read). */
+export interface AdminDonation {
+  id: string;
+  userId: string;
+  user: AdminUserRef;
+  /** Сумма в минимальных единицах валюты (копейки). */
+  amount: number;
+  currency: string;
+  /** pending | manual_pending | yookassa_pending | completed | failed | refunded */
+  status: string;
+  /** sbp_manual | yookassa */
+  provider: string;
+  paymentMethod: string | null;
+  tier: { id: string; name: string; amount: number } | null;
+  createdAt: string | number;
+}
+
+export interface AdminPaymentsResponse {
+  donations: AdminDonation[];
+  summary: {
+    completedCount: number;
+    /** Сумма завершённых донатов (копейки). */
+    completedAmount: number;
+    byStatus: Record<string, number>;
+  };
+  /** Топ-10 балансов баллов (user.balancePoints). */
+  topBalances: Array<AdminUserRef & { balancePoints: number }>;
+  pagination: AdminPageInfo;
+}
+
+/** Приглашения (право invites.read). */
+export interface AdminInvite {
+  id: string;
+  code: string;
+  chat: { id: string; name: string | null; type: string };
+  creator: AdminUserRef;
+  maxUses: number | null;
+  usedCount: number;
+  acceptancesCount: number;
+  expiresAt: string | number | null;
+  /** pending | accepted | expired */
+  status: string;
+  ttlType: string;
+  createdAt: string | number;
+}
+
+export interface AdminInvitesResponse {
+  invites: AdminInvite[];
+  pagination: AdminPageInfo;
+}
+
+/** Устройства (право devices.read). */
+export interface AdminDevice {
+  id: string;
+  userId: string;
+  user: AdminUserRef;
+  /** web | desktop | android | ios */
+  type: string;
+  name: string | null;
+  platform: string | null;
+  lastIp: string | null;
+  lastActive: string | number;
+  createdAt: string | number;
+}
+
+export interface AdminDevicesResponse {
+  devices: AdminDevice[];
+  pagination: AdminPageInfo;
+}
+
+/** Журнал уведомлений (право settings.manage — системный блок). */
+export interface AdminNotification {
+  id: string;
+  userId: string;
+  user: AdminUserRef;
+  type: string;
+  preview: string;
+  isRead: boolean;
+  createdAt: string | number;
+}
+
+export interface AdminNotificationsResponse {
+  notifications: AdminNotification[];
+  pagination: AdminPageInfo;
+}
+
 // --- Чаты и сообщения: агрегаты + контекст жалобы (тик. 1797603515) ---
 
 export type ChatStatsPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
@@ -555,4 +681,64 @@ export const adminApi = {
       `/api/admin/chats/${chatId}/support-notice`,
       { method: 'POST', data: { text } }
     ),
+
+  // --- Разделы по порядку ответа 19 (тик. 1797603520) ---
+
+  /** Истории: список (право stories.moderate). */
+  listStories: (query: { userId?: string; page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query.userId) params.set('userId', query.userId);
+    if (query.page) params.set('page', String(query.page));
+    if (query.limit) params.set('limit', String(query.limit));
+    const qs = params.toString();
+    return request<AdminStoriesResponse>(`/api/admin/stories${qs ? `?${qs}` : ''}`);
+  },
+
+  /** Истории: удалить (модерация, право stories.moderate). */
+  deleteStory: (storyId: string) =>
+    request<{ success: boolean; id: string }>(
+      `/api/admin/stories/${encodeURIComponent(storyId)}`,
+      { method: 'DELETE' }
+    ),
+
+  /** Платежи и баллы: донаты + агрегаты + топ балансов (право payments.read). */
+  listPayments: (query: { status?: string; page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query.status) params.set('status', query.status);
+    if (query.page) params.set('page', String(query.page));
+    if (query.limit) params.set('limit', String(query.limit));
+    const qs = params.toString();
+    return request<AdminPaymentsResponse>(`/api/admin/payments${qs ? `?${qs}` : ''}`);
+  },
+
+  /** Приглашения: invite-ссылки (право invites.read). */
+  listInvites: (query: { status?: string; page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query.status) params.set('status', query.status);
+    if (query.page) params.set('page', String(query.page));
+    if (query.limit) params.set('limit', String(query.limit));
+    const qs = params.toString();
+    return request<AdminInvitesResponse>(`/api/admin/invites${qs ? `?${qs}` : ''}`);
+  },
+
+  /** Устройства: список (право devices.read). */
+  listDevices: (query: { userId?: string; page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query.userId) params.set('userId', query.userId);
+    if (query.page) params.set('page', String(query.page));
+    if (query.limit) params.set('limit', String(query.limit));
+    const qs = params.toString();
+    return request<AdminDevicesResponse>(`/api/admin/devices${qs ? `?${qs}` : ''}`);
+  },
+
+  /** Журнал уведомлений (право settings.manage). */
+  listNotifications: (query: { userId?: string; type?: string; page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query.userId) params.set('userId', query.userId);
+    if (query.type) params.set('type', query.type);
+    if (query.page) params.set('page', String(query.page));
+    if (query.limit) params.set('limit', String(query.limit));
+    const qs = params.toString();
+    return request<AdminNotificationsResponse>(`/api/admin/notifications${qs ? `?${qs}` : ''}`);
+  },
 };

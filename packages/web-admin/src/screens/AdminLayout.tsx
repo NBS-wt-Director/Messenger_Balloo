@@ -73,11 +73,18 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { path: '/feature-flags', label: 'Feature Flags', icon: '🎛️' },
       { path: '/audit-logs', label: 'Логи действий', icon: '📋' },
       // Тик. 1797603515: чаты и сообщения (права chats.read / chats.moderate).
-      // Порядок разделов — ответ 19: чаты → истории → звонки, поэтому «Чаты»
-      // стоят первыми в доступной части блока.
+      // Порядок разделов — ответ 19: чаты → истории → звонки → платежи →
+      // приглашения → устройства → уведомления (тик. 1797603520).
       { path: '/chats', label: 'Чаты и сообщения', icon: '💬' },
+      { path: '/stories', label: 'Истории', icon: '🖼' },
       // Тик. 1797603516: звонки (право calls.read).
       { path: '/calls', label: 'Звонки', icon: '📞' },
+      // Тик. 1797603520: платежи и баллы (payments.read), приглашения
+      // (invites.read), устройства (devices.read), уведомления (settings.manage).
+      { path: '/payments', label: 'Платежи и баллы', icon: '💳' },
+      { path: '/invites', label: 'Приглашения', icon: '🔗' },
+      { path: '/devices', label: 'Устройства', icon: '📱' },
+      { path: '/notifications', label: 'Уведомления', icon: '🔔' },
       // Тик. 1797324754: реакции и права администраторов узла «Админ»
       { path: '/reactions', label: 'Реакции', icon: '😊' },
       { path: '/admin-permissions', label: 'Права админов', icon: '🔑' },
@@ -120,6 +127,12 @@ const BREADCRUMBS: Record<string, string> = {
   '/audit-logs': 'Логи действий',
   '/calls': 'Звонки',
   '/chats': 'Чаты и сообщения',
+  // Тик. 1797603520: разделы по порядку ответа 19
+  '/stories': 'Истории',
+  '/payments': 'Платежи и баллы',
+  '/invites': 'Приглашения',
+  '/devices': 'Устройства',
+  '/notifications': 'Уведомления',
   '/reactions': 'Реакции',
   '/admin-permissions': 'Права администраторов',
   '/system-settings': 'Настройки системы',

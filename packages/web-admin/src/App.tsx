@@ -117,6 +117,23 @@ const CallsScreen = lazy(() =>
 const ChatsScreen = lazy(() =>
   import('./screens/ChatsScreen').then((m) => ({ default: m.ChatsScreen }))
 );
+// Тик. 1797603520: разделы по порядку ответа 19 — истории, платежи,
+// приглашения, устройства, уведомления
+const StoriesScreen = lazy(() =>
+  import('./screens/StoriesScreen').then((m) => ({ default: m.StoriesScreen }))
+);
+const PaymentsScreen = lazy(() =>
+  import('./screens/PaymentsScreen').then((m) => ({ default: m.PaymentsScreen }))
+);
+const InvitesScreen = lazy(() =>
+  import('./screens/InvitesScreen').then((m) => ({ default: m.InvitesScreen }))
+);
+const DevicesScreen = lazy(() =>
+  import('./screens/DevicesScreen').then((m) => ({ default: m.DevicesScreen }))
+);
+const NotificationsScreen = lazy(() =>
+  import('./screens/NotificationsScreen').then((m) => ({ default: m.NotificationsScreen }))
+);
 
 // Layout
 const AdminLayout = lazy(() =>
@@ -185,6 +202,12 @@ export default function App() {
               <Route path="admin-permissions" element={<AdminPermissionsScreen />} />
               <Route path="calls" element={<CallsScreen />} />
               <Route path="chats" element={<ChatsScreen />} />
+              {/* Тик. 1797603520: разделы по порядку ответа 19 */}
+              <Route path="stories" element={<StoriesScreen />} />
+              <Route path="payments" element={<PaymentsScreen />} />
+              <Route path="invites" element={<InvitesScreen />} />
+              <Route path="devices" element={<DevicesScreen />} />
+              <Route path="notifications" element={<NotificationsScreen />} />
               <Route path="system-settings" element={<SystemSettingsScreen />} />
             </Route>
 

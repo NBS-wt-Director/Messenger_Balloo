@@ -39,6 +39,14 @@ import {
 import { adminListCallsCtrl } from '../controllers/callController';
 import { chatStatsCtrl, reportContextCtrl } from '../controllers/chatStatsController';
 import {
+  adminListStoriesCtrl,
+  adminDeleteStoryCtrl,
+  adminListPaymentsCtrl,
+  adminListInvitesCtrl,
+  adminListDevicesCtrl,
+  adminListNotificationsCtrl,
+} from '../controllers/adminSectionsController';
+import {
   listUserWarningsCtrl,
   issueUserWarningCtrl,
   sendSupportNoticeCtrl,
@@ -189,6 +197,33 @@ router.get('/chats/reports/:id/context', authRequired, adminOnly, requireAdminPe
 // Доступ: superadmin и admin с правом calls.read (тик. 1797603512).
 // ----------------------------------------------------------
 router.get('/calls', authRequired, adminOnly, requireAdminPermission('calls.read'), adminListCallsCtrl);
+
+// ----------------------------------------------------------
+// Разделы по порядку ответа 19 (тик. 1797603520): чаты и звонки уже есть
+// выше; ниже — истории → платежи и баллы → приглашения → устройства →
+// уведомления. Права — модули тик. 1797603512 (stories.moderate,
+// payments.read, invites.read, devices.read); для журнала уведомлений
+// отдельного модуля в каталоге нет — используется settings.manage
+// (системный блок).
+// ----------------------------------------------------------
+
+// GET /api/admin/stories — список историй (модерация)
+router.get('/stories', authRequired, adminOnly, requireAdminPermission('stories.moderate'), adminListStoriesCtrl);
+
+// DELETE /api/admin/stories/:id — удалить историю (модерация)
+router.delete('/stories/:id', authRequired, adminOnly, requireAdminPermission('stories.moderate'), adminDeleteStoryCtrl);
+
+// GET /api/admin/payments — донаты + агрегаты + топ балансов баллов
+router.get('/payments', authRequired, adminOnly, requireAdminPermission('payments.read'), adminListPaymentsCtrl);
+
+// GET /api/admin/invites — invite-ссылки и принятия
+router.get('/invites', authRequired, adminOnly, requireAdminPermission('invites.read'), adminListInvitesCtrl);
+
+// GET /api/admin/devices — устройства пользователей
+router.get('/devices', authRequired, adminOnly, requireAdminPermission('devices.read'), adminListDevicesCtrl);
+
+// GET /api/admin/notifications — журнал уведомлений
+router.get('/notifications', authRequired, adminOnly, requireAdminPermission('settings.manage'), adminListNotificationsCtrl);
 
 // ----------------------------------------------------------
 // Права администраторов узла «Админ» (тик. 1797324754).
