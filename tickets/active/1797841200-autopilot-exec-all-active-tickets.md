@@ -78,7 +78,19 @@
   `AdminLayout-Dujsx0QQ.js` строка «Обновить сессию» = 1. Остаток: SQL-роль
   `o8eryuhtin` (R6) + браузерная приёмка владельца (`СДЕЛАТЬ_ВЛАДЕЛЬЦУ.md`,
   раздел 21.12.2026, строка 1). Перенесён в `Done/from_MVP0.5/2026-12-21/`.
-- [ ] 1797841120 — в работе (субагент; код готов: 26 экранов на классах + `styles/admin.css` 960 строк + тема/язык из cookie в `main.tsx`; tsc 0, тесты 7/48, build 0; заполняется таблица сверки)
+- [x] 1797841120 — закрыт 21.12.2026: админка приведена к дизайн-системе —
+  `styles/admin.css` (960 строк: `.table`, `.chip*`, `.admin-page*`,
+  `.admin-card*`, `.admin-badge` — порт из `mockups/assets/common.css`),
+  `main.tsx` выставляет `data-theme`/`lang` из cookie (до этого темы не
+  работали), 26 экранов переведены на классы, единый layout разделов
+  (`SectionHeader`/`FilterBar`/`TableBlock`/`Pagination` в
+  `adminSectionsShared.tsx`). Инлайн hex: **17 файлов → 1**
+  (`InstallScreen.tsx`, 17 вхождений — экран установки). Проверки: admin tsc
+  exit 0, тесты **7 файлов / 48 passed, 0 failed**, build exit 0, `admin.css`
+  в бандле (`index-Ddj1E7pj.css` содержит `admin-nav-item--active`, `.table
+  th,.table td`). Остаток: п.5 приёмка + вопросы В1–В7 владельцу
+  (`СДЕЛАТЬ_ВЛАДЕЛЬЦУ.md`, раздел 21.12.2026, строка 3). Перенесён в
+  `Done/from_MVP0.5/2026-12-21/`.
 - [x] 1797841140 — закрыт 21.12.2026 (коммит `7712333`): звонки приведены к
   макетам и дизайн-системе — блок «Звонки» в `packages/web/src/styles/
   design-system.css` (`.page-title`/`.page-subtitle`, `.call-overlay*`,

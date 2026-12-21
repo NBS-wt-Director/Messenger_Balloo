@@ -57,8 +57,8 @@ const STATUS_LABELS: Record<string, string> = {
 
 const ROLE_STYLES: Record<string, React.CSSProperties> = {
   user: { background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' },
-  mod: { background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6' },
-  admin: { background: 'rgba(139, 92, 246, 0.15)', color: '#8b5cf6' },
+  mod: { background: 'rgba(59, 158, 255, 0.12)', color: 'var(--info)' },
+  admin: { background: 'rgba(45, 184, 77, 0.12)', color: 'var(--accent)' },
   super_admin: { background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' },
 };
 
@@ -322,7 +322,7 @@ export function UsersScreen() {
                 style={{
                   padding: '8px 16px',
                   background: 'var(--danger)',
-                  color: '#fff',
+                  color: 'var(--accent-text)',
                   border: 'none',
                   borderRadius: 4,
                   cursor: 'pointer',
@@ -747,7 +747,7 @@ export function UsersScreen() {
                       borderRadius: 4,
                       cursor: 'pointer',
                       fontSize: 12,
-                      color: p === page ? '#fff' : 'var(--text-primary)',
+                      color: p === page ? 'var(--accent-text)' : 'var(--text-primary)',
                       fontWeight: p === page ? 600 : 400,
                       fontFamily: 'var(--font-primary)',
                     }}
@@ -901,7 +901,7 @@ export function UsersScreen() {
                   cursor: banReason.trim() && !banProcessing ? 'pointer' : 'not-allowed',
                   fontSize: 13,
                   fontWeight: 600,
-                  color: banReason.trim() && !banProcessing ? '#fff' : 'var(--text-muted)',
+                  color: banReason.trim() && !banProcessing ? 'var(--accent-text)' : 'var(--text-muted)',
                   fontFamily: 'var(--font-primary)',
                   opacity: banProcessing ? 0.7 : 1,
                 }}
@@ -989,7 +989,7 @@ export function UsersScreen() {
                   cursor: !deleteProcessing ? 'pointer' : 'not-allowed',
                   fontSize: 13,
                   fontWeight: 600,
-                  color: !deleteProcessing ? '#fff' : 'var(--text-muted)',
+                  color: !deleteProcessing ? 'var(--accent-text)' : 'var(--text-muted)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >

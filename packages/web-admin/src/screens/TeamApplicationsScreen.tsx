@@ -15,7 +15,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, { background: string; color: string }> = {
-  new: { background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning, #f59e0b)' },
+  new: { background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' },
   accepted: { background: 'rgba(45, 184, 77, 0.15)', color: 'var(--accent)' },
   rejected: { background: 'rgba(213, 43, 30, 0.15)', color: 'var(--danger)' },
 };
@@ -179,7 +179,7 @@ export function TeamApplicationsScreen() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#fff',
+                      color: 'var(--accent-text)',
                       fontWeight: 700,
                       fontSize: 13,
                       flexShrink: 0,

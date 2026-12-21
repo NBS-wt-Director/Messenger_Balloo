@@ -12,6 +12,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminMetricsResponse } from '../api';
 import { useSessionStore } from '../sessionStore';
+import {
+  ErrorBanner,
+  MetricCard,
+  MetricsGrid,
+  SectionHeader,
+  TableBlock,
+  TableTitle,
+  formatDate,
+} from './adminSectionsShared';
 
 /** Плитки мониторинга: URL задаются на сборке (docker/prod .env → VITE_*). */
 const MONITORING_LINKS = [
@@ -66,75 +75,73 @@ export function AnalyticsScreen() {
   // Право: только superadmin (подзадача 2 тикета).
   if (!isSuperadmin) {
     return (
-      <div className="page-container fade-in">
-        <div className="card" style={{ padding: 24, textAlign: 'center' }}>
-          <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>📈 Метрики</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>
-            Экран доступен только суперадминистратору.
-          </p>
-        </div>
+      <div>
+        <SectionHeader
+          title="📈 Метрики"
+          loading={false}
+          onRefresh={() => {}}
+          description="Экран доступен только суперадминистратору."
+        />
+        <ErrorBanner block message="Нет доступа к метрикам (требуется superadmin)." />
       </div>
     );
   }
 
   const s = metrics?.summary;
 
-  const cards: { label: string; value: string; sub?: string }[] = [
-    { label: 'Пользователей всего', value: fmt(s?.totalUsers), sub: s ? `активных: ${fmt(s.activeUsers)}` : undefined },
-    { label: 'Чатов всего', value: fmt(s?.totalChats) },
-    { label: 'Сообщений всего', value: fmt(s?.totalMessages) },
-    { label: 'Жалоб всего', value: fmt(s?.totalReports), sub: s ? `открытых: ${fmt(s.openReports)}` : undefined },
-    { label: 'Банов всего', value: fmt(s?.totalBans), sub: s ? `активных: ${fmt(s.activeBans)}` : undefined },
-  ];
-
   return (
-    <div className="page-container fade-in">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-          📈 Метрики
-        </h1>
-        <button className="btn btn--secondary btn--sm" onClick={load} disabled={loading}>
-          {loading ? 'Загрузка…' : '↻ Обновить'}
-        </button>
-      </div>
+    <div>
+      <SectionHeader
+        title="📈 Метрики"
+        loading={loading}
+        onRefresh={() => void load()}
+        description="Ключевые метрики Balloo из GET /api/admin/metrics и переходы в Prometheus/Grafana."
+      />
 
-      {error && (
-        <div className="card" style={{ padding: 16, marginBottom: 16, color: 'var(--danger)', fontSize: 14 }}>
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} />
 
       {loading && !metrics && (
-        <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
-          Загрузка метрик…
-        </div>
+        <TableBlock loading empty={false} emptyText="">
+          <span />
+        </TableBlock>
       )}
 
       {s && (
         <>
           {/* Ключевые метрики из GET /api/admin/metrics */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
-            {cards.map((c) => (
-              <div key={c.label} className="card" style={{ padding: 20 }}>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 500, marginBottom: 8 }}>{c.label}</div>
-                <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--text-primary)' }}>{c.value}</div>
-                {c.sub && <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>{c.sub}</div>}
-              </div>
-            ))}
-          </div>
+          <MetricsGrid>
+            <MetricCard
+              value={fmt(s.totalUsers)}
+              label="Пользователей всего"
+              hint={s ? `активных: ${fmt(s.activeUsers)}` : undefined}
+            />
+            <MetricCard value={fmt(s.totalChats)} label="Чатов всего" />
+            <MetricCard value={fmt(s.totalMessages)} label="Сообщений всего" />
+            <MetricCard
+              value={fmt(s.totalReports)}
+              label="Жалоб всего"
+              color={s.openReports > 0 ? 'var(--warning)' : undefined}
+              hint={s ? `открытых: ${fmt(s.openReports)}` : undefined}
+            />
+            <MetricCard
+              value={fmt(s.totalBans)}
+              label="Банов всего"
+              hint={s ? `активных: ${fmt(s.activeBans)}` : undefined}
+            />
+          </MetricsGrid>
 
           {/* Плитки мониторинга (Prometheus / Grafana) */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, marginBottom: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, marginBottom: 20 }}>
             {MONITORING_LINKS.map((m) => (
-              <div key={m.key} className="card" style={{ padding: 20 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>{m.label}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>{m.hint}</div>
+              <div key={m.key} className="admin-card">
+                <div className="card__title" style={{ marginBottom: 6 }}>{m.label}</div>
+                <div className="admin-metric-label" style={{ marginBottom: 12 }}>{m.hint}</div>
                 {m.url ? (
                   <a className="btn btn--secondary btn--sm" href={m.url} target="_blank" rel="noreferrer">
                     Открыть {m.label} ↗
                   </a>
                 ) : (
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  <span className="admin-metric-label">
                     Не настроен — задайте <code>VITE_{m.label.toUpperCase()}_URL</code> на сборке.
                   </span>
                 )}
@@ -143,33 +150,33 @@ export function AnalyticsScreen() {
           </div>
 
           {/* Последние записи ServiceMetric (сырые метрики сервиса) */}
-          {metrics && metrics.recentMetrics.length > 0 && (
-            <div className="card" style={{ padding: 20 }}>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>Последние метрики сервиса</h3>
-              <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
-                    <th style={{ padding: '6px 8px', borderBottom: '1px solid var(--border-color)' }}>Метрика</th>
-                    <th style={{ padding: '6px 8px', borderBottom: '1px solid var(--border-color)' }}>Значение</th>
-                    <th style={{ padding: '6px 8px', borderBottom: '1px solid var(--border-color)' }}>Время</th>
+          <TableBlock
+            loading={loading}
+            empty={metrics.recentMetrics.length === 0}
+            emptyText="Метрик сервиса пока нет"
+          >
+            <TableTitle label="Последние метрики сервиса" />
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Метрика</th>
+                  <th>Значение</th>
+                  <th>Время</th>
+                </tr>
+              </thead>
+              <tbody>
+                {metrics.recentMetrics.slice(0, 10).map((m) => (
+                  <tr key={m.id}>
+                    <td>{m.name}</td>
+                    <td>{fmt(m.value)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {Number(m.timestamp) > 0 ? formatDate(Number(m.timestamp)) : '—'}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {metrics.recentMetrics.slice(0, 10).map((m) => (
-                    <tr key={m.id}>
-                      <td style={{ padding: '6px 8px', borderBottom: '1px solid var(--border-color)' }}>{m.name}</td>
-                      <td style={{ padding: '6px 8px', borderBottom: '1px solid var(--border-color)' }}>{fmt(m.value)}</td>
-                      <td style={{ padding: '6px 8px', borderBottom: '1px solid var(--border-color)' }}>
-                        {Number(m.timestamp) > 0
-                          ? new Date(Number(m.timestamp) * 1000).toLocaleString('ru-RU')
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                ))}
+              </tbody>
+            </table>
+          </TableBlock>
         </>
       )}
     </div>

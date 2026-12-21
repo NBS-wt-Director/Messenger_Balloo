@@ -110,7 +110,7 @@ export function AdminBotsMgmtScreen() {
               <tr key={bot.id}>
                 <td>
                   <div className="flex items-center gap-2">
-                    <div className="avatar avatar--xs avatar--bordered avatar--ctx-new">
+                    <div className="avatar avatar--xs avatar--bordered">
                       <div className="avatar__inner">🤖</div>
                     </div>
                     {bot.name}

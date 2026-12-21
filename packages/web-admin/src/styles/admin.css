@@ -1,0 +1,961 @@
+/* ===== Balloo Admin — локальные классы (тик. 1797841120) =====
+ *
+ * Зачем файл. Экраны admin.balloo.su используют классы, которых нет ни в одном
+ * из подключаемых web-admin стилей (`global.css`, `themes.css`,
+ * `design-system.css`, `@balloo/ui/chrome.css`):
+ *
+ *   • `.table` / `.table th` / `.table td` — определены только в
+ *     mockups/assets/common.css (макеты); в бандле админки класс отсутствовал →
+ *     19 экранов рендерили «сырую» таблицу браузера (без заголовков,
+ *     разделителей и отступов);
+ *   • `.chip`, `.chip--accent|danger|info|warning` — то же самое (12 экранов);
+ *   • `.admin-page`, `.admin-page__header`, `.admin-page__title`,
+ *     `.admin-page__subtitle`, `.admin-card`, `.admin-card__body`,
+ *     `.admin-badge` — использовались в AuditLogs/SystemSettings/Donations,
+ *     но нигде не были объявлены (рендерились как обычные div/h1).
+ *
+ * Источник значений — mockups/assets/common.css (макеты — источник правды,
+ * KODA.md §5): `.table` (1567-1593), `.chip` (1935-1950), `.page-title`
+ * (1660-1665), `.stat-card` (3301-3315).
+ *
+ * Палитра — только CSS-переменные тем (`--bg-*`, `--text-*`, `--accent`,
+ * `--danger`, `--warning`, `--info`, `--border-*`), поэтому тёмная/светлая
+ * темы работают одинаково с balloo.su.
+ */
+
+/* ---------- Заголовок экрана (макет: .page-title) ---------- */
+.admin-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.admin-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.admin-page__title {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.admin-page__subtitle {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 0 0 16px;
+}
+
+/* ---------- Панель фильтров раздела ---------- */
+.admin-filter-bar {
+  padding: 16px;
+  margin-bottom: 20px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.admin-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-filter-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---------- Сообщение об ошибке / отказе прав ---------- */
+.admin-error {
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.admin-error--block {
+  padding: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--danger);
+}
+
+/* ---------- Карточка-контейнер (таблица, список, форма) ---------- */
+.admin-card {
+  padding: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.admin-card__body {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.admin-card--warning { border-color: var(--warning); }
+.admin-card--danger { border-color: var(--danger); }
+
+/* Подпись над таблицей: «Журнал — 128» */
+.admin-table-title {
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+
+.admin-table-count {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.admin-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+/* ---------- Состояния: загрузка / пусто ---------- */
+.admin-loading,
+.admin-empty {
+  padding: 24px;
+  text-align: center;
+}
+
+.admin-empty {
+  color: var(--text-muted);
+}
+
+/* ---------- Сетка метрик (макет: .stat-card) ---------- */
+.admin-metrics {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.admin-metric-card {
+  padding: 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  min-width: 150px;
+  flex: 1 1 150px;
+}
+
+.admin-metric-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.admin-metric-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.admin-metric-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+/* ---------- Пагинация ---------- */
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.admin-pagination__info {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---------- Таблицы (порт mockups/assets/common.css:1567-1593) ---------- */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 14px;
+}
+
+.table th {
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.table td {
+  color: var(--text-primary);
+}
+
+.table tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+/* ---------- Чипы (порт mockups/assets/common.css:1935-1950) ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.chip--accent { background: rgba(45, 184, 77, 0.12); color: var(--accent); border-color: var(--accent); }
+.chip--danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+.chip--info   { background: rgba(59, 158, 255, 0.12); color: var(--info); border-color: var(--info); }
+.chip--warning { background: rgba(232, 163, 23, 0.12); color: var(--warning); border-color: var(--warning); }
+.chip--muted  { background: transparent; color: var(--text-muted); border-color: var(--border-color); }
+
+/* ---------- Бейдж (макет: .badge в заголовках карточек) ---------- */
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.admin-badge--danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+.admin-badge--accent { background: rgba(45, 184, 77, 0.12); color: var(--accent); border-color: var(--accent); }
+.admin-badge--warning { background: rgba(232, 163, 23, 0.12); color: var(--warning); border-color: var(--warning); }
+.admin-badge--info { background: rgba(59, 158, 255, 0.12); color: var(--info); border-color: var(--info); }
+
+/* ---------- Sidebar админки (макет: .sidebar--narrow + .list__item) ---------- */
+.admin-shell {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--app-bg);
+}
+
+.admin-sidebar {
+  width: 220px;
+  min-width: 220px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+}
+
+.admin-sidebar__logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.admin-sidebar__logo-mark {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: var(--warning);
+  color: var(--accent-text);
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.admin-sidebar__logo-text {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.admin-sidebar__nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.admin-sidebar__group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 20px 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-family: var(--font-primary);
+}
+
+.admin-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 20px;
+  border: none;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  font-family: var(--font-primary);
+  text-align: left;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.admin-nav-item:hover {
+  background: var(--bg-tertiary);
+}
+
+.admin-nav-item--active {
+  background: var(--bg-tertiary);
+  border-left-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.admin-nav-item__icon {
+  font-size: 14px;
+  width: 20px;
+  text-align: center;
+}
+
+.admin-sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.admin-sidebar__avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.admin-sidebar__user-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-sidebar__user-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-sidebar__user-role {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.admin-sidebar__action {
+  padding: 4px;
+  background: none;
+  border: none;
+  font-size: 14px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.admin-sidebar__action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.admin-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.admin-content {
+  flex: 1;
+  overflow: auto;
+  padding: 24px;
+}
+
+/* Отступ и ширина контента — задача .admin-content (в макете у .content
+   отступа нет, .page-container даёт свои 32/24px и обрезает контент до 960px).
+   Иначе экраны с `.page-container` получали 24+32px и «утопленную» колонку. */
+.admin-content .page-container {
+  max-width: none;
+  padding: 0;
+}
+
+/* ---------- Таблицы и строки (макет: .table__row, common.css:3057-3067) ----------
+   Классы `.admin-table*`, `.action-badge`, `.pagination*` использовались
+   экранами (AuditLogs, AdminDonations), но нигде не были объявлены. */
+.table__row {
+  transition: background 0.15s;
+}
+
+.table__row:hover {
+  background: var(--bg-hover);
+}
+
+.table__row:active {
+  background: var(--bg-active);
+}
+
+.admin-table-wrapper {
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 14px;
+}
+
+.admin-table th {
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.admin-table td {
+  color: var(--text-primary);
+}
+
+.admin-table-row {
+  transition: background 0.15s;
+}
+
+.admin-table-row:hover {
+  background: var(--bg-hover);
+}
+
+.admin-table-row__user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-table-row__avatar {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.admin-table-row__target {
+  color: var(--text-secondary);
+}
+
+.admin-table-row__details {
+  color: var(--text-muted);
+  font-size: 13px;
+  max-width: 360px;
+}
+
+.admin-table-row__ip {
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.admin-table-row__time {
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.action-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.action-badge--accent { background: rgba(45, 184, 77, 0.12); color: var(--accent); border-color: var(--accent); }
+.action-badge--danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+.action-badge--info { background: rgba(59, 158, 255, 0.12); color: var(--info); border-color: var(--info); }
+.action-badge--warning { background: rgba(232, 163, 23, 0.12); color: var(--warning); border-color: var(--warning); }
+.action-badge--muted { background: transparent; color: var(--text-muted); border-color: var(--border-color); }
+
+/* ---------- Пагинация (классы экранов AuditLogs и др.) ---------- */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.pagination__btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+}
+
+.pagination__btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pagination__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagination__info {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---------- Секции, формы, кнопки разделов ---------- */
+.admin-section {
+  margin-bottom: 20px;
+}
+
+.admin-section__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 12px;
+}
+
+.admin-alert {
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.admin-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.admin-input,
+.admin-select,
+.admin-textarea {
+  padding: 8px 12px;
+  font-size: 13px;
+  font-family: var(--font-primary);
+  color: var(--text-primary);
+  background: var(--input-bg);
+  border: 1px solid var(--border-color);
+}
+
+.admin-textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font-primary);
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.admin-btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.admin-btn--primary:hover {
+  background: var(--accent-hover);
+}
+
+.admin-btn--outline {
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.admin-btn--outline:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.admin-btn--danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--accent-text);
+}
+
+.admin-btn--sm {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* ---------- Панели фильтров и сводки (AuditLogs, AdminDonations) ---------- */
+.admin-filters {
+  margin-bottom: 16px;
+}
+
+.admin-filters__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-stats-bar {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.admin-stat-card {
+  flex: 1 1 160px;
+  padding: 12px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.admin-stat-card__value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.admin-stat-card__label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* ---------- Карточки информации (SystemSettings) ---------- */
+.system-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.info-card {
+  padding: 12px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.info-card__label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.info-card__value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 4px;
+  word-break: break-word;
+}
+
+.env-var-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  font-family: monospace;
+  font-size: 13px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+}
+
+.env-var-row__key {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.env-var-row__value {
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+
+/* ---------- Строка переключателя (SystemSettings, AdminDonations) ---------- */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.toggle-row__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.toggle-row__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.toggle-row__desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.toggle-btn {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.toggle-btn--active {
+  background: var(--accent);
+}
+
+.toggle-btn__indicator {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-text);
+  transition: left 0.2s ease;
+}
+
+.toggle-btn--active .toggle-btn__indicator {
+  left: 22px;
+}
+
+/* ---------- Сетки карточек (макет: .stat-card / .stats-grid) ---------- */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  padding: 14px;
+  text-align: center;
+  background: var(--bg-tertiary);
+}
+
+.stat-card__value {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.stat-card__label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.section-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 24px 0 12px;
+}
+
+/* ---------- Табы, бейджи, переключатель (макет common.css) ---------- */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.tab {
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.tab:hover {
+  color: var(--text-primary);
+}
+
+.tab--active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch__slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  transition: 0.2s;
+}
+
+.switch__slider::before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--text-muted);
+  transition: 0.2s;
+}
+
+.switch input:checked + .switch__slider {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch input:checked + .switch__slider::before {
+  transform: translate(18px, -50%);
+  background: var(--accent-text);
+}
+
+/* ---------- Список (макет: .list / .list__item, common.css:457-479) ---------- */
+.list__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* ---------- Утилиты, которых нет в web-наборе ---------- */
+.flex-wrap { flex-wrap: wrap; }
+.mb-1 { margin-bottom: 4px; }
+.py-4 { padding-top: 16px; padding-bottom: 16px; }
+
+/* ---------- Служебные состояния роутера ---------- */
+.admin-boot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+}
+
+.admin-notfound {
+  padding: 40px;
+  text-align: center;
+}

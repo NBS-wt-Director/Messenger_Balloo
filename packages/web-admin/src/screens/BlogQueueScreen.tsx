@@ -54,7 +54,9 @@ const STATUS_CHIP_STYLES: Record<string, React.CSSProperties> = {
 
 const CHANNEL_CHIP_STYLES: Record<string, React.CSSProperties> = {
   corporate: { background: 'rgba(45, 184, 77, 0.15)', color: 'var(--accent)', borderColor: 'var(--accent)' },
-  personal: { background: 'rgba(168, 85, 247, 0.12)', color: '#a855f7', borderColor: '#a855f7' },
+  // Тик. 1797841120: макет просит «фиолетовый» для личного канала, но токена
+// пурпурного в темах нет — взят --info (вопрос владельцу, тикет 1797841120).
+personal: { background: 'rgba(59, 158, 255, 0.12)', color: 'var(--info)', borderColor: 'var(--info)' },
 };
 
 const AVATAR_STATUS_MAP: Record<string, string> = {

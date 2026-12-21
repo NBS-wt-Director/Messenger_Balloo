@@ -185,7 +185,7 @@ export function SystemSettingsScreen() {
       {/* ENV Variables */}
       <div className="admin-section">
         <h2 className="admin-section__title">
-          🔑 ENV-переменные <span className="admin-badge" style={{ background: '#6b7280' }}>Read-only</span>
+          🔑 ENV-переменные <span className="admin-badge">Read-only</span>
         </h2>
         <div className="admin-card">
           <div className="admin-card__body">
@@ -211,26 +211,9 @@ export function SystemSettingsScreen() {
                     {section.title}
                   </h3>
                   {section.vars.map((env) => (
-                    <div
-                      key={env.key}
-                      className="env-var-row"
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        padding: '8px 12px',
-                        background: 'var(--bg-secondary)',
-                        borderRadius: 6,
-                        marginBottom: 4,
-                        fontFamily: 'monospace',
-                        fontSize: 13,
-                      }}
-                    >
-                      <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
-                        {env.key}
-                      </span>
-                      <span style={{ color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
-                        {env.value}
-                      </span>
+                    <div key={env.key} className="env-var-row">
+                      <span className="env-var-row__key">{env.key}</span>
+                      <span className="env-var-row__value">{env.value}</span>
                     </div>
                   ))}
                 </div>
@@ -242,11 +225,11 @@ export function SystemSettingsScreen() {
       {/* Danger Zone */}
       <div className="admin-section">
         <h2 className="admin-section__title">⚠️ Опасная зона</h2>
-        <div className="admin-card" style={{ borderColor: '#ef4444' }}>
+        <div className="admin-card admin-card--danger">
           <div className="admin-card__body">
             <div className="toggle-row">
               <div className="toggle-row__info">
-                <div className="toggle-row__label" style={{ color: '#ef4444', fontWeight: 600 }}>
+                <div className="toggle-row__label" style={{ color: 'var(--danger)', fontWeight: 600 }}>
                   Сбросить все настройки
                 </div>
                 <div className="toggle-row__desc">

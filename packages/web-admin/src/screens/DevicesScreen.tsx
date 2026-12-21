@@ -9,9 +9,12 @@ import {
   errorMessage,
   formatDate,
   userLabel,
+  ErrorBanner,
+  FilterBar,
   Pagination,
   SectionHeader,
   TableBlock,
+  TableTitle,
 } from './adminSectionsShared';
 
 const TYPE_LABELS: Record<string, string> = {
@@ -60,67 +63,51 @@ export function DevicesScreen() {
         description="Устройства и сессии пользователей: платформа, последний IP и время активности."
       />
 
-      {error && (
-        <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>⚠ {error}</div>
-      )}
+      <ErrorBanner message={error} />
 
-      <div
-        className="card"
-        style={{
-          padding: 16,
-          background: 'var(--bg-secondary)',
-          border: '1px solid var(--border-color)',
-          marginBottom: 20,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            className="form-input"
-            value={userId}
-            placeholder="ID пользователя"
-            onChange={(e) => setUserId(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                setAppliedUserId(userId.trim());
-                setPage(1);
-              }
-            }}
-            style={{ minWidth: 220 }}
-          />
-          <button
-            className="btn btn--secondary btn--sm"
-            onClick={() => {
+      <FilterBar>
+        <input
+          className="form-input"
+          value={userId}
+          placeholder="ID пользователя"
+          onChange={(e) => setUserId(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
               setAppliedUserId(userId.trim());
+              setPage(1);
+            }
+          }}
+          style={{ minWidth: 220 }}
+        />
+        <button
+          className="btn btn--secondary btn--sm"
+          onClick={() => {
+            setAppliedUserId(userId.trim());
+            setPage(1);
+          }}
+        >
+          Показать пользователя
+        </button>
+        {appliedUserId && (
+          <button
+            className="btn btn--tertiary btn--sm"
+            onClick={() => {
+              setUserId('');
+              setAppliedUserId('');
               setPage(1);
             }}
           >
-            Показать пользователя
+            Сбросить
           </button>
-          {appliedUserId && (
-            <button
-              className="btn btn--tertiary btn--sm"
-              onClick={() => {
-                setUserId('');
-                setAppliedUserId('');
-                setPage(1);
-              }}
-            >
-              Сбросить
-            </button>
-          )}
-        </div>
-      </div>
+        )}
+      </FilterBar>
 
       <TableBlock
         loading={loading}
         empty={!data || data.devices.length === 0}
         emptyText="Устройств нет"
       >
-        <div style={{ fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>
-          Устройства {data && data.pagination.total > 0 && (
-            <span style={{ color: 'var(--text-muted)' }}>— {data.pagination.total}</span>
-          )}
-        </div>
+        <TableTitle label="Устройства" total={data?.pagination.total} />
         <table className="table">
           <thead>
             <tr>

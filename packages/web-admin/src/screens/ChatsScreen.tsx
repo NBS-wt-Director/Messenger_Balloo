@@ -24,6 +24,20 @@ import {
   type ReportContextUser,
 } from '../api';
 import { useSessionStore } from '../sessionStore';
+import {
+  errorMessage,
+  formatDate,
+  ErrorBanner,
+  FilterBar,
+  MetricCard,
+  MetricsGrid,
+  Pagination,
+  SectionHeader,
+  StatusChip,
+  TableBlock,
+  TableTitle,
+  type ChipTone,
+} from './adminSectionsShared';
 
 /** Периоды до первого ответа сервера (сервер отдаёт свой список в `periods`). */
 const DEFAULT_PERIODS: ChatStatsPeriod[] = ['day', 'week', 'month', 'year', 'all'];
@@ -43,11 +57,11 @@ const STATUS_LABELS: Record<string, string> = {
   dismissed: 'Отклонена',
 };
 
-const STATUS_COLORS: Record<string, string> = {
-  open: 'var(--danger)',
-  reviewing: 'var(--warning)',
-  resolved: 'var(--accent)',
-  dismissed: 'var(--text-muted)',
+const STATUS_TONES: Record<string, ChipTone> = {
+  open: 'danger',
+  reviewing: 'warning',
+  resolved: 'accent',
+  dismissed: 'muted',
 };
 
 const TARGET_TYPE_LABELS: Record<string, string> = {
@@ -89,9 +103,6 @@ const MESSAGE_TYPE_LABELS: Record<string, string> = {
   personali: 'Персональное',
 };
 
-const errorMessage = (e: unknown, fallback: string): string =>
-  e instanceof AdminApiError ? e.message : fallback;
-
 const isForbidden = (e: unknown): boolean => e instanceof AdminApiError && e.status === 403;
 
 /** BigInt в JSON приходит строкой — нормализуем в unix-секунды. */
@@ -101,46 +112,7 @@ const toSec = (value: number | string | null | undefined): number | null => {
   return Number.isFinite(sec) ? sec : null;
 };
 
-function formatDate(ts: number | null): string {
-  if (!ts) return '—';
-  return new Date(ts * 1000).toLocaleString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 const numberFmt = new Intl.NumberFormat('ru-RU');
-
-interface MetricCardProps {
-  value: string | number;
-  label: string;
-  hint?: string;
-  color?: string;
-}
-
-function MetricCard({ value, label, hint, color }: MetricCardProps) {
-  return (
-    <div
-      className="card"
-      style={{
-        padding: 14,
-        background: 'var(--bg-secondary)',
-        border: '1px solid var(--border-color)',
-        minWidth: 150,
-        flex: '1 1 150px',
-      }}
-    >
-      <div style={{ fontSize: 22, fontWeight: 700, color: color ?? 'var(--text-primary)' }}>
-        {value}
-      </div>
-      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{label}</div>
-      {hint && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{hint}</div>}
-    </div>
-  );
-}
 
 /** Разбивка «сообщения/сутки» полосками (только числа, текстов сообщений нет). */
 function PerDayStrip({ perDay }: { perDay: { date: string; count: number }[] }) {
@@ -150,16 +122,8 @@ function PerDayStrip({ perDay }: { perDay: { date: string; count: number }[] }) 
   const max = Math.max(1, ...days.map((d) => d.count));
 
   return (
-    <div
-      className="card"
-      style={{
-        padding: 16,
-        background: 'var(--bg-secondary)',
-        border: '1px solid var(--border-color)',
-        marginBottom: 20,
-      }}
-    >
-      <div style={{ fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)', fontSize: 13 }}>
+    <div className="admin-card" style={{ marginBottom: 20 }}>
+      <div className="admin-table-title" style={{ fontSize: 13 }}>
         Сообщения по суткам — последние {days.length}
       </div>
       <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', height: 60 }}>
@@ -178,7 +142,7 @@ function PerDayStrip({ perDay }: { perDay: { date: string; count: number }[] }) 
           />
         ))}
       </div>
-      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
+      <div className="admin-metric-hint">
         {days[0].date} — {days[days.length - 1].date}
       </div>
     </div>
@@ -437,8 +401,10 @@ function ReportContextPanel({ reportId, onClose }: ReportContextPanelProps) {
                   {context.targetReports.map((report) => (
                     <tr key={report.id}>
                       <td>{report.reason}</td>
-                      <td style={{ color: STATUS_COLORS[report.status] ?? 'var(--text-muted)' }}>
-                        {STATUS_LABELS[report.status] ?? report.status}
+                      <td>
+                        <StatusChip tone={STATUS_TONES[report.status] ?? 'muted'}>
+                          {STATUS_LABELS[report.status] ?? report.status}
+                        </StatusChip>
                       </td>
                       <td style={{ color: 'var(--text-muted)' }}>{report.reporterName || '—'}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>{formatDate(report.createdAt)}</td>
@@ -545,84 +511,48 @@ export function ChatsScreen() {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          marginBottom: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <h1 style={{ fontSize: 20, margin: 0, color: 'var(--text-primary)' }}>💬 Чаты и сообщения</h1>
-        <button className="btn btn--tertiary btn--sm" onClick={() => void load()} disabled={loading}>
-          ↻ Обновить
-        </button>
-      </div>
-
-      <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0 }}>
-        Метрики без чтения переписки: сообщения в сутки, активные чаты, жалобы и реакции. Текст
-        сообщений доступен только в контексте конкретной жалобы (окно ±15) и попадает в журнал
-        действий.
-      </p>
+      <SectionHeader
+        title="💬 Чаты и сообщения"
+        loading={loading}
+        onRefresh={() => void load()}
+        description="Метрики без чтения переписки: сообщения в сутки, активные чаты, жалобы и реакции. Текст сообщений доступен только в контексте конкретной жалобы (окно ±15) и попадает в журнал действий."
+      />
 
       {forbidden && (
-        <div
-          className="card"
-          style={{
-            padding: 16,
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--border-color)',
-            color: 'var(--danger)',
-            fontSize: 14,
-          }}
-        >
-          ⚠ Нет права «Чаты и сообщения (просмотр)» (chats.read). Модуль выдаёт суперадминистратор
-          в разделе «Права админов».
-        </div>
+        <ErrorBanner
+          block
+          message="Нет права «Чаты и сообщения (просмотр)» (chats.read). Модуль выдаёт суперадминистратор в разделе «Права админов»."
+        />
       )}
 
-      {!forbidden && error && (
-        <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>⚠ {error}</div>
-      )}
+      {!forbidden && <ErrorBanner message={error} />}
 
       {!forbidden && (
         <>
           {/* Период выборки метрик (список периодов отдаёт сервер) */}
-          <div
-            className="card"
-            style={{
-              padding: 16,
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--border-color)',
-              marginBottom: 20,
-            }}
-          >
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <select
-                className="form-input"
-                value={period}
-                onChange={(e) => resetPage(setPeriod)(e.target.value as ChatStatsPeriod)}
-              >
-                {periods.map((p) => (
-                  <option key={p} value={p}>
-                    {PERIOD_LABELS[p] ?? p}
-                  </option>
-                ))}
-              </select>
-              {stats && (
-                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Выборка: {stats.range.from ? formatDate(stats.range.from) : 'всё время'} —{' '}
-                  {formatDate(stats.range.to)}
-                </span>
-              )}
-            </div>
-          </div>
+          <FilterBar>
+            <select
+              className="form-input"
+              value={period}
+              onChange={(e) => resetPage(setPeriod)(e.target.value as ChatStatsPeriod)}
+            >
+              {periods.map((p) => (
+                <option key={p} value={p}>
+                  {PERIOD_LABELS[p] ?? p}
+                </option>
+              ))}
+            </select>
+            {stats && (
+              <span className="admin-filter-note">
+                Выборка: {stats.range.from ? formatDate(stats.range.from) : 'всё время'} —{' '}
+                {formatDate(stats.range.to)}
+              </span>
+            )}
+          </FilterBar>
 
           {/* Метрики (17.4 «а»): без текста сообщений */}
           {stats && (
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+            <MetricsGrid>
               <MetricCard
                 value={numberFmt.format(stats.messages.total)}
                 label="Сообщений"
@@ -648,34 +578,16 @@ export function ChatsScreen() {
                     : undefined
                 }
               />
-            </div>
+            </MetricsGrid>
           )}
 
           {stats && <PerDayStrip perDay={stats.messages.perDay} />}
 
           {/* Жалобы: список + кнопка «Контекст» (только при chats.moderate) */}
-          <div
-            className="card"
-            style={{
-              padding: 16,
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--border-color)',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                flexWrap: 'wrap',
-                marginBottom: 12,
-              }}
-            >
-              <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                Жалобы {total > 0 && <span style={{ color: 'var(--text-muted)' }}>— {total}</span>}
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="admin-card">
+            <div className="admin-table-head">
+              <TableTitle label="Жалобы" total={total} />
+              <div className="admin-filter-row">
                 <select
                   className="form-input"
                   value={status}
@@ -701,20 +613,14 @@ export function ChatsScreen() {
               </div>
             </div>
 
-            {reportsError && (
-              <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>
-                ⚠ {reportsError}
-              </div>
-            )}
+            {reportsError && <ErrorBanner message={reportsError} />}
 
             {loading ? (
-              <div style={{ padding: 24, textAlign: 'center' }}>
+              <div className="admin-loading">
                 <div className="spinner" />
               </div>
             ) : reports.length === 0 ? (
-              <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
-                Жалоб по выбранным фильтрам нет
-              </div>
+              <div className="admin-empty">Жалоб по выбранным фильтрам нет</div>
             ) : (
               <table className="table">
                 <thead>
@@ -734,8 +640,10 @@ export function ChatsScreen() {
                       <td style={{ color: 'var(--text-muted)' }}>
                         {TARGET_TYPE_LABELS[report.targetType] ?? report.targetType}
                       </td>
-                      <td style={{ color: STATUS_COLORS[report.status] ?? 'var(--text-muted)' }}>
-                        {STATUS_LABELS[report.status] ?? report.status}
+                      <td>
+                        <StatusChip tone={STATUS_TONES[report.status] ?? 'muted'}>
+                          {STATUS_LABELS[report.status] ?? report.status}
+                        </StatusChip>
                       </td>
                       <td style={{ color: 'var(--text-muted)' }}>
                         {report.reporter?.username
@@ -753,9 +661,7 @@ export function ChatsScreen() {
                             Контекст
                           </button>
                         ) : (
-                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                            нет права
-                          </span>
+                          <span className="admin-filter-note">нет права</span>
                         )}
                       </td>
                     </tr>
@@ -764,35 +670,7 @@ export function ChatsScreen() {
               </table>
             )}
 
-            {totalPages > 1 && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 12,
-                  marginTop: 16,
-                }}
-              >
-                <button
-                  className="btn btn--secondary btn--sm"
-                  disabled={page <= 1 || loading}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  ← Назад
-                </button>
-                <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                  Страница {page} из {totalPages}
-                </span>
-                <button
-                  className="btn btn--secondary btn--sm"
-                  disabled={page >= totalPages || loading}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  Вперёд →
-                </button>
-              </div>
-            )}
+            <Pagination page={page} totalPages={totalPages} loading={loading} onChange={setPage} />
           </div>
         </>
       )}

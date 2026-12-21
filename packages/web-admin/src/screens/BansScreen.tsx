@@ -439,7 +439,7 @@ export function BansScreen() {
                       borderRadius: 4,
                       cursor: 'pointer',
                       fontSize: 12,
-                      color: p === page ? '#fff' : 'var(--text-primary)',
+                      color: p === page ? 'var(--accent-text)' : 'var(--text-primary)',
                       fontWeight: p === page ? 600 : 400,
                     }}
                   >
@@ -552,7 +552,7 @@ export function BansScreen() {
                       borderRadius: 4,
                       cursor: processing === appeal.id ? 'not-allowed' : 'pointer',
                       fontSize: 12,
-                      color: processing === appeal.id ? 'var(--text-muted)' : '#fff',
+                      color: processing === appeal.id ? 'var(--text-muted)' : 'var(--accent-text)',
                       fontFamily: 'var(--font-primary)',
                     }}
                   >
@@ -614,7 +614,7 @@ export function BansScreen() {
                       borderRadius: 4,
                       cursor: processing === req.id ? 'not-allowed' : 'pointer',
                       fontSize: 12,
-                      color: processing === req.id ? 'var(--text-muted)' : '#fff',
+                      color: processing === req.id ? 'var(--text-muted)' : 'var(--accent-text)',
                       fontFamily: 'var(--font-primary)',
                     }}
                   >
@@ -732,7 +732,7 @@ export function BansScreen() {
                   border: 'none', borderRadius: 4,
                   cursor: processing === unbanConfirm.entry.id ? 'not-allowed' : 'pointer',
                   fontSize: 13, fontWeight: 600,
-                  color: processing === unbanConfirm.entry.id ? 'var(--text-muted)' : '#fff',
+                  color: processing === unbanConfirm.entry.id ? 'var(--text-muted)' : 'var(--accent-text)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >

@@ -11,10 +11,16 @@ import {
   formatDate,
   formatMoney,
   userLabel,
+  ErrorBanner,
+  FilterBar,
   MetricCard,
+  MetricsGrid,
   Pagination,
   SectionHeader,
+  StatusChip,
   TableBlock,
+  TableTitle,
+  type ChipTone,
 } from './adminSectionsShared';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -24,6 +30,16 @@ const STATUS_LABELS: Record<string, string> = {
   completed: 'Завершён',
   failed: 'Ошибка',
   refunded: 'Возврат',
+};
+
+/** Статус доната → тон чипа (`.chip--*`, палитра тем). */
+const STATUS_TONES: Record<string, ChipTone> = {
+  completed: 'accent',
+  failed: 'danger',
+  refunded: 'info',
+  pending: 'warning',
+  manual_pending: 'warning',
+  yookassa_pending: 'warning',
 };
 
 const STATUS_FILTERS = [
@@ -74,12 +90,10 @@ export function PaymentsScreen() {
         description="Донаты Balloo и балансы баллов пользователей. Суммы — в минимальных единицах валюты."
       />
 
-      {error && (
-        <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>⚠ {error}</div>
-      )}
+      <ErrorBanner message={error} />
 
       {data && (
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+        <MetricsGrid>
           <MetricCard value={data.summary.completedCount} label="Завершённых донатов" color="var(--accent)" />
           <MetricCard value={formatMoney(data.summary.completedAmount)} label="Сумма завершённых" />
           <MetricCard
@@ -88,35 +102,25 @@ export function PaymentsScreen() {
               .join(' · ') || '—'}
             label="По статусам"
           />
-        </div>
+        </MetricsGrid>
       )}
 
-      <div
-        className="card"
-        style={{
-          padding: 16,
-          background: 'var(--bg-secondary)',
-          border: '1px solid var(--border-color)',
-          marginBottom: 20,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select
-            className="form-input"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            {STATUS_FILTERS.map((s) => (
-              <option key={s.value || 'all'} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <FilterBar>
+        <select
+          className="form-input"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          {STATUS_FILTERS.map((s) => (
+            <option key={s.value || 'all'} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </FilterBar>
 
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <div style={{ flex: '2 1 480px', minWidth: 0 }}>
@@ -125,11 +129,7 @@ export function PaymentsScreen() {
             empty={!data || data.donations.length === 0}
             emptyText="Платежей за выбранный фильтр нет"
           >
-            <div style={{ fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>
-              Донаты {data && data.pagination.total > 0 && (
-                <span style={{ color: 'var(--text-muted)' }}>— {data.pagination.total}</span>
-              )}
-            </div>
+            <TableTitle label="Донаты" total={data?.pagination.total} />
             <table className="table">
               <thead>
                 <tr>
@@ -147,14 +147,9 @@ export function PaymentsScreen() {
                     <td>{userLabel(d.user)}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{formatMoney(d.amount, d.currency)}</td>
                     <td>
-                      <span
-                        className="chip"
-                        style={{
-                          color: d.status === 'completed' ? 'var(--accent)' : d.status === 'failed' ? 'var(--danger)' : 'var(--text-muted)',
-                        }}
-                      >
+                      <StatusChip tone={STATUS_TONES[d.status] ?? 'muted'}>
                         {STATUS_LABELS[d.status] ?? d.status}
-                      </span>
+                      </StatusChip>
                     </td>
                     <td style={{ color: 'var(--text-muted)' }}>{d.provider}</td>
                     <td>{d.tier?.name ?? '—'}</td>
@@ -176,9 +171,7 @@ export function PaymentsScreen() {
 
         <div style={{ flex: '1 1 260px', minWidth: 0 }}>
           <TableBlock loading={loading} empty={!data || data.topBalances.length === 0} emptyText="Баллов пока нет">
-            <div style={{ fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>
-              Топ балансов баллов
-            </div>
+            <TableTitle label="Топ балансов баллов" />
             <table className="table">
               <thead>
                 <tr>

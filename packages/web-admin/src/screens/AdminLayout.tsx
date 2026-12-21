@@ -174,6 +174,9 @@ export function AdminLayout() {
   const toggleGroup = (title: string) =>
     setCollapsed((prev) => ({ ...prev, [title]: !prev[title] }));
 
+  // Тик. 1797841120: вёрстка пунктов — классы `.admin-nav-item` (admin.css,
+  // порт mockups/assets/common.css `.list__item`); hover/active рисует CSS,
+  // а не JS-обработчики мыши.
   const renderNavItem = (item: NavItem) => {
     const active = isActive(item);
     return (
@@ -181,99 +184,27 @@ export function AdminLayout() {
         key={item.path}
         data-testid={`nav-item-${item.path}`}
         onClick={() => navigate(item.path)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          width: '100%',
-          padding: '10px 20px',
-          border: 'none',
-          background: active ? 'var(--bg-tertiary)' : 'transparent',
-          color: active ? 'var(--accent)' : 'var(--text-secondary)',
-          cursor: 'pointer',
-          fontSize: 13,
-          fontWeight: active ? 600 : 400,
-          fontFamily: 'var(--font-primary)',
-          transition: 'all 0.15s ease',
-          textAlign: 'left',
-          borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
-        }}
-        onMouseEnter={(e) => {
-          if (!active) e.currentTarget.style.background = 'var(--bg-tertiary)';
-        }}
-        onMouseLeave={(e) => {
-          if (!active) e.currentTarget.style.background = 'transparent';
-        }}
+        className={active ? 'admin-nav-item admin-nav-item--active' : 'admin-nav-item'}
+        aria-current={active ? 'page' : undefined}
       >
-        <span style={{ fontSize: 14, width: 20, textAlign: 'center' }}>{item.icon}</span>
+        <span className="admin-nav-item__icon">{item.icon}</span>
         <span>{item.label}</span>
       </button>
     );
   };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        height: '100vh',
-        width: '100vw',
-        overflow: 'hidden',
-        background: 'var(--app-bg)',
-      }}
-    >
-      {/* Sidebar */}
-      <div
-        style={{
-          width: 220,
-          minWidth: 220,
-          height: '100%',
-          background: 'var(--bg-secondary)',
-          borderRight: '1px solid var(--border-color)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        }}
-      >
-        {/* Logo */}
-        <div
-          style={{
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            borderBottom: '1px solid var(--border-color)',
-          }}
-        >
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 4,
-              background: 'var(--warning)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: 16,
-              color: '#fff',
-              flexShrink: 0,
-            }}
-          >
-            A
-          </div>
-          <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
-            Admin
-          </span>
+    <div className="admin-shell">
+      {/* Sidebar (макет: .sidebar--narrow) */}
+      <div className="admin-sidebar">
+        {/* Logo (макет: «A» на warning-цвете) */}
+        <div className="admin-sidebar__logo">
+          <div className="admin-sidebar__logo-mark">A</div>
+          <span className="admin-sidebar__logo-text">Admin</span>
         </div>
 
         {/* Navigation */}
-        <div
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '8px 0',
-          }}
-        >
+        <div className="admin-sidebar__nav">
           {/* Дашборд — вне блоков (верхний пункт, тик. 1797603517). */}
           {renderNavItem(DASHBOARD_ITEM)}
 
@@ -285,22 +216,7 @@ export function AdminLayout() {
                 data-testid={`nav-group-${group.title}`}
                 aria-expanded={!collapsed[group.title]}
                 onClick={() => toggleGroup(group.title)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  padding: '8px 20px 4px',
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  fontFamily: 'var(--font-primary)',
-                }}
+                className="admin-sidebar__group"
               >
                 <span>{group.title}</span>
                 <span aria-hidden="true">{collapsed[group.title] ? '▸' : '▾'}</span>
@@ -315,51 +231,15 @@ export function AdminLayout() {
         </div>
 
         {/* User info */}
-        <div
-          style={{
-            padding: '12px 20px',
-            borderTop: '1px solid var(--border-color)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-          }}
-        >
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: '50%',
-              background: 'var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 700,
-              fontSize: 12,
-              color: '#fff',
-              flexShrink: 0,
-            }}
-          >
+        <div className="admin-sidebar__user">
+          <div className="admin-sidebar__avatar">
             {(user?.displayName || user?.username || 'A').charAt(0).toUpperCase()}
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: 'var(--text-primary)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
+          <div className="admin-sidebar__user-info">
+            <div className="admin-sidebar__user-name">
               {user?.displayName || user?.username || 'Admin'}
             </div>
-            <div
-              style={{
-                fontSize: 11,
-                color: 'var(--text-muted)',
-              }}
-            >
+            <div className="admin-sidebar__user-role">
               {user?.role === 'superadmin' ? '👑 Суперадминистратор' : '🛡️ Администратор'}
             </div>
           </div>
@@ -373,15 +253,7 @@ export function AdminLayout() {
             disabled={sessionStatus === 'loading'}
             title="Обновить сессию"
             aria-label="Обновить сессию"
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: sessionStatus === 'loading' ? 'default' : 'pointer',
-              fontSize: 14,
-              color: 'var(--text-muted)',
-              padding: 4,
-              opacity: sessionStatus === 'loading' ? 0.5 : 1,
-            }}
+            className="admin-sidebar__action"
           >
             🔄
           </button>
@@ -394,14 +266,7 @@ export function AdminLayout() {
               clearSession();
             }}
             title="Выйти"
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 16,
-              color: 'var(--text-muted)',
-              padding: 4,
-            }}
+            className="admin-sidebar__action"
           >
             🚪
           </button>
@@ -409,15 +274,7 @@ export function AdminLayout() {
       </div>
 
       {/* Main content */}
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="admin-main">
         {/* P35: единая шапка (@balloo/ui) — лого-меню + breadcrumb в title.
             Тик. 1795888510: авторизация передаётся явно из sessionStore —
             web-стор в админке пуст, без этого правое меню выглядело гостевым. */}
@@ -436,13 +293,7 @@ export function AdminLayout() {
         />
 
         {/* Page content */}
-        <div
-          style={{
-            flex: 1,
-            overflow: 'auto',
-            padding: 24,
-          }}
-        >
+        <div className="admin-content">
           <Outlet />
         </div>
       </div>

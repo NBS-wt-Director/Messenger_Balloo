@@ -10,9 +10,12 @@ import {
   errorMessage,
   formatDate,
   userLabel,
+  ErrorBanner,
+  FilterBar,
   Pagination,
   SectionHeader,
   TableBlock,
+  TableTitle,
 } from './adminSectionsShared';
 
 export function NotificationsScreen() {
@@ -63,70 +66,54 @@ export function NotificationsScreen() {
         description="Журнал системных уведомлений Balloo: какие уведомления и кому отправлены."
       />
 
-      {error && (
-        <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>⚠ {error}</div>
-      )}
+      <ErrorBanner message={error} />
 
-      <div
-        className="card"
-        style={{
-          padding: 16,
-          background: 'var(--bg-secondary)',
-          border: '1px solid var(--border-color)',
-          marginBottom: 20,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            className="form-input"
-            value={userId}
-            placeholder="ID пользователя"
-            onChange={(e) => setUserId(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') applyFilters();
+      <FilterBar>
+        <input
+          className="form-input"
+          value={userId}
+          placeholder="ID пользователя"
+          onChange={(e) => setUserId(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') applyFilters();
+          }}
+          style={{ minWidth: 200 }}
+        />
+        <input
+          className="form-input"
+          value={type}
+          placeholder="Тип уведомления"
+          onChange={(e) => setType(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') applyFilters();
+          }}
+          style={{ minWidth: 180 }}
+        />
+        <button className="btn btn--secondary btn--sm" onClick={applyFilters}>
+          Показать
+        </button>
+        {(appliedUserId || appliedType) && (
+          <button
+            className="btn btn--tertiary btn--sm"
+            onClick={() => {
+              setUserId('');
+              setType('');
+              setAppliedUserId('');
+              setAppliedType('');
+              setPage(1);
             }}
-            style={{ minWidth: 200 }}
-          />
-          <input
-            className="form-input"
-            value={type}
-            placeholder="Тип уведомления"
-            onChange={(e) => setType(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') applyFilters();
-            }}
-            style={{ minWidth: 180 }}
-          />
-          <button className="btn btn--secondary btn--sm" onClick={applyFilters}>
-            Показать
+          >
+            Сбросить
           </button>
-          {(appliedUserId || appliedType) && (
-            <button
-              className="btn btn--tertiary btn--sm"
-              onClick={() => {
-                setUserId('');
-                setType('');
-                setAppliedUserId('');
-                setAppliedType('');
-                setPage(1);
-              }}
-            >
-              Сбросить
-            </button>
-          )}
-        </div>
-      </div>
+        )}
+      </FilterBar>
 
       <TableBlock
         loading={loading}
         empty={!data || data.notifications.length === 0}
         emptyText="Уведомлений нет"
       >
-        <div style={{ fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>
-          Журнал {data && data.pagination.total > 0 && (
-            <span style={{ color: 'var(--text-muted)' }}>— {data.pagination.total}</span>
-          )}
-        </div>
+        <TableTitle label="Журнал" total={data?.pagination.total} />
         <table className="table">
           <thead>
             <tr>

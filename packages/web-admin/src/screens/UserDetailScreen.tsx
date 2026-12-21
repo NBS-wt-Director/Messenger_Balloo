@@ -428,7 +428,7 @@ export function UserDetailScreen() {
             marginTop: 16,
             padding: '8px 16px',
             background: 'var(--accent)',
-            color: '#fff',
+            color: 'var(--accent-text)',
             border: 'none',
             borderRadius: 4,
             cursor: 'pointer',
@@ -585,7 +585,7 @@ export function UserDetailScreen() {
             <>
               <button
                 onClick={() => setShowBanForm(true)}
-                style={{ ...actionButtonStyle, background: 'var(--danger)', color: '#fff' }}
+                style={{ ...actionButtonStyle, background: 'var(--danger)', color: 'var(--accent-text)' }}
               >
                 🔨 Забанить
               </button>
@@ -710,7 +710,7 @@ export function UserDetailScreen() {
           {user.status === 'banned' && (
             <button
               onClick={executeUnban}
-              style={{ ...actionButtonStyle, background: 'var(--accent)', color: '#fff' }}
+              style={{ ...actionButtonStyle, background: 'var(--accent)', color: 'var(--accent-text)' }}
             >
               🔓 Разбанить
             </button>
@@ -776,7 +776,7 @@ export function UserDetailScreen() {
             style={{
               ...actionButtonStyle,
               background: warningStats?.banRoadOpen ? 'var(--danger)' : 'var(--bg-tertiary)',
-              color: warningStats?.banRoadOpen ? '#fff' : 'var(--text-primary)',
+              color: warningStats?.banRoadOpen ? 'var(--accent-text)' : 'var(--text-primary)',
               border: warningStats?.banRoadOpen ? 'none' : '1px solid var(--border-color)',
             }}
           >
@@ -1091,7 +1091,7 @@ export function UserDetailScreen() {
                   border: 'none', borderRadius: 4,
                   cursor: banReason.trim() && !banProcessing ? 'pointer' : 'not-allowed',
                   fontSize: 13, fontWeight: 600,
-                  color: banReason.trim() && !banProcessing ? '#fff' : 'var(--text-muted)',
+                  color: banReason.trim() && !banProcessing ? 'var(--accent-text)' : 'var(--text-muted)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >
@@ -1180,7 +1180,7 @@ export function UserDetailScreen() {
                   border: 'none', borderRadius: 4,
                   cursor: suspendReason.trim() && !suspendProcessing ? 'pointer' : 'not-allowed',
                   fontSize: 13, fontWeight: 600,
-                  color: suspendReason.trim() && !suspendProcessing ? '#fff' : 'var(--text-muted)',
+                  color: suspendReason.trim() && !suspendProcessing ? 'var(--accent-text)' : 'var(--text-muted)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >
@@ -1237,7 +1237,7 @@ export function UserDetailScreen() {
                   border: 'none', borderRadius: 4,
                   cursor: !deleteProcessing ? 'pointer' : 'not-allowed',
                   fontSize: 13, fontWeight: 600,
-                  color: !deleteProcessing ? '#fff' : 'var(--text-muted)',
+                  color: !deleteProcessing ? 'var(--accent-text)' : 'var(--text-muted)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >
@@ -1347,7 +1347,7 @@ export function UserDetailScreen() {
                   border: 'none', borderRadius: 4,
                   cursor: warningReason.trim() && !warningProcessing ? 'pointer' : 'not-allowed',
                   fontSize: 13, fontWeight: 600,
-                  color: warningReason.trim() && !warningProcessing ? '#fff' : 'var(--text-muted)',
+                  color: warningReason.trim() && !warningProcessing ? 'var(--accent-text)' : 'var(--text-muted)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >
@@ -1422,7 +1422,7 @@ export function UserDetailScreen() {
                   border: 'none', borderRadius: 4,
                   cursor: supportNoticeText.trim() && !supportNoticeProcessing ? 'pointer' : 'not-allowed',
                   fontSize: 13, fontWeight: 600,
-                  color: supportNoticeText.trim() && !supportNoticeProcessing ? '#fff' : 'var(--text-muted)',
+                  color: supportNoticeText.trim() && !supportNoticeProcessing ? 'var(--accent-text)' : 'var(--text-muted)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >

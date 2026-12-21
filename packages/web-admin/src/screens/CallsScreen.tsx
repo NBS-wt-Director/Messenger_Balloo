@@ -10,12 +10,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   adminApi,
-  AdminApiError,
   type AdminCall,
   type CallPeriod,
   type CallStats,
   type CallStatus,
 } from '../api';
+import {
+  errorMessage,
+  formatDate,
+  ErrorBanner,
+  FilterBar,
+  MetricCard,
+  MetricsGrid,
+  Pagination,
+  SectionHeader,
+  StatusChip,
+  TableBlock,
+  TableTitle,
+  type ChipTone,
+} from './adminSectionsShared';
 
 const PERIODS: { value: CallPeriod; label: string }[] = [
   { value: 'day', label: 'День' },
@@ -47,14 +60,15 @@ const STATUS_FILTERS: { value: string; label: string }[] = [
   { value: 'ringing', label: 'Набор номера' },
 ];
 
-const STATUS_COLORS: Record<CallStatus, string> = {
-  ringing: 'var(--text-muted)',
-  ongoing: 'var(--info)',
-  ended: 'var(--accent)',
-  missed: 'var(--warning)',
-  declined: 'var(--warning)',
-  cancelled: 'var(--text-muted)',
-  failed: 'var(--danger)',
+/** Тон чипа статуса звонка — палитра тем (`.chip--*`). */
+const STATUS_TONES: Record<CallStatus, ChipTone> = {
+  ringing: 'muted',
+  ongoing: 'info',
+  ended: 'accent',
+  missed: 'warning',
+  declined: 'warning',
+  cancelled: 'muted',
+  failed: 'danger',
 };
 
 const TYPES: { value: string; label: string }[] = [
@@ -63,20 +77,7 @@ const TYPES: { value: string; label: string }[] = [
   { value: 'video', label: 'Видео' },
 ];
 
-const errorMessage = (e: unknown, fallback: string): string =>
-  e instanceof AdminApiError ? e.message : fallback;
-
-function formatDate(ts: number | null): string {
-  if (!ts) return '—';
-  return new Date(ts * 1000).toLocaleString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
+/** Секунды → «1 мин 30 с» / «45 с». */
 function formatDuration(sec: number): string {
   if (!sec || sec < 0) return '—';
   if (sec < 60) return `${sec} с`;
@@ -89,32 +90,6 @@ function formatDuration(sec: number): string {
 function participantsLabel(call: AdminCall): string {
   const names = call.participants.map((p) => p.displayName || p.username).filter(Boolean);
   return names.length > 0 ? names.join(', ') : '—';
-}
-
-interface MetricCardProps {
-  value: string | number;
-  label: string;
-  color?: string;
-}
-
-function MetricCard({ value, label, color }: MetricCardProps) {
-  return (
-    <div
-      className="card"
-      style={{
-        padding: 14,
-        background: 'var(--bg-secondary)',
-        border: '1px solid var(--border-color)',
-        minWidth: 150,
-        flex: '1 1 150px',
-      }}
-    >
-      <div style={{ fontSize: 22, fontWeight: 700, color: color ?? 'var(--text-primary)' }}>
-        {value}
-      </div>
-      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{label}</div>
-    </div>
-  );
 }
 
 export function CallsScreen() {
@@ -172,105 +147,79 @@ export function CallsScreen() {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          marginBottom: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <h1 style={{ fontSize: 20, margin: 0, color: 'var(--text-primary)' }}>📞 Звонки</h1>
-        <button className="btn btn--tertiary btn--sm" onClick={() => void load()} disabled={loading}>
-          ↻ Обновить
-        </button>
-      </div>
+      <SectionHeader
+        title="📞 Звонки"
+        loading={loading}
+        onRefresh={() => void load()}
+        description="Факты по звонкам Balloo: кто, когда, длительность и пропущенные. Записи звонков не хранятся — только состояния соединения."
+      />
 
-      <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 0 }}>
-        Факты по звонкам Balloo: кто, когда, длительность и пропущенные. Записи звонков не
-        хранятся — только состояния соединения.
-      </p>
-
-      {error && (
-        <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>⚠ {error}</div>
-      )}
+      <ErrorBanner message={error} />
 
       {/* Фильтры: период, статус, тип, участник */}
-      <div
-        className="card"
-        style={{
-          padding: 16,
-          background: 'var(--bg-secondary)',
-          border: '1px solid var(--border-color)',
-          marginBottom: 20,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select
-            className="form-input"
-            value={period}
-            onChange={(e) => resetPage(setPeriod)(e.target.value as CallPeriod)}
-          >
-            {PERIODS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+      <FilterBar>
+        <select
+          className="form-input"
+          value={period}
+          onChange={(e) => resetPage(setPeriod)(e.target.value as CallPeriod)}
+        >
+          {PERIODS.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
+            </option>
+          ))}
+        </select>
 
-          <select
-            className="form-input"
-            value={status}
-            onChange={(e) => resetPage(setStatus)(e.target.value)}
-          >
-            {STATUS_FILTERS.map((s) => (
-              <option key={s.value || 'all'} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+        <select
+          className="form-input"
+          value={status}
+          onChange={(e) => resetPage(setStatus)(e.target.value)}
+        >
+          {STATUS_FILTERS.map((s) => (
+            <option key={s.value || 'all'} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
 
-          <select className="form-input" value={type} onChange={(e) => resetPage(setType)(e.target.value)}>
-            {TYPES.map((t) => (
-              <option key={t.value || 'all'} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+        <select className="form-input" value={type} onChange={(e) => resetPage(setType)(e.target.value)}>
+          {TYPES.map((t) => (
+            <option key={t.value || 'all'} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
 
-          <input
-            className="form-input"
-            value={participantId}
-            placeholder="ID участника"
-            onChange={(e) => setParticipantId(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') applyParticipant();
+        <input
+          className="form-input"
+          value={participantId}
+          placeholder="ID участника"
+          onChange={(e) => setParticipantId(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') applyParticipant();
+          }}
+          style={{ minWidth: 200 }}
+        />
+        <button className="btn btn--secondary btn--sm" onClick={applyParticipant}>
+          Показать участника
+        </button>
+        {appliedParticipant && (
+          <button
+            className="btn btn--tertiary btn--sm"
+            onClick={() => {
+              setParticipantId('');
+              setAppliedParticipant('');
+              setPage(1);
             }}
-            style={{ minWidth: 200 }}
-          />
-          <button className="btn btn--secondary btn--sm" onClick={applyParticipant}>
-            Показать участника
+          >
+            Сбросить
           </button>
-          {appliedParticipant && (
-            <button
-              className="btn btn--tertiary btn--sm"
-              onClick={() => {
-                setParticipantId('');
-                setAppliedParticipant('');
-                setPage(1);
-              }}
-            >
-              Сбросить
-            </button>
-          )}
-        </div>
-      </div>
+        )}
+      </FilterBar>
 
       {/* Сводка метрик: успех/неудача и длительность */}
       {stats && (
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+        <MetricsGrid>
           <MetricCard value={stats.total} label="Всего звонков" />
           <MetricCard
             value={stats.successRate}
@@ -284,99 +233,50 @@ export function CallsScreen() {
             color={stats.failed > 0 ? 'var(--danger)' : undefined}
           />
           <MetricCard value={formatDuration(stats.avgDurationSec)} label="Средняя длительность" />
-        </div>
+        </MetricsGrid>
       )}
 
       {/* Таблица звонков */}
-      <div
-        className="card"
-        style={{
-          padding: 16,
-          background: 'var(--bg-secondary)',
-          border: '1px solid var(--border-color)',
-        }}
+      <TableBlock
+        loading={loading}
+        empty={calls.length === 0}
+        emptyText="Звонков за выбранный период нет"
       >
-        <div style={{ fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>
-          Звонки {total > 0 && <span style={{ color: 'var(--text-muted)' }}>— {total}</span>}
-        </div>
+        <TableTitle label="Звонки" total={total} />
 
-        {loading ? (
-          <div style={{ padding: 24, textAlign: 'center' }}>
-            <div className="spinner" />
-          </div>
-        ) : calls.length === 0 ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
-            Звонков за выбранный период нет
-          </div>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Участники</th>
-                <th>Чат</th>
-                <th>Тип</th>
-                <th>Статус</th>
-                <th>Когда</th>
-                <th>Длительность</th>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Участники</th>
+              <th>Чат</th>
+              <th>Тип</th>
+              <th>Статус</th>
+              <th>Когда</th>
+              <th>Длительность</th>
+            </tr>
+          </thead>
+          <tbody>
+            {calls.map((call) => (
+              <tr key={call.id}>
+                <td>{participantsLabel(call)}</td>
+                <td style={{ color: 'var(--text-muted)' }}>{call.chatName || 'Личный чат'}</td>
+                <td>{call.type === 'video' ? '🎥 Видео' : '🎧 Аудио'}</td>
+                <td>
+                  <StatusChip tone={STATUS_TONES[call.status] ?? 'muted'}>
+                    {STATUS_LABELS[call.status] ?? call.status}
+                  </StatusChip>
+                </td>
+                <td style={{ whiteSpace: 'nowrap' }}>{formatDate(call.startedAt)}</td>
+                <td>
+                  {call.status === 'missed' ? '—' : formatDuration(call.durationSec)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {calls.map((call) => (
-                <tr key={call.id}>
-                  <td>{participantsLabel(call)}</td>
-                  <td style={{ color: 'var(--text-muted)' }}>{call.chatName || 'Личный чат'}</td>
-                  <td>{call.type === 'video' ? '🎥 Видео' : '🎧 Аудио'}</td>
-                  <td>
-                    <span
-                      className="chip"
-                      style={{
-                        color: STATUS_COLORS[call.status] ?? 'var(--text-muted)',
-                        borderColor: STATUS_COLORS[call.status] ?? 'var(--border-color)',
-                      }}
-                    >
-                      {STATUS_LABELS[call.status] ?? call.status}
-                    </span>
-                  </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{formatDate(call.startedAt)}</td>
-                  <td>
-                    {call.status === 'missed' ? '—' : formatDuration(call.durationSec)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+            ))}
+          </tbody>
+        </table>
 
-        {totalPages > 1 && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 12,
-              marginTop: 16,
-            }}
-          >
-            <button
-              className="btn btn--secondary btn--sm"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              ← Назад
-            </button>
-            <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-              Страница {page} из {totalPages}
-            </span>
-            <button
-              className="btn btn--secondary btn--sm"
-              disabled={page >= totalPages || loading}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              Вперёд →
-            </button>
-          </div>
-        )}
-      </div>
+        <Pagination page={page} totalPages={totalPages} loading={loading} onChange={setPage} />
+      </TableBlock>
     </div>
   );
 }

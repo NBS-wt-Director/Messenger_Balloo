@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '@/services/api';
+import type { ChipTone } from './adminSectionsShared';
 
 // --- Types ---
 interface AuditLog {
@@ -32,20 +33,24 @@ const ACTION_LABELS: Record<string, string> = {
   promote_user: '⭐ Повышение роли',
 };
 
-const ACTION_COLORS: Record<string, string> = {
-  ban_user: '#ef4444',
-  unban_user: '#22c55e',
-  delete_user: '#ef4444',
-  update_user: '#3b82f6',
-  delete_post: '#ef4444',
-  approve_post: '#22c55e',
-  create_announcement: '#f59e0b',
-  toggle_feature_flag: '#8b5cf6',
-  resolve_report: '#06b6d4',
-  publish_version: '#22c55e',
-  upload_file: '#3b82f6',
-  suspend_user: '#f59e0b',
-  promote_user: '#eab308',
+// Тик. 1797841120: вместо hex-палитры — семантические тона чипов
+// (макет admin-balloo-su/audit-log.md: «ban — danger, verify — info,
+// suspend — warning, transfer — accent»). Тон задаёт CSS-переменные темы,
+// поэтому тёмная/светлая темы читаются одинаково.
+const ACTION_TONES: Record<string, ChipTone> = {
+  ban_user: 'danger',
+  unban_user: 'accent',
+  delete_user: 'danger',
+  update_user: 'info',
+  delete_post: 'danger',
+  approve_post: 'accent',
+  create_announcement: 'warning',
+  toggle_feature_flag: 'info',
+  resolve_report: 'accent',
+  publish_version: 'accent',
+  upload_file: 'info',
+  suspend_user: 'warning',
+  promote_user: 'accent',
 };
 
 function formatTimestamp(ts: string): string {
@@ -200,7 +205,7 @@ export function AuditLogsScreen() {
                       className="admin-table-row__avatar"
                       style={{
                         background: `hsl(${(log.admin.name.charCodeAt(0) * 40) % 360}, 60%, 50%)`,
-                        color: '#fff',
+                        color: 'var(--accent-text)',
                         fontWeight: 600,
                       }}
                     >
@@ -210,14 +215,7 @@ export function AuditLogsScreen() {
                   </div>
                 </td>
                 <td>
-                  <span
-                    className="action-badge"
-                    style={{
-                      background: `${ACTION_COLORS[log.action] || '#6b7280'}20`,
-                      color: ACTION_COLORS[log.action] || '#6b7280',
-                      borderColor: `${ACTION_COLORS[log.action] || '#6b7280'}40`,
-                    }}
-                  >
+                  <span className={`action-badge action-badge--${ACTION_TONES[log.action] ?? 'muted'}`}>
                     {ACTION_LABELS[log.action] || log.action}
                   </span>
                 </td>

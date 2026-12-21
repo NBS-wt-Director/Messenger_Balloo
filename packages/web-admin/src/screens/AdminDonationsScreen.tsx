@@ -112,14 +112,7 @@ export function AdminDonationsScreen() {
       </div>
 
       {message && (
-        <div className="admin-alert" style={{
-          padding: '12px 16px',
-          background: message.includes('Ошибка') ? '#ef444420' : '#2db84d20',
-          border: `1px solid ${message.includes('Ошибка') ? '#ef4444' : '#2db84d'}`,
-          borderRadius: 8,
-          marginBottom: 16,
-          fontSize: 14,
-        }}>
+        <div className={`admin-alert ${message.includes('Ошибка') ? 'admin-card--danger' : 'admin-card--warning'}`}>
           {message}
         </div>
       )}

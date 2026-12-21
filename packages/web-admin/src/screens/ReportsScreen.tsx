@@ -34,7 +34,7 @@ const REASON_CHIP_STYLES: Record<string, { bg: string; color: string }> = {
   spam: { bg: 'rgba(239, 68, 68, 0.15)', color: 'var(--danger)' },
   toxicity: { bg: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' },
   profanity: { bg: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' },
-  harassment: { bg: 'rgba(139, 92, 246, 0.15)', color: '#8b5cf6' },
+  harassment: { bg: 'rgba(59, 158, 255, 0.12)', color: 'var(--info)' },
   other: { bg: 'var(--bg-tertiary)', color: 'var(--text-secondary)' },
 };
 
@@ -272,7 +272,7 @@ export function ReportsScreen() {
                       borderRadius: 4,
                       cursor: banProcessing ? 'not-allowed' : 'pointer',
                       fontSize: 12,
-                      color: banProcessing ? 'var(--text-muted)' : '#fff',
+                      color: banProcessing ? 'var(--text-muted)' : 'var(--accent-text)',
                       fontWeight: 600,
                       fontFamily: 'var(--font-primary)',
                     }}
@@ -449,7 +449,7 @@ export function ReportsScreen() {
                   border: 'none', borderRadius: 4,
                   cursor: banProcessing ? 'not-allowed' : 'pointer',
                   fontSize: 13, fontWeight: 600,
-                  color: banProcessing ? 'var(--text-muted)' : '#fff',
+                  color: banProcessing ? 'var(--text-muted)' : 'var(--accent-text)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >
@@ -502,7 +502,7 @@ export function ReportsScreen() {
                   border: 'none', borderRadius: 4,
                   cursor: dismissProcessing ? 'not-allowed' : 'pointer',
                   fontSize: 13, fontWeight: 600,
-                  color: dismissProcessing ? 'var(--text-muted)' : '#fff',
+                  color: dismissProcessing ? 'var(--text-muted)' : 'var(--accent-text)',
                   fontFamily: 'var(--font-primary)',
                 }}
               >

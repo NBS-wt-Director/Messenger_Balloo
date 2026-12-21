@@ -86,8 +86,8 @@ export function DashboardScreen() {
   };
 
   const statusStyles: Record<string, React.CSSProperties> = {
-    pending: { background: 'rgba(245, 158, 11, 0.15)', color: '#ffc107' },
-    in_progress: { background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6' },
+    pending: { background: 'rgba(232, 163, 23, 0.12)', color: 'var(--warning)' },
+    in_progress: { background: 'rgba(59, 158, 255, 0.12)', color: 'var(--info)' },
     resolved: { background: 'rgba(45, 184, 77, 0.15)', color: 'var(--accent)' },
   };
 

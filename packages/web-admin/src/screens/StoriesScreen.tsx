@@ -10,9 +10,12 @@ import {
   errorMessage,
   formatDate,
   userLabel,
+  ErrorBanner,
+  FilterBar,
   Pagination,
   SectionHeader,
   TableBlock,
+  TableTitle,
 } from './adminSectionsShared';
 
 export function StoriesScreen() {
@@ -70,61 +73,47 @@ export function StoriesScreen() {
         description="Модерация историй: список с автором, кадрами и просмотрами; удаление — без возможности отмены."
       />
 
-      {error && (
-        <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>⚠ {error}</div>
-      )}
+      <ErrorBanner message={error} />
 
-      <div
-        className="card"
-        style={{
-          padding: 16,
-          background: 'var(--bg-secondary)',
-          border: '1px solid var(--border-color)',
-          marginBottom: 20,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            className="form-input"
-            value={userId}
-            placeholder="ID автора"
-            onChange={(e) => setUserId(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                setAppliedUserId(userId.trim());
-                setPage(1);
-              }
-            }}
-            style={{ minWidth: 220 }}
-          />
-          <button
-            className="btn btn--secondary btn--sm"
-            onClick={() => {
+      <FilterBar>
+        <input
+          className="form-input"
+          value={userId}
+          placeholder="ID автора"
+          onChange={(e) => setUserId(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
               setAppliedUserId(userId.trim());
+              setPage(1);
+            }
+          }}
+          style={{ minWidth: 220 }}
+        />
+        <button
+          className="btn btn--secondary btn--sm"
+          onClick={() => {
+            setAppliedUserId(userId.trim());
+            setPage(1);
+          }}
+        >
+          Показать автора
+        </button>
+        {appliedUserId && (
+          <button
+            className="btn btn--tertiary btn--sm"
+            onClick={() => {
+              setUserId('');
+              setAppliedUserId('');
               setPage(1);
             }}
           >
-            Показать автора
+            Сбросить
           </button>
-          {appliedUserId && (
-            <button
-              className="btn btn--tertiary btn--sm"
-              onClick={() => {
-                setUserId('');
-                setAppliedUserId('');
-                setPage(1);
-              }}
-            >
-              Сбросить
-            </button>
-          )}
-        </div>
-      </div>
+        )}
+      </FilterBar>
 
       <TableBlock loading={loading} empty={stories.length === 0} emptyText="Историй нет">
-        <div style={{ fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>
-          Истории {total > 0 && <span style={{ color: 'var(--text-muted)' }}>— {total}</span>}
-        </div>
+        <TableTitle label="Истории" total={total} />
         <table className="table">
           <thead>
             <tr>

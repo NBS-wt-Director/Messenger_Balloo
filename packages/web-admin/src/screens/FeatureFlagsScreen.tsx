@@ -27,11 +27,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   i18n: 'Локализация',
 };
 
+// Тик. 1797841120: палитра — только токены тем (в дизайн-системе нет
+// пурпурного/розового токена; см. вопрос владельцу в тикете).
 const CATEGORY_COLORS: Record<string, string> = {
-  ui: '#a855f7',
+  ui: 'var(--info)',
   security: 'var(--danger)',
   messaging: 'var(--info)',
-  ai: '#ec4899',
+  ai: 'var(--warning)',
   stories: 'var(--warning)',
   i18n: 'var(--accent)',
 };
@@ -62,7 +64,7 @@ function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: () =>
           width: 20,
           height: 20,
           borderRadius: '50%',
-          background: '#fff',
+          background: 'var(--accent-text)',
           transition: 'left 0.2s ease',
           boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
         }}
@@ -267,7 +269,7 @@ export function FeatureFlagsScreen() {
               border: 'none',
               borderRadius: 4,
               background: filter === 'all' ? 'var(--accent)' : 'var(--bg-secondary)',
-              color: filter === 'all' ? '#fff' : 'var(--text-secondary)',
+              color: filter === 'all' ? 'var(--accent-text)' : 'var(--text-secondary)',
               fontSize: 12,
               fontWeight: 500,
               cursor: 'pointer',
@@ -286,7 +288,7 @@ export function FeatureFlagsScreen() {
                 border: 'none',
                 borderRadius: 4,
                 background: filter === cat ? CATEGORY_COLORS[cat] : 'var(--bg-secondary)',
-                color: filter === cat ? '#fff' : 'var(--text-secondary)',
+                color: filter === cat ? 'var(--accent-text)' : 'var(--text-secondary)',
                 fontSize: 12,
                 fontWeight: 500,
                 cursor: 'pointer',

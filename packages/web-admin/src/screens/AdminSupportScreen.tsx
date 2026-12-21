@@ -244,7 +244,7 @@ export function AdminSupportScreen() {
             </div>
 
             <textarea
-              className="input-area__field"
+              className="form-textarea"
               placeholder="Ответ пользователю…"
               rows={3}
               value={reply}

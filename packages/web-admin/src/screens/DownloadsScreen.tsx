@@ -612,7 +612,7 @@ export function DownloadsScreen() {
               border: 'none',
               borderRadius: 4,
               background: filterPlatform === p ? 'var(--accent)' : 'var(--bg-secondary)',
-              color: filterPlatform === p ? '#fff' : 'var(--text-secondary)',
+              color: filterPlatform === p ? 'var(--accent-text)' : 'var(--text-secondary)',
               fontSize: 12,
               fontWeight: 500,
               cursor: 'pointer',

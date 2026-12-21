@@ -9,15 +9,27 @@ import {
   errorMessage,
   formatDate,
   userLabel,
+  ErrorBanner,
+  FilterBar,
   Pagination,
   SectionHeader,
+  StatusChip,
   TableBlock,
+  TableTitle,
+  type ChipTone,
 } from './adminSectionsShared';
 
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Активна',
   accepted: 'Принята',
   expired: 'Истекла',
+};
+
+/** Статус ссылки → тон чипа (палитра тем). */
+const STATUS_TONES: Record<string, ChipTone> = {
+  pending: 'accent',
+  accepted: 'info',
+  expired: 'muted',
 };
 
 const STATUS_FILTERS = [
@@ -65,47 +77,31 @@ export function InvitesScreen() {
         description="Invite-ссылки в чаты и группы: кто создал, сколько раз использована, сколько принявших."
       />
 
-      {error && (
-        <div style={{ color: 'var(--danger)', marginBottom: 12, fontSize: 14 }}>⚠ {error}</div>
-      )}
+      <ErrorBanner message={error} />
 
-      <div
-        className="card"
-        style={{
-          padding: 16,
-          background: 'var(--bg-secondary)',
-          border: '1px solid var(--border-color)',
-          marginBottom: 20,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select
-            className="form-input"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            {STATUS_FILTERS.map((s) => (
-              <option key={s.value || 'all'} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <FilterBar>
+        <select
+          className="form-input"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          {STATUS_FILTERS.map((s) => (
+            <option key={s.value || 'all'} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </FilterBar>
 
       <TableBlock
         loading={loading}
         empty={!data || data.invites.length === 0}
         emptyText="Приглашений нет"
       >
-        <div style={{ fontWeight: 700, marginBottom: 12, color: 'var(--text-primary)' }}>
-          Ссылки {data && data.pagination.total > 0 && (
-            <span style={{ color: 'var(--text-muted)' }}>— {data.pagination.total}</span>
-          )}
-        </div>
+        <TableTitle label="Ссылки" total={data?.pagination.total} />
         <table className="table">
           <thead>
             <tr>
@@ -134,19 +130,9 @@ export function InvitesScreen() {
                   {invite.expiresAt ? formatDate(invite.expiresAt) : 'Бессрочная'}
                 </td>
                 <td>
-                  <span
-                    className="chip"
-                    style={{
-                      color:
-                        invite.status === 'pending'
-                          ? 'var(--accent)'
-                          : invite.status === 'expired'
-                            ? 'var(--text-muted)'
-                            : 'var(--info)',
-                    }}
-                  >
+                  <StatusChip tone={STATUS_TONES[invite.status] ?? 'muted'}>
                     {STATUS_LABELS[invite.status] ?? invite.status}
-                  </span>
+                  </StatusChip>
                 </td>
                 <td style={{ whiteSpace: 'nowrap' }}>{formatDate(invite.createdAt)}</td>
               </tr>

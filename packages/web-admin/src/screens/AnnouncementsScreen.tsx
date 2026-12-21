@@ -418,7 +418,7 @@ export function AnnouncementsScreen() {
               border: 'none',
               borderRadius: 4,
               background: filter === f.key ? 'var(--accent)' : 'var(--bg-secondary)',
-              color: filter === f.key ? '#fff' : 'var(--text-secondary)',
+              color: filter === f.key ? 'var(--accent-text)' : 'var(--text-secondary)',
               fontSize: 12,
               fontWeight: 500,
               cursor: 'pointer',
