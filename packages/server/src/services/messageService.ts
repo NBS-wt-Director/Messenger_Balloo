@@ -17,6 +17,8 @@ import {
 // Тик. 1797324754: append-only журнал реакций (история ранних реакций,
 // источник статистики «эмодзи → количество + прирост»).
 import { recordReactionEvent } from './reactionService';
+// Тик. 1797749000: мут/бан участника блокируют отправку (ChatMute/ChatBan).
+import { assertCanPostMessage } from './chatRestrictionService';
 
 const prisma = new PrismaClient();
 
@@ -117,6 +119,11 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
   if (!membership) {
     throw new Error('Вы не являетесь участником этого чата');
   }
+
+  // Тик. 1797749000 п.5: мут и бан участника (ChatMute/ChatBan) блокируют
+  // отправку. Ошибка несёт код (CHAT_BANNED / CHAT_MUTED) и mutedUntil —
+  // контроллер и WS-обработчик переводят её в 403/WS-ошибку.
+  await assertCanPostMessage(input.chatId, userId);
 
   // Тик. 1796458062 C5 (решение Q8): mute гасит УВЕДОМЛЕНИЯ, а не возможность
   // писать. Прежде здесь бросалось «Вы заблокировали уведомления в этом чате»,

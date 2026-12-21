@@ -6,7 +6,7 @@
 // Раньше `members` не передавался никогда (ChatViewScreen:745), поэтому блок
 // «Участники» не рендерился, а кнопки внизу были декорацией без onClick.
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { UserChat } from '@/store/chatStore';
 import { api } from '@/services/api';
 import { attachmentTypeIcon } from './attachmentTypes';
@@ -25,6 +25,31 @@ export interface ChatInfoMember {
   status?: string;
   /** presence из серверного roomManager (getChatInfo → members[].online) */
   online?: boolean;
+  /** Тик. 1797749000: активный мут участника (ChatMute). */
+  muted?: boolean;
+  /** Конец мута (unix-секунды); null при muted=true — «до снятия». */
+  mutedUntil?: number | null;
+}
+
+/** Сроки мута (решение владельца 20.12.2026, ответ 1.2). */
+export const CHAT_MUTE_DURATION_OPTIONS: Array<{ code: string; label: string }> = [
+  { code: '10m', label: '10 минут' },
+  { code: '1h', label: '1 час' },
+  { code: '24h', label: '24 часа' },
+  { code: '7d', label: 'Неделя' },
+  { code: '30d', label: 'Месяц' },
+  { code: '90d', label: '3 месяца' },
+  { code: 'inf', label: 'До снятия' },
+];
+
+/** Подпись индикатора мута: «🔇 до 12:34» или «🔇 до снятия». */
+export function muteIndicatorLabel(member: ChatInfoMember): string | null {
+  if (!member.muted) return null;
+  if (member.mutedUntil == null) return '🔇 до снятия';
+  const d = new Date(member.mutedUntil * 1000);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `🔇 до ${hh}:${mm}`;
 }
 
 export interface ChatInfoAttachment {
@@ -62,6 +87,17 @@ interface ChatInfoPanelProps {
   onPin?: () => void;
   onMute?: () => void;
   onArchive?: () => void;
+  /**
+   * Тик. 1797749000 п.7: модерация участника (право members.moderate).
+   * `canModerateMembers` — показывать ли меню «⋯» у участников.
+   */
+  canModerateMembers?: boolean;
+  /** Текущий пользователь — себя ограничить нельзя. */
+  currentUserId?: string | null;
+  onMuteMember?: (userId: string, duration: string, reason?: string) => Promise<void> | void;
+  onUnmuteMember?: (userId: string) => Promise<void> | void;
+  onBanMember?: (userId: string, reason?: string) => Promise<void> | void;
+  onUnbanMember?: (userId: string) => Promise<void> | void;
 }
 
 export const ChatInfoPanel: React.FC<ChatInfoPanelProps> = ({
@@ -81,11 +117,106 @@ export const ChatInfoPanel: React.FC<ChatInfoPanelProps> = ({
   onPin,
   onMute,
   onArchive,
+  canModerateMembers = false,
+  currentUserId = null,
+  onMuteMember,
+  onUnmuteMember,
+  onBanMember,
+  onUnbanMember,
 }) => {
   const [inviteUrl, setInviteUrl] = useState('');
   const [inviteBusy, setInviteBusy] = useState(false);
   // Тик. 1796646000 J2: «в контакты» для ссылок из панели чата
   const [inviteAddToContacts, setInviteAddToContacts] = useState(true);
+  // ── Тик. 1797749000 п.7: меню модерации участника (мут / бан) ──────────
+  /** id участника, для которого открыто меню «⋯» (или null). */
+  const [actionMemberId, setActionMemberId] = useState<string | null>(null);
+  /** Участник, для которого открыт выбор срока мута. */
+  const [muteTargetId, setMuteTargetId] = useState<string | null>(null);
+  const [muteReason, setMuteReason] = useState('');
+  /** Участник, для которого открыто подтверждение блокировки. */
+  const [banTargetId, setBanTargetId] = useState<string | null>(null);
+  const [banReason, setBanReason] = useState('');
+  const [moderationBusy, setModerationBusy] = useState(false);
+
+  const closeModeration = () => {
+    setActionMemberId(null);
+    setMuteTargetId(null);
+    setBanTargetId(null);
+    setMuteReason('');
+    setBanReason('');
+  };
+
+  const submitMute = async (duration: string) => {
+    if (!muteTargetId || !onMuteMember) return;
+    setModerationBusy(true);
+    try {
+      await onMuteMember(muteTargetId, duration, muteReason.trim() || undefined);
+      closeModeration();
+    } finally {
+      setModerationBusy(false);
+    }
+  };
+
+  const submitBan = async () => {
+    if (!banTargetId || !onBanMember) return;
+    setModerationBusy(true);
+    try {
+      await onBanMember(banTargetId, banReason.trim() || undefined);
+      closeModeration();
+    } finally {
+      setModerationBusy(false);
+    }
+  };
+
+  const submitUnmute = async (userId: string) => {
+    if (!onUnmuteMember) return;
+    setModerationBusy(true);
+    try {
+      await onUnmuteMember(userId);
+      closeModeration();
+    } finally {
+      setModerationBusy(false);
+    }
+  };
+
+  // ── Тик. 1797749000 п.7: список заблокированных чата (разбан) ───────────
+  // Забаненный участник исключается из чата, поэтому в списке участников его
+  // нет; снять бан можно отсюда (GET /api/chats/:id/restrictions).
+  const [restrictionBans, setRestrictionBans] = useState<
+    Array<{ userId: string; username: string | null; displayName: string | null; reason: string | null }>
+  >([]);
+  const [restrictionTick, setRestrictionTick] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen || !canModerateMembers) return;
+    let cancelled = false;
+    if (typeof api.getChatRestrictions === 'function') {
+      api
+        .getChatRestrictions(chat.id)
+        .then((res) => {
+          if (cancelled) return;
+          setRestrictionBans(Array.isArray(res?.bans) ? res.bans : []);
+        })
+        .catch(() => {
+          if (!cancelled) setRestrictionBans([]);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, canModerateMembers, chat.id, restrictionTick]);
+
+  const submitUnban = async (userId: string) => {
+    if (!onUnbanMember) return;
+    setModerationBusy(true);
+    try {
+      await onUnbanMember(userId);
+      setRestrictionTick((n) => n + 1);
+    } finally {
+      setModerationBusy(false);
+    }
+  };
 
   const handleCreateInvite = async () => {
     setInviteBusy(true);
@@ -416,8 +547,81 @@ export const ChatInfoPanel: React.FC<ChatInfoPanelProps> = ({
                           склеивались в «👑 Владелецв сети». Статус берётся из
                           presence (roomManager), а не из флага аккаунта. */}
                       <span>{member.online ? 'в сети' : 'не в сети'}</span>
+                      {/* Тик. 1797749000 п.7: индикатор мута «🔇 до 12:34». */}
+                      {muteIndicatorLabel(member) && (
+                        <span style={{ marginLeft: '6px' }}>{muteIndicatorLabel(member)}</span>
+                      )}
                     </div>
                   </div>
+
+                  {/* Тик. 1797749000 п.7: меню модерации участника. Себя и
+                      владельца чата ограничить нельзя — меню не рисуем. */}
+                  {canModerateMembers &&
+                    member.role !== 'owner' &&
+                    member.id !== currentUserId && (
+                      <div style={{ position: 'relative', flexShrink: 0 }}>
+                        <button
+                          className="btn btn--secondary"
+                          style={{ fontSize: '14px', padding: '2px 8px', lineHeight: 1 }}
+                          title="Действия с участником"
+                          aria-label="Действия с участником"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActionMemberId((prev) =>
+                              prev === member.id ? null : member.id
+                            );
+                          }}
+                        >
+                          ⋯
+                        </button>
+                        {actionMemberId === member.id && (
+                          <div
+                            className="topbar__dropdown"
+                            style={{
+                              position: 'absolute',
+                              right: 0,
+                              top: '100%',
+                              zIndex: 20,
+                              minWidth: '180px',
+                              padding: '4px',
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {member.muted ? (
+                              <button
+                                className="topbar__dropdown-item"
+                                style={{ width: '100%', textAlign: 'left' }}
+                                disabled={moderationBusy}
+                                onClick={() => submitUnmute(member.id)}
+                              >
+                                🔊 Снять мут
+                              </button>
+                            ) : (
+                              <button
+                                className="topbar__dropdown-item"
+                                style={{ width: '100%', textAlign: 'left' }}
+                                onClick={() => {
+                                  setMuteTargetId(member.id);
+                                  setMuteReason('');
+                                }}
+                              >
+                                🔇 Мут
+                              </button>
+                            )}
+                            <button
+                              className="topbar__dropdown-item"
+                              style={{ width: '100%', textAlign: 'left' }}
+                              onClick={() => {
+                                setBanTargetId(member.id);
+                                setBanReason('');
+                              }}
+                            >
+                              ⛔ Заблокировать
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                 </div>
               ))}
             </div>
@@ -434,6 +638,48 @@ export const ChatInfoPanel: React.FC<ChatInfoPanelProps> = ({
                 …
               </button>
             )}
+          </div>
+        )}
+
+        {/* Тик. 1797749000 п.7: заблокированные в этом чате (разбан). */}
+        {canModerateMembers && restrictionBans.length > 0 && (
+          <div style={{ padding: '16px' }}>
+            <div
+              style={{
+                fontSize: '12px',
+                color: 'var(--text-muted)',
+                marginBottom: '12px',
+                textTransform: 'uppercase',
+                letterSpacing: '0.5px',
+              }}
+            >
+              Заблокированные ({restrictionBans.length})
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {restrictionBans.map((ban) => (
+                <div
+                  key={ban.userId}
+                  style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px' }}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      ⛔ {ban.displayName || ban.username || ban.userId}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {ban.reason ? `Причина: ${ban.reason}` : 'Причина не указана'}
+                    </div>
+                  </div>
+                  <button
+                    className="btn btn--secondary"
+                    style={{ fontSize: '12px', padding: '4px 8px' }}
+                    disabled={moderationBusy}
+                    onClick={() => submitUnban(ban.userId)}
+                  >
+                    Разблокировать
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -470,6 +716,92 @@ export const ChatInfoPanel: React.FC<ChatInfoPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Тик. 1797749000 п.7: выбор срока мута (решение 1.2, дефолт — 1 час). */}
+      {muteTargetId && (
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Срок мута">
+          <div className="modal" style={{ maxWidth: '420px' }}>
+            <div className="modal__title">🔇 Мут участника</div>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px' }}>
+              Участник не сможет писать в чат. Выберите срок.
+            </div>
+            <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Причина (необязательно)
+              <input
+                className="input"
+                style={{ width: '100%', marginTop: '4px' }}
+                value={muteReason}
+                maxLength={300}
+                onChange={(e) => setMuteReason(e.target.value)}
+                placeholder="Например: флуд"
+              />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginTop: '12px' }}>
+              {CHAT_MUTE_DURATION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  className="btn btn--secondary"
+                  style={{ fontSize: '12px', padding: '8px 4px' }}
+                  disabled={moderationBusy}
+                  onClick={() => submitMute(opt.code)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <button
+              className="btn btn--secondary btn--block"
+              style={{ fontSize: '13px', marginTop: '12px' }}
+              disabled={moderationBusy}
+              onClick={closeModeration}
+            >
+              Отмена
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Тик. 1797749000 п.7: блокировка — с подтверждением и причиной. */}
+      {banTargetId && (
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Блокировка участника">
+          <div className="modal" style={{ maxWidth: '420px' }}>
+            <div className="modal__title">⛔ Заблокировать участника</div>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px' }}>
+              Блокировка постоянная: участник не сможет писать и войти в чат.
+              Снять её можно вручную («Разблокировать» в том же меню).
+            </div>
+            <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Причина
+              <input
+                className="input"
+                style={{ width: '100%', marginTop: '4px' }}
+                value={banReason}
+                maxLength={300}
+                onChange={(e) => setBanReason(e.target.value)}
+                placeholder="Например: спам"
+              />
+            </label>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+              <button
+                className="btn btn--secondary"
+                style={{ flex: 1, fontSize: '13px' }}
+                disabled={moderationBusy}
+                onClick={closeModeration}
+              >
+                Отмена
+              </button>
+              <button
+                className="btn btn--primary"
+                style={{ flex: 1, fontSize: '13px' }}
+                disabled={moderationBusy}
+                onClick={submitBan}
+              >
+                Заблокировать
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -536,6 +536,21 @@ export const getChatInfo = async (
   const userRole = await getUserRoleInChat(userId, chatId);
 
   if (!userRole) {
+    // Тик. 1797749000 п.8: участник исключён из чата баном — отдаём причину и
+    // код CHAT_BANNED, чтобы клиент показал «Вы заблокированы в этом чате»
+    // с кнопкой «Обжаловать», а не голое «Чат не найден».
+    const ban = await prisma.chatBan.findUnique({
+      where: { chatId_userId: { chatId, userId } },
+      select: { reason: true, createdAt: true },
+    });
+    if (ban && (ban.reason || Number(ban.createdAt) > 0)) {
+      const error = new Error(
+        ban.reason ? `Вы заблокированы в этом чате: ${ban.reason}` : 'Вы заблокированы в этом чате'
+      ) as Error & { code?: string; chatBan?: { reason: string | null; createdAt: number } };
+      error.code = 'CHAT_BANNED';
+      error.chatBan = { reason: ban.reason, createdAt: Number(ban.createdAt) };
+      throw error;
+    }
     throw new Error('Чат не найден');
   }
 
@@ -545,6 +560,19 @@ export const getChatInfo = async (
     select: { unread: true },
   });
   const lastMsg = chat.messages[0] ?? null;
+
+  // Тик. 1797749000 п.7: индикатор мута в списке участников («🔇 до 12:34»).
+  // Просроченные муты не отдаём — как и в chatRestrictionService.
+  const nowSec = Math.floor(Date.now() / 1000);
+  const muteRows = await prisma.chatMute.findMany({
+    where: { chatId },
+    select: { userId: true, mutedUntil: true },
+  });
+  const muteByUser = new Map(
+    muteRows
+      .filter((m) => m.mutedUntil === null || Number(m.mutedUntil) > nowSec)
+      .map((m) => [m.userId, m.mutedUntil === null ? null : Number(m.mutedUntil)])
+  );
 
   return {
     id: chat.id,
@@ -609,6 +637,10 @@ export const getChatInfo = async (
       accountStatus: m.user.status,
       // Тикет 1795560001: presence собеседника direct-чата из roomManager.
       online: roomManager.isUserOnline(m.user.id),
+      // Тик. 1797749000: активный мут участника (null — не в муте,
+      // число — unix-секунды окончания; null внутри muted — «до снятия»).
+      muted: muteByUser.has(m.user.id),
+      mutedUntil: muteByUser.get(m.user.id) ?? null,
     })),
   };
 };

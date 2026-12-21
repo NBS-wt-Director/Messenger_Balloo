@@ -166,6 +166,11 @@ model User {
   storyReactions     StoryReaction[]
   chatBansReceived   ChatBan[]    @relation("ChatBanUser")
   chatBansGiven      ChatBan[]    @relation("ChatBanAdmin")
+  // Тик. 1797749000: мут в чатах (полученный и выданные муты).
+  chatMutesReceived  ChatMute[]   @relation("ChatMuteUser")
+  chatMutesGiven     ChatMute[]   @relation("ChatMuteAdmin")
+  // Тик. 1797749000 п.8: апелляции на чатовый бан.
+  chatBanAppeals     ChatBanAppeal[] @relation("ChatBanAppealUser")
   blockedBy          BlockedUser[] @relation("BlockedUserBlocked")
   blockedUsers       BlockedUser[] @relation("BlockedUserBlocker")
   blogPosts          BlogPost[]         @relation("BlogPostAuthor")
@@ -430,6 +435,8 @@ model Chat {
   inviteLinks  InviteLink[]
   polls        Poll[]
   chatBans     ChatBan[]    @relation("ChatBanChat")
+  chatMutes    ChatMute[]   @relation("ChatMuteChat")
+  chatBanAppeals ChatBanAppeal[] @relation("ChatBanAppealChat")
   warnings     UserWarning[] @relation("ChatWarningChat")
   mediaRequests GroupMediaRequest[]
   pinnedMessages PinnedMessage[]
@@ -857,6 +864,52 @@ model ChatBan {
   @@index([chatId])
   @@index([userId])
   @@map("chat_bans")
+}
+
+// Тик. 1797749000 (решение владельца 20.12.2026, ответ 1.0 «б»): мут —
+// отдельная модель, симметричная ChatBan. Участник остаётся в чате, но не
+// может писать. mutedUntil = null означает «до снятия» (ответ 1.2).
+// НЕ путать с UserChat.muted — это локальный mute уведомлений (ответ Q8).
+model ChatMute {
+  id         String  @id @default(cuid()) @db.VarChar(25)
+  chatId     String
+  userId     String
+  adminId    String
+  reason     String? @db.Text
+  mutedUntil BigInt? // Unix seconds, null = until lifted
+  createdAt  BigInt  @default(0)
+
+  // Relations
+  chat  Chat @relation("ChatMuteChat", fields: [chatId], references: [id], onDelete: Cascade)
+  user  User @relation("ChatMuteUser", fields: [userId], references: [id], onDelete: Cascade)
+  admin User @relation("ChatMuteAdmin", fields: [adminId], references: [id])
+
+  @@unique([chatId, userId])
+  @@index([chatId])
+  @@index([userId])
+  @@map("chat_mutes")
+}
+
+// Тик. 1797749000 п.8 (решение 1.3): «Обжаловать» для чатового бана.
+// Повторяет паттерн BanAppeal (глобальный бан), но в пространстве чата:
+// подаёт забаненный участник, рассматривают админы чата (decision = null —
+// на рассмотрении, approved | rejected).
+model ChatBanAppeal {
+  id        String  @id @default(cuid()) @db.VarChar(25)
+  chatId    String
+  userId    String
+  text      String  @db.Text
+  decision  String? // null = pending, approved | rejected
+  createdAt BigInt  @default(0)
+  updatedAt BigInt  @default(0)
+
+  // Relations
+  chat Chat @relation("ChatBanAppealChat", fields: [chatId], references: [id], onDelete: Cascade)
+  user User @relation("ChatBanAppealUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, userId])
+  @@index([userId])
+  @@map("chat_ban_appeals")
 }
 
 model BlockedUser {

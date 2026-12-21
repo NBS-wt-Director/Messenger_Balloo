@@ -38,6 +38,17 @@ import {
 } from '../controllers/reactionController';
 import { requireChatAdminPermission } from '../middleware/permissions';
 import { issueChatMemberWarningCtrl } from '../controllers/warningController';
+import {
+  muteChatMemberCtrl,
+  unmuteChatMemberCtrl,
+  banChatMemberCtrl,
+  unbanChatMemberCtrl,
+  getMemberRestrictionsCtrl,
+  listChatRestrictionsCtrl,
+  getMyChatBansCtrl,
+  submitChatBanAppealCtrl,
+  getChatBanAppealStatusCtrl,
+} from '../controllers/restrictionController';
 
 // ============================================================
 // POST /api/chats — создание чата (group/channel)
@@ -168,5 +179,62 @@ router.post(
   requireChatAdminPermission('members.manage'),
   issueChatMemberWarningCtrl
 );
+
+// ============================================================
+// Мут и бан участника (тик. 1797749000, ответы владельца 20.12.2026
+// 1.0–1.4). Право: members.moderate (owner проходит всегда).
+// POST /api/chats/:id/members/:userId/mute    { duration?, reason? }
+// POST /api/chats/:id/members/:userId/unmute
+// POST /api/chats/:id/members/:userId/ban     { reason? }
+// POST /api/chats/:id/members/:userId/unban
+// GET  /api/chats/:id/members/:userId/restrictions — состояние участника
+// GET  /api/chats/:id/restrictions — активные ограничения чата
+// ============================================================
+router.post(
+  '/:id/members/:userId/mute',
+  authRequired,
+  requireChatAdminPermission('members.moderate'),
+  muteChatMemberCtrl
+);
+router.post(
+  '/:id/members/:userId/unmute',
+  authRequired,
+  requireChatAdminPermission('members.moderate'),
+  unmuteChatMemberCtrl
+);
+router.post(
+  '/:id/members/:userId/ban',
+  authRequired,
+  requireChatAdminPermission('members.moderate'),
+  banChatMemberCtrl
+);
+router.post(
+  '/:id/members/:userId/unban',
+  authRequired,
+  requireChatAdminPermission('members.moderate'),
+  unbanChatMemberCtrl
+);
+router.get(
+  '/:id/members/:userId/restrictions',
+  authRequired,
+  requireChatAdminPermission('members.moderate'),
+  getMemberRestrictionsCtrl
+);
+router.get(
+  '/:id/restrictions',
+  authRequired,
+  requireChatAdminPermission('members.moderate'),
+  listChatRestrictionsCtrl
+);
+
+// ============================================================
+// Чатовые баны и апелляции (тик. 1797749000 п.8, решение 1.3 «Обжаловать»).
+// GET  /api/chats/bans/me — активные чатовые баны пользователя;
+// POST /api/chats/:id/ban-appeal — подать обращение { text };
+// GET  /api/chats/:id/ban-appeal — статус последней апелляции.
+// ============================================================
+router.get('/bans/me', authRequired, getMyChatBansCtrl);
+router.post('/:id/ban-appeal', authRequired, submitChatBanAppealCtrl);
+router.get('/:id/ban-appeal', authRequired, getChatBanAppealStatusCtrl);
 
 export { router };

@@ -477,6 +477,9 @@ export const DEFAULT_CHAT_PERMISSIONS: Record<string, string[]> = {
     'settings.manage',
     'bots.manage',
     'export.manage',
+    // Тик. 1797749000 (ответ 1.1): админ чата по умолчанию может ограничивать
+    // участников; модератор — только если owner выдал право явно.
+    'members.moderate',
   ],
   moderator: ['reactions.manage', 'messages.moderate'],
 };

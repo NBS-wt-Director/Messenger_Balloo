@@ -72,6 +72,18 @@ export const sendMessage = async (req: AuthenticatedRequest, res: Response, next
 
     res.status(201).json(data);
   } catch (error: any) {
+    // Тик. 1797749000: мут/бан участника — 403 с кодом и mutedUntil в теле.
+    if (error?.code === 'CHAT_BANNED' || error?.code === 'CHAT_MUTED') {
+      res.status(403).json({
+        error: 'Forbidden',
+        code: error.code,
+        message: error.message,
+        chatId: error.extra?.chatId,
+        mutedUntil: error.extra?.mutedUntil ?? null,
+        reason: error.extra?.reason ?? null,
+      });
+      return;
+    }
     if (error.message.includes('не являетесь участником')) {
       res.status(403).json({ error: 'Forbidden', message: error.message });
     } else if (error.message.includes('Писать в этот чат могут только')) {

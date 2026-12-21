@@ -34,6 +34,7 @@ import {
 import { ReplyPreview } from '@/components/chat/ReplyPreview';
 import { ReactionPicker } from '@/components/chat/ReactionPicker';
 import { EmptyChatState } from '@/components/chat/EmptyChatState';
+import { ChatBanScreen } from '@/components/chat/ChatBanScreen';
 import { api } from '@/services/api';
 import { replyPrivatelyToMessage } from '@/components/chat/replyPrivately';
 import { useUIStore } from '@/store/uiStore';
@@ -159,6 +160,15 @@ export const ChatViewScreen: React.FC = () => {
    * /api/chats/:id/reactions — эндпоинт отдаёт myPermissions/myRole участника.
    */
   const [canModerate, setCanModerate] = useState(false);
+  /**
+   * Тик. 1797749000 п.8: текущий пользователь заблокирован в этом чате.
+   * Заполняется, когда GET /api/chats/:id вернул 403 CHAT_BANNED: показываем
+   * экран «Вы заблокированы в этом чате» с причиной и кнопкой «Обжаловать».
+   */
+  const [chatBan, setChatBan] = useState<{ reason: string | null } | null>(null);
+  /** Право members.moderate — показывать меню мут/бан в панели участников. */
+  const [canModerateMembers, setCanModerateMembers] = useState(false);
+  const currentUserId = useAuthStore((s: any) => s.user?.id ?? null);
 
   // ── Тик. 1796379696 S3: данные правой панели (требования 1 и 4) ──────────
   // Участники подгружаются при ОТКРЫТИИ панели, а не вместе с чатом: панель
@@ -182,6 +192,9 @@ export const ChatViewScreen: React.FC = () => {
         avatarUrl: m.avatarUrl ?? null,
         role: m.role,
         online: Boolean(m.online),
+        // Тик. 1797749000 п.7: индикатор мута в списке участников.
+        muted: Boolean(m.muted),
+        mutedUntil: m.mutedUntil != null ? Number(m.mutedUntil) : null,
       }));
       // offset=0 — новая страница вместо списка; догрузка — дописать.
       setInfoMembers((prev) => (offset === 0 ? page : [...prev, ...page]));
@@ -311,9 +324,18 @@ export const ChatViewScreen: React.FC = () => {
         // Эндпоинт реакций отдаёт myPermissions участника; для не-участника — 403.
         // typeof-страховка: юнит-тесты мокают api частично (без getChatReactions).
         if (typeof api.getChatReactions === 'function') {
-          api.getChatReactions(chatId)
-            .then((res) => setCanModerate(Boolean(res?.myPermissions?.includes('messages.moderate'))))
-            .catch(() => setCanModerate(false));
+          api
+            .getChatReactions(chatId)
+            .then((res) => {
+              const perms: string[] = res?.myPermissions ?? [];
+              setCanModerate(Boolean(perms.includes('messages.moderate')));
+              // Тик. 1797749000 п.7: мут/бан участника — по members.moderate.
+              setCanModerateMembers(Boolean(perms.includes('members.moderate')));
+            })
+            .catch(() => {
+              setCanModerate(false);
+              setCanModerateMembers(false);
+            });
         }
 
         // Тикет 1795560001: presence собеседника direct-чата из REST (members).
@@ -334,7 +356,14 @@ export const ChatViewScreen: React.FC = () => {
           },
         }));
         setMessages(chatId, messagesWithSender);
-      } catch {
+      } catch (error: any) {
+        // Тик. 1797749000 п.8: чатовый бан — отдельный экран с причиной и
+        // «Обжаловать», а не редирект на /chat.
+        if (error?.code === 'CHAT_BANNED' && error?.status === 403) {
+          setChatBan({ reason: error?.details?.reason ?? null });
+          setIsLoading(false);
+          return;
+        }
         // `chats` из замыкания рендера устаревает: чат мог появиться в сторе
         // строкой выше (addChat) или быть добавленным списком во время этого
         // await. Сверяемся с getState(), иначе первая же ошибка загрузки
@@ -885,6 +914,17 @@ export const ChatViewScreen: React.FC = () => {
     );
   }
 
+  // Тик. 1797749000 п.8: чатовый бан — «Вы заблокированы в этом чате» + «Обжаловать».
+  if (chatBan && chatId) {
+    return (
+      <ChatBanScreen
+        chatId={chatId}
+        reason={chatBan.reason}
+        onBack={() => navigate('/chat')}
+      />
+    );
+  }
+
   return (
     <div
       className="content content--chat"
@@ -1133,6 +1173,45 @@ export const ChatViewScreen: React.FC = () => {
               onMemberClick={(userId) => {
                 const m = infoMembers.find((x) => x.id === userId);
                 if (m?.username) navigate(`/profile/${m.username}`);
+              }}
+              // Тик. 1797749000 п.7: модерация участника (мут/бан) из панели.
+              canModerateMembers={canModerateMembers}
+              currentUserId={currentUserId}
+              onMuteMember={async (userId, duration, reason) => {
+                try {
+                  await api.muteChatMember(chatId!, userId, duration, reason);
+                  useUIStore.getState().showNotice('Участник ограничен в отправке сообщений');
+                  await loadMembersPage(0);
+                } catch (e: any) {
+                  useUIStore.getState().showNotice(e?.message || 'Не удалось выдать мут');
+                }
+              }}
+              onUnmuteMember={async (userId) => {
+                try {
+                  await api.unmuteChatMember(chatId!, userId);
+                  useUIStore.getState().showNotice('Мут снят');
+                  await loadMembersPage(0);
+                } catch (e: any) {
+                  useUIStore.getState().showNotice(e?.message || 'Не удалось снять мут');
+                }
+              }}
+              onBanMember={async (userId, reason) => {
+                try {
+                  await api.banChatMember(chatId!, userId, reason);
+                  useUIStore.getState().showNotice('Участник заблокирован в этом чате');
+                  await loadMembersPage(0);
+                } catch (e: any) {
+                  useUIStore.getState().showNotice(e?.message || 'Не удалось заблокировать');
+                }
+              }}
+              onUnbanMember={async (userId) => {
+                try {
+                  await api.unbanChatMember(chatId!, userId);
+                  useUIStore.getState().showNotice('Участник разблокирован');
+                  await loadMembersPage(0);
+                } catch (e: any) {
+                  useUIStore.getState().showNotice(e?.message || 'Не удалось разблокировать');
+                }
               }}
               onPin={activeChat ? () => useChatStore.getState().pinChat(activeChat.id) : undefined}
               onMute={activeChat ? () => useChatStore.getState().muteChat(activeChat.id) : undefined}

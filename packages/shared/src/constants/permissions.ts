@@ -35,6 +35,11 @@ export const CHAT_ADMIN_MODULES = [
   'settings.manage',
   'bots.manage',
   'export.manage',
+  // Тик. 1797749000 (решение владельца 20.12.2026, ответ 1.1): мут и бан
+  // участника — отдельное модерационное право. `members.manage` — это состав
+  // участников (добавить/исключить/роль), поэтому мут/бан не переиспользуют
+  // его код: owner выдаёт «Модерацию участников» в «Права админов» чата.
+  'members.moderate',
 ] as const;
 
 export type ChatAdminModule = (typeof CHAT_ADMIN_MODULES)[number];
@@ -70,4 +75,6 @@ export const CHAT_ADMIN_MODULE_LABELS: Record<ChatAdminModule, string> = {
   'settings.manage': 'Настройки чата',
   'bots.manage': 'Боты',
   'export.manage': 'Экспорт/импорт',
+  // Тик. 1797749000: мут/бан участника (ответ 1.1).
+  'members.moderate': 'Модерация участников (мут и бан)',
 };

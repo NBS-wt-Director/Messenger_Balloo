@@ -26,12 +26,24 @@ interface ApiOptions extends RequestInit {
 export class ApiError extends Error {
   readonly status?: number;
   readonly transient: boolean;
+  /** Тик. 1797749000: машиночитаемый код ошибки сервера (CHAT_BANNED, CHAT_MUTED…). */
+  readonly code?: string;
+  /** Полное тело ответа об ошибке (reason, mutedUntil и пр.). */
+  readonly details?: Record<string, unknown>;
 
-  constructor(message: string, status?: number, transient = false) {
+  constructor(
+    message: string,
+    status?: number,
+    transient = false,
+    code?: string,
+    details?: Record<string, unknown>
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.transient = transient;
+    this.code = code;
+    this.details = details;
   }
 }
 
@@ -132,7 +144,13 @@ async function request<T>(
     // помечаем transient, иначе авторизованного выбрасывало на /login
     // (тик. 1795343610).
     const transient = response.status === 429 || response.status >= 500;
-    throw new ApiError(error.message || 'API Error', response.status, transient);
+    throw new ApiError(
+      error.message || 'API Error',
+      response.status,
+      transient,
+      typeof error.code === 'string' ? error.code : undefined,
+      error as Record<string, unknown>
+    );
   }
 
   return response.json();
@@ -382,6 +400,39 @@ export const api = {
     request<{ success: boolean }>(`/api/chats/${chatId}/members/${userId}`, {
       method: 'DELETE',
     }),
+
+  // Тик. 1797749000: мут и бан участника чата (ChatMute/ChatBan).
+  // Право members.moderate (owner — всегда). Ответ — актуальное состояние.
+  muteChatMember: (chatId: string, userId: string, duration?: string, reason?: string) =>
+    request<any>(`/api/chats/${chatId}/members/${userId}/mute`, {
+      method: 'POST',
+      data: { duration, reason },
+    }),
+  unmuteChatMember: (chatId: string, userId: string) =>
+    request<any>(`/api/chats/${chatId}/members/${userId}/unmute`, {
+      method: 'POST',
+      data: {},
+    }),
+  banChatMember: (chatId: string, userId: string, reason?: string) =>
+    request<any>(`/api/chats/${chatId}/members/${userId}/ban`, {
+      method: 'POST',
+      data: { reason },
+    }),
+  unbanChatMember: (chatId: string, userId: string) =>
+    request<any>(`/api/chats/${chatId}/members/${userId}/unban`, {
+      method: 'POST',
+      data: {},
+    }),
+  getChatRestrictions: (chatId: string) =>
+    request<any>(`/api/chats/${chatId}/restrictions`),
+  getMyChatBans: () => request<any>('/api/chats/bans/me'),
+  submitChatBanAppeal: (chatId: string, text: string) =>
+    request<any>(`/api/chats/${chatId}/ban-appeal`, {
+      method: 'POST',
+      data: { text },
+    }),
+  getChatBanAppealStatus: (chatId: string) =>
+    request<any>(`/api/chats/${chatId}/ban-appeal`),
 
   joinByInvite: (code: string) =>
     request<any>(`/api/chats/invite/${code}`, {

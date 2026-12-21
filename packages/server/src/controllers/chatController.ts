@@ -157,6 +157,18 @@ export const getChatInfo = async (req: AuthenticatedRequest, res: Response, next
     const data = await getChatInfoService(chatId, userId, membersLimit, membersOffset);
     res.json(data);
   } catch (error: any) {
+    // Тик. 1797749000 п.8: чатовый бан — 403 с причиной (клиент рисует экран
+    // «Вы заблокированы в этом чате» + «Обжаловать»).
+    if (error?.code === 'CHAT_BANNED') {
+      res.status(403).json({
+        error: 'Forbidden',
+        code: 'CHAT_BANNED',
+        message: error.message,
+        reason: error.chatBan?.reason ?? null,
+        createdAt: error.chatBan?.createdAt ?? null,
+      });
+      return;
+    }
     if (error.message === 'Чат не найден') {
       res.status(404).json({ error: 'Not Found', message: error.message });
     } else {

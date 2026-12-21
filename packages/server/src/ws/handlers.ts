@@ -246,7 +246,12 @@ const handleMessageSend = async (
     // 403/404). Здесь тот же смысл отдаётся кодом WS-контракта, а не
     // обезличенным INTERNAL_ERROR из handleWsMessage.
     const message = String(error?.message ?? '');
-    if (message.includes('не являетесь участником')) {
+    // Тик. 1797749000: мут/бан участника чата (ChatMute/ChatBan).
+    if (error?.code === 'CHAT_BANNED') {
+      sendError(ws, 'CHAT_BANNED', message);
+    } else if (error?.code === 'CHAT_MUTED') {
+      sendError(ws, 'CHAT_MUTED_MEMBER', message);
+    } else if (message.includes('не являетесь участником')) {
       sendError(ws, 'NOT_IN_CHAT', message);
     } else if (message.includes('заблокировали уведомления')) {
       sendError(ws, 'CHAT_MUTED', message);
