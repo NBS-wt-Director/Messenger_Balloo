@@ -44,11 +44,14 @@
   (`theme-picker`/`lang-picker` в `@balloo/ui`) применять не к чему;
   примитивы взяты из той же дизайн-системы (`.btn`, `.chip`, `.avatar--*`,
   `.list__item*`).
-- [~] 3. Раздел «Звонки» в админке — в том же проходе, что и `1797841120`
-  (единый layout разделов), здесь только звонки. **Не эта задача** —
-  делает другой исполнитель (в рабочем дереве изменены
-  `packages/web-admin/src/screens/CallsScreen.tsx`, `adminSectionsShared.tsx`,
-  `packages/web-admin/src/styles/`).
+- [x] 3. Раздел «Звонки» в админке — в том же проходе, что и `1797841120`
+  (единый layout разделов), здесь только звонки.
+  Выполнено в проходе `1797841120` (коммит `186f637`):
+  `packages/web-admin/src/screens/CallsScreen.tsx` переведён на общий layout
+  (`SectionHeader`/`FilterBar`/`TableBlock`/`Pagination` из
+  `adminSectionsShared.tsx`) и классы `styles/admin.css`; проверка —
+  `pnpm --filter @balloo/web-admin exec tsc --noEmit` exit 0, тесты
+  7 файлов / 48 passed, build exit 0.
 - [x] 4. Проверка: `tsc --noEmit` → тесты web → `vite build`.
   Доказательство (21.12.2026, полный прогон после всех правок):
   `pnpm --filter @balloo/web exec tsc --noEmit` → `TSC_EXIT=0`;
