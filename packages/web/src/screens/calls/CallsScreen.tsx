@@ -1,7 +1,10 @@
 // Calls Screen — история звонков с цветопиктограммами статуса
-// Макет: mockups/balloo-su/calls.html
+// Макет: mockups/balloo-su/calls.html (desktop/mobile — mockups/desktop/calls-history.html,
+// mockups/mobile/calls-history.html)
 // Функция: 0_01_08 — Звонки
-// Тикет: 1792137287
+// Тикеты: 1792137287, 1795683301 (U5), 1797841140 (соответствие дизайн-концепции:
+// классы .page-title/.page-subtitle/.list__item*/.chip--pictogram/.empty-state*
+// вместо инлайн-стилей, длительность H:MM:SS и «Вчера»/«15.07» в подзаголовке)
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -26,35 +29,61 @@ interface CallItem {
   date: string;
 }
 
+// --- Helpers ---
+
+/** Длительность в формате макета H:MM:SS (calls.html: «0:45:23», «0:00:30»). */
+function formatDuration(durationSec: number): string {
+  const h = Math.floor(durationSec / 3600);
+  const m = Math.floor((durationSec % 3600) / 60);
+  const s = durationSec % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+/** Время/дата в подзаголовке: сегодня — «12:30», вчера — «Вчера», иначе «15.07». */
+function formatWhen(startDate: Date | null): string {
+  if (!startDate) return '--:--';
+  const now = new Date();
+  if (isSameDay(startDate, now)) {
+    return startDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (isSameDay(startDate, yesterday)) return 'Вчера';
+  return startDate.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+}
+
 // --- StatusPictogram ---
 
 /**
- * Цветопиктограмма статуса звонка:
- * - зелёный круг ✓ — принятый / исходящий
- * - красный круг ✕ — пропущенный
- * Текстовых чипов нет — только пиктограмма.
+ * Цветопиктограмма статуса звонка (макет calls.html):
+ * - внешний .chip .chip--accent/--danger .chip--pictogram;
+ * - внутри круг 20×20 с ✓ (принятый/исходящий) или ✕ (пропущенный).
+ * Текстовых чипов нет — только пиктограмма; цвета — из CSS-переменных темы.
  */
-function StatusPictogram({ status }: { status: 'accepted' | 'missed' }) {
-  const isAccepted = status === 'accepted';
+function StatusPictogram({ call }: { call: CallItem }) {
+  const isAccepted = call.status === 'accepted';
+  const title =
+    call.direction === 'missed'
+      ? 'Пропущенный'
+      : call.direction === 'incoming'
+        ? 'Принятый'
+        : 'Исходящий';
   return (
     <span
-      className="chip chip--pictogram"
-      title={isAccepted ? 'Принятый' : 'Пропущенный'}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 20,
-        height: 20,
-        backgroundColor: isAccepted ? 'var(--accent, #2db84d)' : '#e74c3c',
-        borderRadius: '50%',
-        color: '#fff',
-        fontSize: 12,
-        fontWeight: 900,
-        flexShrink: 0,
-      }}
+      className={`chip ${isAccepted ? 'chip--accent' : 'chip--danger'} chip--pictogram`}
+      title={title}
     >
-      {isAccepted ? '✓' : '✕'}
+      <span className="chip__pictogram" aria-hidden="true">
+        {isAccepted ? '✓' : '✕'}
+      </span>
     </span>
   );
 }
@@ -71,40 +100,29 @@ function CallRow({ call }: { call: CallItem }) {
     call.direction === 'missed' ? 'Пропущенный' : call.direction === 'incoming' ? 'Принятый' : 'Исходящий';
 
   return (
-    <div className="list__item" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      {/* Avatar */}
-      <div
-        className="avatar avatar--sm avatar--bordered"
-        style={{
-          clipPath: 'var(--octagon-clip)',
-          flexShrink: 0,
-        }}
-      >
-        {call.chatAvatar ? (
-          <img
-            src={call.chatAvatar}
-            alt={call.chatName}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-        ) : (
-          <div className="avatar__inner">
+    <div className="list__item">
+      {/* Аватар-октагон (sm, двойная рамка) — как в макете */}
+      <div className="avatar avatar--sm avatar--bordered avatar--ctx-contact">
+        <div className="avatar__inner">
+          {call.chatAvatar ? (
+            <img src={call.chatAvatar} alt={call.chatName} />
+          ) : (
             <span>{call.chatInitials}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Info */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div className="list__item-title" style={{ fontSize: 14, marginBottom: 2 }}>
-          {call.chatName}
-        </div>
-        <div className="list__item-subtitle" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-          {typeLabel}{groupLabel} • {directionLabel} • {call.startTime} • {call.duration}
+          )}
         </div>
       </div>
 
-      {/* Status pictogram */}
-      <StatusPictogram status={call.status} />
+      {/* Имя + подзаголовок: тип • направление • время/дата • длительность */}
+      <div className="list__item-body">
+        <div className="list__item-title">{call.chatName}</div>
+        <div className="list__item-subtitle">
+          {typeLabel}
+          {groupLabel} • {directionLabel} • {call.startTime} • {call.duration}
+        </div>
+      </div>
+
+      {/* Цветопиктограмма статуса */}
+      <StatusPictogram call={call} />
     </div>
   );
 }
@@ -119,20 +137,22 @@ function FilterButtons({
   onFilterChange: (f: string) => void;
 }) {
   return (
-    <div className="flex gap-2 mb-4" style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+    <div className="calls-filters">
       <button
-        className={`btn ${filter === 'audio' ? 'btn--primary' : 'btn--secondary'}`}
+        type="button"
+        className={`btn btn--icon ${filter === 'audio' ? 'btn--primary' : 'btn--secondary'}`}
         onClick={() => onFilterChange(filter === 'audio' ? '' : 'audio')}
-        style={{ padding: '8px 16px', fontSize: 18 }}
         title="Только аудио"
+        aria-pressed={filter === 'audio'}
       >
         📞
       </button>
       <button
-        className={`btn ${filter === 'video' ? 'btn--primary' : 'btn--secondary'}`}
+        type="button"
+        className={`btn btn--icon ${filter === 'video' ? 'btn--primary' : 'btn--secondary'}`}
         onClick={() => onFilterChange(filter === 'video' ? '' : 'video')}
-        style={{ padding: '8px 16px', fontSize: 18 }}
         title="Только видео"
+        aria-pressed={filter === 'video'}
       >
         📹
       </button>
@@ -184,10 +204,8 @@ function CallsScreen() {
           type: item.callType === 'video' ? 'video' : 'audio',
           direction,
           status: item.status === 'missed' ? 'missed' : 'accepted',
-          duration: `${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}`,
-          startTime: startDate
-            ? startDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-            : '--:--',
+          duration: formatDuration(durationSec),
+          startTime: formatWhen(startDate),
           date: startDate ? startDate.toLocaleDateString('ru-RU') : '',
         };
       });
@@ -205,16 +223,12 @@ function CallsScreen() {
 
   return (
     <div className="page-container">
-      {/* Page header */}
-      <h1 className="page-title" style={{ margin: 0, marginBottom: 4 }}>
-        Звонки
-      </h1>
-      <p className="page-subtitle" style={{ margin: 0, marginBottom: 16, color: 'var(--text-secondary)' }}>
-        История всех звонков
-      </p>
+      {/* Заголовок и подзаголовок — как в макете calls.html */}
+      <h1 className="page-title">Звонки</h1>
+      <p className="page-subtitle">История всех звонков</p>
 
       {/* Действия экрана: звонок, «Что это?», проверка оборудования (тик. 1795683301) */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+      <div className="calls-actions">
         <button type="button" className="btn btn--primary btn--sm" onClick={() => setStartOpen(true)}>
           📞 Позвонить
         </button>
@@ -226,47 +240,42 @@ function CallsScreen() {
         </button>
       </div>
 
-      {/* Filter buttons */}
+      {/* Фильтр истории: 📞 аудио / 📹 видео (иконки-кнопки макета) */}
       <FilterButtons filter={filter} onFilterChange={(f) => { setFilter(f); setPage(1); }} />
 
-      {/* Call list */}
+      {/* Список звонков */}
       {loading ? (
-        <div className="text-muted" style={{ padding: 24, textAlign: 'center' }}>
-          Загрузка звонков...
+        <div className="empty-state empty-state--centered">
+          <p className="text-muted">Загрузка звонков...</p>
         </div>
       ) : error ? (
-        <div className="text-muted" style={{ padding: 24, textAlign: 'center' }}>
-          Не удалось загрузить звонки
+        <div className="empty-state empty-state--centered empty-state--error" role="alert">
+          <div className="empty-state__animation" aria-hidden="true">⚠️</div>
+          <h2 className="empty-state__title">Не удалось загрузить звонки</h2>
+          <p className="empty-state__subtitle">
+            Проверьте соединение и попробуйте ещё раз.
+          </p>
+          <div className="empty-state__actions">
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => loadCalls(page, filter)}
+            >
+              Повторить
+            </button>
+          </div>
         </div>
       ) : calls.length === 0 ? (
         // Пустое состояние (U5, тик. 1795683301): объяснение + призыв к действию,
-        // а не сухая строка «нет данных».
-        <div
-          style={{
-            padding: '32px 24px',
-            textAlign: 'center',
-            border: '1px dashed var(--border-color)',
-          }}
-        >
-          <div style={{ fontSize: 44, lineHeight: 1, marginBottom: 12 }} aria-hidden="true">📞</div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, marginBottom: 8 }}>
-            Здесь пока пусто — ни одного звонка
-          </h2>
-          <p
-            style={{
-              margin: 0,
-              marginBottom: 16,
-              color: 'var(--text-secondary)',
-              fontSize: 14,
-              lineHeight: 1.6,
-              maxWidth: 520,
-              marginInline: 'auto',
-            }}
-          >
+        // а не сухая строка «нет данных». Оформлено классами .empty-state*.
+        <div className="empty-state empty-state--centered">
+          <div className="empty-state__animation" aria-hidden="true">📞</div>
+          <h2 className="empty-state__title">Здесь пока пусто — ни одного звонка</h2>
+          <p className="empty-state__subtitle">
             Как только вы позвоните или вам позвонят, разговор появится в этом списке —
             с длительностью, датой и статусом. Ничего не потеряется.
           </p>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <div className="empty-state__actions">
             <button type="button" className="btn btn--primary" onClick={() => setStartOpen(true)}>
               📞 Позвонить
             </button>
@@ -279,7 +288,7 @@ function CallsScreen() {
           </div>
         </div>
       ) : (
-        <div className="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="list">
           {calls.map((call) => (
             <CallRow key={call.id} call={call} />
           ))}

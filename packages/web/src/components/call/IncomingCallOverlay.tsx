@@ -98,87 +98,36 @@ export function IncomingCallOverlay() {
       role="dialog"
       aria-modal="true"
       aria-label="Входящий звонок"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 3000,
-        background: 'rgba(0,0,0,0.75)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-      }}
+      className="incoming-call"
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 400,
-          background: 'var(--bg-primary, #1c1c24)',
-          border: '1px solid var(--border-strong, var(--border-color, #333))',
-          boxShadow: 'var(--shadow, 0 8px 32px rgba(0,0,0,0.5))',
-          padding: 32,
-          textAlign: 'center',
-          color: 'var(--text-primary, #fff)',
-        }}
-      >
+      <div className="incoming-call__dialog">
         <div
           aria-hidden="true"
-          style={{
-            width: 88,
-            height: 88,
-            margin: '0 auto 16px',
-            borderRadius: '50%',
-            background: 'var(--bg-tertiary, #2a2a35)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 36,
-            fontWeight: 700,
-          }}
+          className="avatar avatar--lg avatar--bordered avatar--ctx-contact incoming-call__avatar"
         >
-          {incoming.callerName[0]?.toUpperCase() ?? '?'}
+          <div className="avatar__inner">
+            <span>{incoming.callerName[0]?.toUpperCase() ?? '?'}</span>
+          </div>
         </div>
 
-        <h2 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 4px' }}>
-          {incoming.callerName}
-        </h2>
-        <p style={{ margin: '0 0 4px', color: 'var(--text-secondary, #aaa)', fontSize: 14 }}>
+        <h2 className="incoming-call__name">{incoming.callerName}</h2>
+        <p className="incoming-call__type">
           {incoming.callType === 'video' ? '📹 Входящий видеозвонок' : '📞 Входящий звонок'}
         </p>
-        <p style={{ margin: '0 0 24px', color: 'var(--text-muted, #888)', fontSize: 13 }}>
-          {formatTime(seconds)}
-        </p>
+        <p className="incoming-call__timer">{formatTime(seconds)}</p>
 
-        <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
+        <div className="incoming-call__actions">
           <button
             type="button"
+            className="btn btn--danger btn--lg"
             onClick={handleDecline}
-            style={{
-              width: 120,
-              padding: '12px 0',
-              background: '#e74c3c',
-              color: '#fff',
-              border: 'none',
-              fontSize: 15,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
           >
             Отклонить
           </button>
           <button
             type="button"
+            className="btn btn--primary btn--lg"
             onClick={handleAnswer}
-            style={{
-              width: 120,
-              padding: '12px 0',
-              background: '#2db84d',
-              color: '#fff',
-              border: 'none',
-              fontSize: 15,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
           >
             Ответить
           </button>

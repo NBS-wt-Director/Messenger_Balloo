@@ -780,3 +780,426 @@
   gap: 8px;
   justify-content: flex-end;
 }
+
+/* ============================================================
+   Звонки (тик. 1797841140)
+   Порт из mockups/assets/common.css (источник правды): .call-overlay*,
+   .call-participant*, .call-control*, .page-title/.page-subtitle,
+   .empty-state*, .chip--pictogram. Экраны звонков раньше рисовали разметку
+   классами, которых в CSS не было вовсе (.call-overlay/.call-header/
+   .call-participant/*) — экран выглядел «расползшейся» разметкой; цвета
+   теперь только через переменные тем (--bg-*, --text-*, --accent,
+   --danger, --border-*), инлайн-стилей в компонентах нет.
+   ============================================================ */
+
+/* ---------- Page headings (mockups/assets/common.css:1660-1671) ----------
+   Классы использовались экранами (CallsScreen, Invites, Bots, features…),
+   но в web не были определены — заголовок рендерился дефолтным h1. */
+.page-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0 0 16px;
+}
+
+.page-subtitle {
+  font-size: 16px;
+  color: var(--text-secondary);
+  margin: 0 0 32px;
+}
+
+/* Mobile (mockups/mobile/calls-history.html:16px/20px/13px) */
+@media (max-width: 768px) {
+  .page-title {
+    font-size: 20px;
+    margin-bottom: 4px;
+  }
+
+  .page-subtitle {
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+}
+
+/* ---------- Empty state / error ----------
+   Порт .empty-state из design-системы узлов (web-download, web-history)
+   плюс подэлементы, которыми пользуются экраны web (blog-landing, contacts,
+   calls). Пустое состояние списка звонков — по макету calls.html
+   (требование U5, тик. 1795683301): объяснение + призыв к действию. */
+.empty-state {
+  padding: 24px;
+  border: 1px dashed var(--border-color);
+  line-height: 1.6;
+}
+
+.empty-state--centered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 24px;
+}
+
+.empty-state__animation {
+  font-size: 44px;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.empty-state__title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 8px;
+}
+
+.empty-state__subtitle {
+  max-width: 520px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin: 0 0 16px;
+}
+
+.empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Ошибка загрузки — тот же блок, но рамка/фон danger. */
+.empty-state--error {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
+
+/* ---------- Chip: цветопиктограмма статуса звонка ----------
+   mockups/balloo-su/calls.html: внешний .chip chip--accent/--danger
+   chip--pictogram, внутри — круг 20×20 с ✓/✕ (обновление 16.10.2026,
+   приёмка 1.1.14: текст «Принят»/«Пропущен» заменён пиктограммой).
+   Цвет берётся из темы: --accent (принят/исходящий) / --danger (пропущен). */
+.chip__pictogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.chip--danger .chip__pictogram {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* ---------- Экран «Звонки»: панель действий и фильтры ---------- */
+.calls-actions,
+.calls-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* Иконки-кнопки 📞/📹 (mockups/balloo-su/calls.html: .btn btn--icon) */
+.calls-actions .btn--icon,
+.calls-filters .btn--icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* ---------- Активный звонок (mockups/balloo-su/active-call.html) ----------
+   .call-overlay в макете position:fixed (страница-оверлей); в web экран
+   рендерится внутри PageChrome, поэтому оверлей растягивается на всю
+   контентную область (flex:1) — как в самом макете там же, где он лежит
+   под шапкой (active-call.html:25: position:relative;z-index:1;flex:1). */
+.call-overlay {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  z-index: 1;
+}
+
+.call-overlay__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.call-overlay__peer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.call-overlay__peer-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.call-overlay__timer {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.call-overlay__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Говорящий: основная область экрана (flex:1) */
+.call-main-speaker {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  position: relative;
+}
+
+.call-participant {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.call-participant__video {
+  width: min(480px, 60vw);
+  height: min(360px, 55vh);
+  background: var(--bg-tertiary);
+  border: 2px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Speaking indicator — accent border-glow (active-call.md «Дизайн-требования») */
+.call-participant__video--speaking {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px var(--accent);
+}
+
+.call-participant__video-el {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.call-participant__info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.call-participant__name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.call-participant__speaking {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* Своё видео малым окном (picture-in-picture) */
+.call-pip {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 180px;
+  height: 135px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.call-pip__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+/* Controls: октагон-кнопки внизу (mockups/assets/common.css:1422-1446) */
+.call-overlay__controls {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-shrink: 0;
+  padding: 24px;
+  border-top: 1px solid var(--border-color);
+}
+
+.call-control {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  clip-path: var(--octagon-clip);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s, opacity 0.15s;
+}
+
+.call-control:hover {
+  transform: scale(1.08);
+}
+
+.call-control--mute,
+.call-control--video,
+.call-control--screen,
+.call-control--hold {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.call-control--hangup {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* Активное состояние (mute/video/screen/hold включены) — mockups/mobile/
+   calls-history.html: toggle класса + opacity 0.5 */
+.call-control--active {
+  opacity: 0.55;
+}
+
+.call-control:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Входящий звонок (тик. 1797603503) ----------
+   Отдельного макета нет — оверлей собран на примитивах дизайн-системы:
+   glassmorphism-окно (.card/.auth-card), аватар-октагон, кнопки .btn. */
+.incoming-call {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--bg-overlay);
+}
+
+.incoming-call__dialog {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  text-align: center;
+  color: var(--text-primary);
+  background: var(--bg-glass);
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-glass);
+}
+
+.incoming-call__avatar {
+  margin: 0 auto 16px;
+}
+
+.incoming-call__name {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 4px;
+  color: var(--text-primary);
+}
+
+.incoming-call__type {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0 0 4px;
+}
+
+.incoming-call__timer {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0 0 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.incoming-call__actions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+
+.incoming-call__actions .btn {
+  min-width: 120px;
+}
+
+@media (max-width: 480px) {
+  .call-overlay__header {
+    padding: 12px 16px;
+  }
+
+  .call-main-speaker {
+    padding: 16px;
+  }
+
+  .call-participant__video {
+    width: 100%;
+    height: min(320px, 45vh);
+  }
+
+  .call-pip {
+    right: 8px;
+    bottom: 8px;
+    width: 120px;
+    height: 90px;
+  }
+
+  .call-overlay__controls {
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .call-control {
+    width: 48px;
+    height: 48px;
+    font-size: 18px;
+  }
+
+  .incoming-call__dialog {
+    padding: 24px 16px;
+  }
+
+  .incoming-call__actions {
+    flex-direction: column;
+  }
+}

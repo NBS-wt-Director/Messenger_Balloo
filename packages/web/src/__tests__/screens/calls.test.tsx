@@ -5,6 +5,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const getCallHistory = vi.fn();
 
@@ -140,5 +142,66 @@ describe('CallsScreen', () => {
     await waitFor(() =>
       expect(screen.getByText(/Не удалось загрузить звонки/)).toBeInTheDocument(),
     );
+  });
+
+  // --- Тик. 1797841140: соответствие макету calls.html и дизайн-системе ---
+
+  it('элемент списка — классы макета (list__item-body, avatar-октагон, chip--pictogram)', async () => {
+    getCallHistory.mockResolvedValue(CALLS);
+    const { container } = renderScreen();
+
+    await waitFor(() => expect(screen.getByText('Мария Андреева')).toBeInTheDocument());
+
+    expect(container.querySelector('.list__item .list__item-body')).not.toBeNull();
+    expect(
+      container.querySelector('.list__item .avatar--sm.avatar--bordered.avatar--ctx-contact'),
+    ).not.toBeNull();
+    expect(container.querySelectorAll('.chip--pictogram').length).toBe(2);
+    expect(container.querySelectorAll('.chip__pictogram').length).toBe(2);
+    // Инлайн-стилей в разметке экрана нет — оформление классами/переменными темы
+    expect(container.querySelectorAll('.page-container [style]').length).toBe(0);
+  });
+
+  it('подзаголовок: тип • направление • время/дата • длительность H:MM:SS', async () => {
+    getCallHistory.mockResolvedValue(CALLS);
+    renderScreen();
+
+    await waitFor(() => expect(screen.getByText('Мария Андреева')).toBeInTheDocument());
+
+    expect(screen.getByText(/📹 Видео • Принятый • .+ • 0:00:45/)).toBeInTheDocument();
+    expect(screen.getByText(/📹 Видео • Пропущенный • .+ • 0:00:00/)).toBeInTheDocument();
+  });
+
+  it('ошибка загрузки: блок .empty-state--error и кнопка «Повторить»', async () => {
+    getCallHistory.mockRejectedValue(new Error('network'));
+    const { container } = renderScreen();
+
+    await waitFor(() =>
+      expect(screen.getByText(/Не удалось загрузить звонки/)).toBeInTheDocument(),
+    );
+
+    expect(container.querySelector('.empty-state--error')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Повторить' })).toBeInTheDocument();
+  });
+
+  it('классы звонков определены в CSS дизайн-системы (design-system.css)', () => {
+    // jsdom не применяет CSS-файлы — контракт проверяем по исходнику.
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/design-system.css'), 'utf8');
+    const required = [
+      '.page-title {',
+      '.page-subtitle {',
+      '.empty-state {',
+      '.empty-state__title {',
+      '.chip__pictogram {',
+      '.call-overlay {',
+      '.call-overlay__header {',
+      '.call-overlay__controls {',
+      '.call-participant__video--speaking {',
+      '.call-control--hangup {',
+      '.incoming-call__dialog {',
+    ];
+    for (const selector of required) {
+      expect(css).toContain(selector);
+    }
   });
 });

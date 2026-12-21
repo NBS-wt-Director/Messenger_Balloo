@@ -1,5 +1,9 @@
 // ActiveCall Screen — экран звонка 1-на-1 (тик. 1797603501 п.4)
-// Макет: mockups/balloo-su/active-call.html (классы call-* сохранены)
+// Макет: mockups/balloo-su/active-call.html — классы дизайн-системы звонков
+// (.call-overlay__header, .call-main-speaker, .call-participant__video[--speaking],
+// .call-overlay__controls, .call-control--mute/--video/--screen/--hold/--hangup)
+// описаны в packages/web/src/styles/design-system.css (тик. 1797841140: раньше
+// разметка использовала классы, которых в CSS не было вовсе).
 //
 // Реальный WebRTC-звонок: статусы по ответу 39 («Вызов…», «Идёт звонок»,
 // «Нет ответа», «Абонент отклонил», «Звонящий отменил», «Абонент не в сети»,
@@ -152,9 +156,11 @@ export default function ActiveCallScreen() {
   }, []);
 
   const formatTime = (s: number) => {
-    const mins = Math.floor(s / 60);
+    const hrs = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
     const secs = s % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    const mmss = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    return hrs > 0 ? `${hrs}:${mmss}` : mmss;
   };
 
   const isOngoing = active?.status === 'ongoing';
@@ -163,28 +169,37 @@ export default function ActiveCallScreen() {
   const statusText = active
     ? active.statusMessage || callStatusText(active.status)
     : 'Соединение…';
+  const callTitle = `${active?.callType === 'video' ? 'Видеозвонок' : 'Звонок'} — ${peerName}`;
 
   return (
-    <PageChrome title="Звонок">
+    <PageChrome title={callTitle}>
       <div className="call-overlay">
-        {/* Header */}
-        <div className="call-header">
-          <div className="call-header__left">
-            <div className="call-header__group-avatar">{peerName[0]?.toUpperCase() ?? '?'}</div>
-            <span className="call-header__title">
-              {active?.callType === 'video' ? 'Видеозвонок' : 'Звонок'} — {peerName}
-            </span>
+        {/* Header: аватар-октагон, имя, таймер/статус, чипы, «Завершить» */}
+        <div className="call-overlay__header">
+          <div className="call-overlay__peer">
+            <div className="avatar avatar--sm avatar--bordered avatar--status-busy avatar--ctx-contact">
+              <div className="avatar__inner">
+                <span>{peerName[0]?.toUpperCase() ?? '?'}</span>
+              </div>
+            </div>
+            <div>
+              <div className="call-overlay__peer-name">{peerName}</div>
+              {isOngoing ? (
+                <span className="call-overlay__timer">{formatTime(seconds)}</span>
+              ) : (
+                <span className="call-participant__speaking">{statusText}</span>
+              )}
+            </div>
           </div>
-          <div className="call-header__center">
-            {isOngoing ? (
-              <span className="call-header__timer">{formatTime(seconds)}</span>
-            ) : (
-              <span className="chip">{statusText}</span>
+          <div className="call-overlay__actions">
+            {isOngoing && active?.statusMessage && (
+              <span className="chip chip--warning">⚠ {active.statusMessage}</span>
             )}
-          </div>
-          <div className="call-header__right">
+            <span className="chip">
+              {active?.callType === 'video' ? '📹 Видео' : '📞 Аудио'}
+            </span>
             {!isTerminal && (
-              <button className="btn btn--danger btn--sm" onClick={endCall}>
+              <button type="button" className="btn btn--tertiary" onClick={endCall}>
                 {active?.direction === 'outgoing' && active.status === 'ringing'
                   ? 'Отменить'
                   : 'Завершить'}
@@ -193,21 +208,29 @@ export default function ActiveCallScreen() {
           </div>
         </div>
 
-        {/* Видео: удалённый поток крупно, локальный — малым окном */}
+        {/* Говорящий: удалённый поток крупно (flex:1), локальный — PiP-окном */}
         <div className="call-main-speaker">
           <div className="call-participant">
-            {remoteStream || active?.callType === 'video' ? (
-              <video
-                ref={remoteVideoRef}
-                autoPlay
-                playsInline
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
-            ) : (
-              <div className="call-participant__avatar-lg">
-                <span>{peerName[0]?.toUpperCase() ?? '?'}</span>
-              </div>
-            )}
+            <div
+              className={`call-participant__video ${
+                isOngoing && peerSpeaking ? 'call-participant__video--speaking' : ''
+              }`}
+            >
+              {remoteStream || active?.callType === 'video' ? (
+                <video
+                  ref={remoteVideoRef}
+                  autoPlay
+                  playsInline
+                  className="call-participant__video-el"
+                />
+              ) : (
+                <div className="avatar avatar--xl avatar--bordered avatar--ctx-contact">
+                  <div className="avatar__inner">
+                    <span>{peerName[0]?.toUpperCase() ?? '?'}</span>
+                  </div>
+                </div>
+              )}
+            </div>
             <div className="call-participant__info">
               <span className="call-participant__name">{peerName}</span>
               {isOngoing && peerSpeaking && (
@@ -216,10 +239,7 @@ export default function ActiveCallScreen() {
               {isOngoing && peerHold && (
                 <span className="call-participant__speaking">⏸ Абонент на паузе</span>
               )}
-              {!isOngoing && !isTerminal && (
-                <span className="call-participant__speaking">{statusText}</span>
-              )}
-              {isTerminal && (
+              {!isOngoing && (
                 <span className="call-participant__speaking">{statusText}</span>
               )}
             </div>
@@ -227,65 +247,67 @@ export default function ActiveCallScreen() {
 
           {/* Локальное видео (picture-in-picture) */}
           {active?.callType === 'video' && localStream && (
-            <div
-              style={{
-                position: 'absolute',
-                right: 16,
-                bottom: 96,
-                width: 180,
-                height: 135,
-                border: '1px solid var(--border-color)',
-                background: '#000',
-                overflow: 'hidden',
-              }}
-            >
+            <div className="call-pip">
               <video
                 ref={localVideoRef}
                 autoPlay
                 playsInline
                 muted
-                style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
+                className="call-pip__video"
               />
             </div>
           )}
         </div>
 
-        {/* Controls */}
-        <div className="call-controls">
+        {/* Controls: октагон-кнопки внизу (mute/video/screen/hold/hangup) */}
+        <div className="call-overlay__controls">
           <button
-            className={`call-control ${muted ? 'call-control--active' : ''}`}
+            type="button"
+            className={`call-control call-control--mute ${muted ? 'call-control--active' : ''}`}
             onClick={toggleMute}
             title={muted ? 'Включить микрофон' : 'Выключить микрофон'}
+            aria-pressed={muted}
           >
             {muted ? '🔇' : '🎤'}
           </button>
           {active?.callType === 'video' && (
             <button
-              className={`call-control ${!videoOn ? 'call-control--active' : ''}`}
+              type="button"
+              className={`call-control call-control--video ${
+                !videoOn ? 'call-control--active' : ''
+              }`}
               onClick={toggleVideo}
               title={videoOn ? 'Выключить камеру' : 'Включить камеру'}
+              aria-pressed={!videoOn}
             >
               {videoOn ? '📹' : '📷'}
             </button>
           )}
           {/* Тик. 1797603505 п.1: демонстрация экрана */}
           <button
-            className={`call-control ${screenSharing ? 'call-control--active' : ''}`}
+            type="button"
+            className={`call-control call-control--screen ${
+              screenSharing ? 'call-control--active' : ''
+            }`}
             onClick={onToggleScreenShare}
             title={screenSharing ? 'Остановить демонстрацию' : 'Демонстрация экрана'}
+            aria-pressed={screenSharing}
           >
             🖥
           </button>
           {/* Тик. 1797603505 п.5: пауза звонка */}
           <button
-            className={`call-control ${hold ? 'call-control--active' : ''}`}
+            type="button"
+            className={`call-control call-control--hold ${hold ? 'call-control--active' : ''}`}
             onClick={onToggleHold}
             title={hold ? 'Снять с паузы' : 'Пауза (вторая сторона не слышит/не видит)'}
+            aria-pressed={hold}
           >
             {hold ? '▶️' : '⏸'}
           </button>
           <button
-            className="call-control call-control--danger"
+            type="button"
+            className="call-control call-control--hangup"
             onClick={endCall}
             title="Завершить звонок"
           >
