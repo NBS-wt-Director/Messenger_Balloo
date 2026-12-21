@@ -144,6 +144,10 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const user = useSessionStore((s) => s.user);
   const clearSession = useSessionStore((s) => s.logout);
+  // Тик. 1797841100: перечитать /api/users/me без выхода из аккаунта — снимает
+  // класс «роль/права выдали, а панель видит старую сессию до перезагрузки».
+  const loadSession = useSessionStore((s) => s.loadSession);
+  const sessionStatus = useSessionStore((s) => s.status);
 
   // Доступ проверяет AdminGuard (обёртка в App.tsx). Дублировать проверку
   // здесь не нужно: прежний navigate('/login') вёл на несуществующий маршрут
@@ -359,6 +363,28 @@ export function AdminLayout() {
               {user?.role === 'superadmin' ? '👑 Суперадминистратор' : '🛡️ Администратор'}
             </div>
           </div>
+          <button
+            data-testid="refresh-session"
+            onClick={() => {
+              // Тик. 1797841100: force=true — повторный GET /api/users/me,
+              // даже если сессия уже загружена (иначе loadSession ничего не делает).
+              loadSession(true).catch(() => {});
+            }}
+            disabled={sessionStatus === 'loading'}
+            title="Обновить сессию"
+            aria-label="Обновить сессию"
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: sessionStatus === 'loading' ? 'default' : 'pointer',
+              fontSize: 14,
+              color: 'var(--text-muted)',
+              padding: 4,
+              opacity: sessionStatus === 'loading' ? 0.5 : 1,
+            }}
+          >
+            🔄
+          </button>
           <button
             onClick={() => {
               // Тик. 1795888510: выход чистит cookie основного домена
