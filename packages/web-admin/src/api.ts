@@ -70,6 +70,19 @@ async function request<T>(
   return response.json();
 }
 
+/**
+ * Тик. 1797932025: принудительно перевыпустить cookie сессии
+ * (access + refresh). Нужно после выдачи роли в БД: старые токены выпускались
+ * без поля role, серверный refreshTokens теперь берёт роль из БД.
+ */
+export async function refreshSessionCookies(): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/api/auth/refresh-cookie`, {
+    method: 'POST',
+    credentials: 'include',
+  }).catch(() => null);
+  return !!res?.ok;
+}
+
 /** Пользователь в ответе /api/users/me — только нужные админке поля. */
 export interface AdminUser {
   id: string;

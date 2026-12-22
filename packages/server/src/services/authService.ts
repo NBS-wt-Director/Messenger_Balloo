@@ -311,7 +311,10 @@ export const register = async (input: RegisterInput) => {
     },
   });
 
-  const tokens = await generateTokens(user.id, user.email!, user.username || undefined);
+  // Тик. 1797932025: роль в JWT обязательна — adminOnly/superadminOnly и
+  // hasAdminPermission читают её из токена. Без role админка получала 403
+  // «Доступ разрешён только администраторам» у любого пользователя.
+  const tokens = await generateTokens(user.id, user.email!, user.username || undefined, user.role);
 
   // Отправка welcome-письма (не блокирует регистрацию)
   const username = input.username || user.email!.split('@')[0];
@@ -447,7 +450,10 @@ export const login = async (input: LoginInput) => {
     createdDeviceId = device.id;
   }
 
-  const tokens = await generateTokens(user.id, user.email!, user.username || undefined);
+  // Тик. 1797932025: роль в JWT обязательна — adminOnly/superadminOnly и
+  // hasAdminPermission читают её из токена. Без role админка получала 403
+  // «Доступ разрешён только администраторам» у любого пользователя.
+  const tokens = await generateTokens(user.id, user.email!, user.username || undefined, user.role);
 
   return {
     user: {
@@ -537,7 +543,10 @@ export const verify2FA = async (input: Verify2FAInput) => {
     createdDeviceId = device.id;
   }
 
-  const tokens = await generateTokens(user.id, user.email!, user.username || undefined);
+  // Тик. 1797932025: роль в JWT обязательна — adminOnly/superadminOnly и
+  // hasAdminPermission читают её из токена. Без role админка получала 403
+  // «Доступ разрешён только администраторам» у любого пользователя.
+  const tokens = await generateTokens(user.id, user.email!, user.username || undefined, user.role);
 
   return {
     user: {
@@ -662,7 +671,9 @@ export const refreshTokens = async (refreshToken: string) => {
   }
 
   const rotFamilyId = decoded.familyId as string | undefined;
-  return generateTokens(user.id, user.email!, user.username || undefined, decoded.role as string | undefined, rotFamilyId);
+  // Тик. 1797932025: роль берём из БД (актуальную), а не из старого токена —
+  // иначе выданная роль не попадала в новую сессию.
+  return generateTokens(user.id, user.email!, user.username || undefined, user.role, rotFamilyId);
 };
 
 // ============================================================
@@ -1369,7 +1380,10 @@ export const oauthLogin = async (input: OAuthLoginInput) => {
     });
   }
 
-  const tokens = await generateTokens(user.id, user.email!, user.username || undefined);
+  // Тик. 1797932025: роль в JWT обязательна — adminOnly/superadminOnly и
+  // hasAdminPermission читают её из токена. Без role админка получала 403
+  // «Доступ разрешён только администраторам» у любого пользователя.
+  const tokens = await generateTokens(user.id, user.email!, user.username || undefined, user.role);
 
   // Авто-вступление в новостной канал (идемпотентно, fail-safe)
   joinNewsChannel(user.id);

@@ -115,8 +115,15 @@ export function UsersScreen() {
         status: statusFilter || undefined,
       });
       // Handle both array and paginated response
+      // Тик. 1797932025: сервер отдаёт { users, pagination: { total, totalPages } } —
+      // раньше total брался из несуществующего response.total и пагинация врала.
       const data = Array.isArray(response) ? response : response?.data || response?.users || [];
-      const total = response?.total || response?.totalCount || response?.count || data.length;
+      const total =
+        response?.pagination?.total ||
+        response?.total ||
+        response?.totalCount ||
+        response?.count ||
+        data.length;
       setUsers(data);
       setTotalUsers(total);
       setTotalPages(Math.ceil(total / PAGE_SIZE) || 1);

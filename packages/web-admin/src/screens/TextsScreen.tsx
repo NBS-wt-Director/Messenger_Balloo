@@ -18,8 +18,9 @@ export function TextsScreen() {
   const [filter, setFilter] = useState('');
 
   useEffect(() => {
+    // Тик. 1797932025: сервер отдаёт { pages, pagination } (getPages).
     api.get<any>('/api/knowledge/pages')
-      .then((res) => setPages(Array.isArray(res) ? res : res?.data || []))
+      .then((res) => setPages(Array.isArray(res) ? res : res?.pages || res?.data || []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -43,7 +44,6 @@ export function TextsScreen() {
               <th style={thStyle}>Slug</th>
               <th style={thStyle}>Язык</th>
               <th style={thStyle}>Обновлено</th>
-              <th style={thStyle}>Действия</th>
             </tr>
           </thead>
           <tbody>
@@ -53,13 +53,16 @@ export function TextsScreen() {
                 <td style={tdStyle}><code style={{ fontSize: 12 }}>/p/{p.slug}</code></td>
                 <td style={tdStyle}>{p.language.toUpperCase()}</td>
                 <td style={tdStyle}>{new Date(p.updatedAt * 1000).toLocaleDateString('ru')}</td>
-                <td style={tdStyle}><button className="btn btn--tertiary btn--sm">✏️ Редактировать</button></td>
               </tr>
             ))}
-            {filtered.length === 0 && <tr><td colSpan={5} style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>Нет текстовых страниц</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={4} style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>Нет текстовых страниц</td></tr>}
           </tbody>
         </table>
       )}
+
+      <p style={{ marginTop: 16, fontSize: 12, color: 'var(--text-muted)' }}>
+        🕒 Редактирование страниц — позже (решение владельца по изменяемости).
+      </p>
     </div>
   );
 }

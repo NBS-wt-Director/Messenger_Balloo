@@ -1,7 +1,28 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 import { isSessionRevoked } from '../services/sessionRevocation';
+
+const authPrisma = new PrismaClient();
+
+// Тик. 1797932025: роль в JWT может устареть — роль выдали в БД после входа,
+// а старые access/refresh-токены выпускались без поля role. Для админ-маршрутов
+// сверяемся с БД и обновляем req.user.role, иначе superadmin получал 403
+// «Доступ разрешён только администраторам» / «Недостаточно прав для раздела».
+const resolveActualRole = async (req: AuthenticatedRequest): Promise<string | undefined> => {
+  if (!req.user) return undefined;
+  try {
+    const row = await authPrisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { role: true },
+    });
+    if (row?.role) req.user.role = row.role;
+    return req.user.role;
+  } catch {
+    return req.user.role;
+  }
+};
 
 // Интерфейс для запроса с аутентифицированным пользователем
 export interface AuthenticatedRequest extends Request {
@@ -207,11 +228,11 @@ export const authRefresh = async (
 };
 
 // Middleware для проверки роли admin
-export const adminOnly = (
+export const adminOnly = async (
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   if (!req.user) {
     res.status(401).json({
       error: 'Unauthorized',
@@ -221,7 +242,9 @@ export const adminOnly = (
   }
 
   // Тикет 1795560009: superadmin — надмножество admin.
-  if (req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+  // Тик. 1797932025: роль берём из БД, а не только из JWT.
+  const role = await resolveActualRole(req);
+  if (role !== 'admin' && role !== 'superadmin') {
     res.status(403).json({
       error: 'Forbidden',
       message: 'Доступ разрешён только администраторам',
@@ -235,11 +258,11 @@ export const adminOnly = (
 // Middleware для проверки роли superadmin (тик. 1795888510).
 // Нужен там, где admin недостаточно: назначение ролей другим пользователям,
 // то есть выдача доступа в админку.
-export const superadminOnly = (
+export const superadminOnly = async (
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   if (!req.user) {
     res.status(401).json({
       error: 'Unauthorized',
@@ -248,7 +271,9 @@ export const superadminOnly = (
     return;
   }
 
-  if (req.user.role !== 'superadmin') {
+  // Тик. 1797932025: роль берём из БД, а не только из JWT.
+  const role = await resolveActualRole(req);
+  if (role !== 'superadmin') {
     res.status(403).json({
       error: 'Forbidden',
       message: 'Доступ разрешён только суперадминистраторам',
@@ -260,11 +285,11 @@ export const superadminOnly = (
 };
 
 // Доступ для модераторов и администраторов (command-портал, база знаний)
-export const moderatorOnly = (
+export const moderatorOnly = async (
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   if (!req.user) {
     res.status(401).json({
       error: 'Unauthorized',
@@ -274,10 +299,13 @@ export const moderatorOnly = (
   }
 
   // Тикет 1795560009: superadmin входит в moderatorOnly.
+  // Тик. 1797932025: роль берём из БД, а не только из JWT (роль могли выдать
+  // после входа — старый токен не содержал role).
+  const role = await resolveActualRole(req);
   if (
-    req.user.role !== 'admin' &&
-    req.user.role !== 'moderator' &&
-    req.user.role !== 'superadmin'
+    role !== 'admin' &&
+    role !== 'moderator' &&
+    role !== 'superadmin'
   ) {
     res.status(403).json({
       error: 'Forbidden',

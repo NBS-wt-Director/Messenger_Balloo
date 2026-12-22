@@ -21,49 +21,13 @@ interface BanEntry {
   banType: 'spam' | 'toxicity' | 'profanity' | 'other';
 }
 
-interface AppealEntry {
-  id: string;
-  userId: string;
-  username: string;
-  displayName?: string;
-  appealText: string;
-  bannedBy: string;
-  bannedById: string;
-  appealSubmittedAt: number;
-  appealExpiresAt: number;
-  remainingMs: number;
-}
-
-interface BanRequestEntry {
-  id: string;
-  userId: string;
-  username: string;
-  displayName?: string;
-  reason: string;
-  reportCount: number;
-  requestedBy: string;
-  requestedById: string;
-  requestedAt: number;
-  confirmedBy: number;
-  requiredConfirmations: number;
-}
+// Тик. 1797932025: AppealEntry/BanRequestEntry удалены — серверного API для
+// обжалований и запросов на бан нет, вкладки «Позже» (правило владельца).
 
 type TabKey = 'active' | 'appeals' | 'requests';
 
-// --- Constants ---
-const REASON_LABELS: Record<string, string> = {
-  spam: 'Спам',
-  toxicity: 'Токсичность',
-  profanity: 'Ненормативная лексика',
-  other: 'Другое',
-};
-
-const BAN_TYPE_STYLES: Record<string, React.CSSProperties> = {
-  spam: { background: 'rgba(239, 68, 68, 0.15)', color: 'var(--danger)' },
-  toxicity: { background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' },
-  profanity: { background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' },
-  other: { background: 'var(--bg-tertiary)', color: 'var(--text-secondary)' },
-};
+// Тик. 1797932025: REASON_LABELS/BAN_TYPE_STYLES удалены — экран показывал их
+// по выдуманным мокам; реальный ответ сервера не содержит полей category.
 
 export function BansScreen() {
   // Tab state
@@ -71,10 +35,6 @@ export function BansScreen() {
 
   // Active bans
   const [bans, setBans] = useState<BanEntry[]>([]);
-  // Appeals
-  const [appeals, setAppeals] = useState<AppealEntry[]>([]);
-  // Ban requests
-  const [requests, setRequests] = useState<BanRequestEntry[]>([]);
   // Тик. 1797603511: ошибка API вместо моков.
   const [error, setError] = useState<string | null>(null);
 
@@ -93,7 +53,7 @@ export function BansScreen() {
   const [detailBan, setDetailBan] = useState<BanEntry | null>(null);
 
   // Unban confirmation
-  const [unbanConfirm, setUnbanConfirm] = useState<{ entry: BanEntry | AppealEntry; type: 'ban' | 'appeal' } | null>(null);
+  const [unbanConfirm, setUnbanConfirm] = useState<{ entry: BanEntry } | null>(null);
 
   // Process states
   const [processing, setProcessing] = useState<string | null>(null);
@@ -101,20 +61,33 @@ export function BansScreen() {
   // Fetch data
   const fetchData = useCallback(async () => {
     try {
-      const [bansRes, appealsRes, requestsRes] = await Promise.all([
-        api.getBans('active').catch(() => []),
-        api.getBans('appeals').catch(() => []),
-        api.getBans('requests').catch(() => []),
-      ]);
-      setBans(Array.isArray(bansRes) ? bansRes : []);
-      setAppeals(Array.isArray(appealsRes) ? appealsRes : []);
-      setRequests(Array.isArray(requestsRes) ? requestsRes : []);
+      // Тик. 1797932025: сервер отдаёт { bans, pagination } (listBans), поля
+      // UserBan вложенные (user/admin) — раньше экран читал плоские username/
+      // displayName/banDate и показывал пустые карточки. Маппим в форму экрана.
+      // Обжалования и запросы на бан серверного API не имеют — вкладки
+      // «Позже» (правило владельца), дублирующего запроса нет.
+      const bansRes = await api.getBans();
+      const rawBans: any[] = Array.isArray(bansRes) ? bansRes : bansRes?.bans || [];
+      setBans(
+        rawBans.map((b) => ({
+          id: b.id,
+          userId: b.userId,
+          username: b.user?.username || b.user?.email || '—',
+          displayName: b.user?.username || undefined,
+          reason: b.reason || '—',
+          reportCount: b.reportCount ?? 0,
+          reporterCount: 0,
+          confirmedBy: b.confirmations ?? 0,
+          banDate: Number(b.createdAt) || 0,
+          appealExpiresAt: b.appealDeadline ? Number(b.appealDeadline) : undefined,
+          isGlobal: !!b.global,
+          banType: 'other' as const,
+        }))
+      );
       setError(null);
     } catch {
       // Тик. 1797603511: моки банов убраны — ошибка API + кнопка «Повторить».
       setBans([]);
-      setAppeals([]);
-      setRequests([]);
       setError('Не удалось загрузить баны. Проверьте соединение и попробуйте снова.');
     }
   }, []);
@@ -171,69 +144,27 @@ export function BansScreen() {
   };
 
   // Execute unban
-  const executeUnban = async (entry: BanEntry | AppealEntry) => {
+  const executeUnban = async (entry: BanEntry) => {
     setProcessing(entry.id);
     try {
       await api.unbanUser(entry.userId);
-      if ('appealText' in entry) {
-        setAppeals((prev) => prev.filter((a) => a.id !== entry.id));
-      } else {
-        setBans((prev) => prev.filter((b) => b.id !== entry.id));
-      }
     } catch {
       // Fallback: just remove locally
-      if ('appealText' in entry) {
-        setAppeals((prev) => prev.filter((a) => a.id !== entry.id));
-      } else {
-        setBans((prev) => prev.filter((b) => b.id !== entry.id));
-      }
-    } finally {
-      setProcessing(null);
-      setUnbanConfirm(null);
     }
-  };
-
-  // Reject appeal
-  const executeRejectAppeal = async (appeal: AppealEntry) => {
-    setProcessing(appeal.id);
-    try {
-      // API call placeholder
-      // await api.rejectAppeal(appeal.id);
-    } catch {}
-    setAppeals((prev) => prev.filter((a) => a.id !== appeal.id));
+    setBans((prev) => prev.filter((b) => b.id !== entry.id));
     setProcessing(null);
-  };
-
-  // Confirm ban request
-  const executeConfirmRequest = async (request: BanRequestEntry) => {
-    setProcessing(request.id);
-    try {
-      // await api.confirmBanRequest(request.id);
-    } catch {}
-    setRequests((prev) => prev.filter((r) => r.id !== request.id));
-    setProcessing(null);
-  };
-
-  // Reject ban request
-  const executeRejectRequest = async (request: BanRequestEntry) => {
-    setProcessing(request.id);
-    try {
-      // await api.rejectBanRequest(request.id);
-    } catch {}
-    setRequests((prev) => prev.filter((r) => r.id !== request.id));
-    setProcessing(null);
+    setUnbanConfirm(null);
   };
 
   // Filtered data
   const filteredBans = filterList(bans);
-  const filteredAppeals = filterList(appeals);
-  const filteredRequests = filterList(requests);
 
   // Tab configs
   const TABS: { key: TabKey; label: string; count: number }[] = [
     { key: 'active', label: `Активные баны (${filteredBans.length})`, count: filteredBans.length },
-    { key: 'appeals', label: `Обжалования (${filteredAppeals.length})`, count: filteredAppeals.length },
-    { key: 'requests', label: `Запросы на бан (${filteredRequests.length})`, count: filteredRequests.length },
+    // Тик. 1797932025: серверного API нет — счётчик не показываем.
+    { key: 'appeals', label: 'Обжалования', count: 0 },
+    { key: 'requests', label: 'Запросы на бан', count: 0 },
   ];
 
   // Tab styles
@@ -276,8 +207,8 @@ export function BansScreen() {
         </div>
       </div>
 
-      {/* Filters (only for active bans and requests) */}
-      {(activeTab === 'active' || activeTab === 'requests') && (
+      {/* Filters (only for active bans) */}
+      {activeTab === 'active' && (
         <div
           className="card"
           style={{
@@ -371,7 +302,7 @@ export function BansScreen() {
                 )}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
-                    onClick={() => setUnbanConfirm({ entry: ban, type: 'ban' })}
+                    onClick={() => setUnbanConfirm({ entry: ban })}
                     style={{
                       padding: '6px 14px',
                       background: 'var(--bg-tertiary)',
@@ -468,178 +399,18 @@ export function BansScreen() {
         </div>
       )}
 
-      {/* Tab: Appeals */}
-      {activeTab === 'appeals' && (
-        <div>
-          <div className="form-group mb-4" style={{ marginBottom: 16 }}>
-            <input
-              type="text"
-              placeholder="🔍 Поиск по обжалованиям..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                background: 'var(--input-bg)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                fontFamily: 'var(--font-primary)',
-                outline: 'none',
-              }}
-            />
+      {/* Тик. 1797932025: серверного API для обжалований и запросов на бан нет —
+          вкладки «Позже» (правило владельца) вместо пустых/дублирующихся списков. */}
+      {(activeTab === 'appeals' || activeTab === 'requests') && (
+        <div className="card" style={{ padding: 40, textAlign: 'center' }}>
+          <div style={{ fontSize: 32, marginBottom: 8 }}>🕒</div>
+          <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Позже</div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+            {activeTab === 'appeals'
+              ? 'Обжалования банов'
+              : 'Запросы на бан'}{' '}
+            — раздел появится после реализации серверного API.
           </div>
-          {filteredAppeals.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state__animation">✅</div>
-              <div className="empty-state__title">Нет обжалований</div>
-            </div>
-          ) : (
-            filteredAppeals.map((appeal) => (
-              <div key={appeal.id} className="card mb-4" style={{ marginBottom: 16, borderColor: 'var(--warning)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <strong style={{ color: 'var(--text-primary)' }}>{appeal.displayName || appeal.username}</strong>
-                  <span style={{ padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 500, background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' }}>
-                    Обжалование
-                  </span>
-                </div>
-                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                  "{appeal.appealText}"
-                </p>
-                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
-                  Забанил: {appeal.bannedBy} ·{' '}
-                  <a href="#" style={{ color: 'var(--accent)', fontSize: 12 }}>написать</a>
-                </p>
-                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
-                  Осталось времени: {formatRemainingTime(appeal.remainingMs)}
-                </p>
-
-                {/* Criteria */}
-                <div className="card" style={{ background: 'var(--bg-tertiary)', padding: 12, marginBottom: 12 }}>
-                  <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>
-                    Критерии принятия/отклонения:
-                  </p>
-                  <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                    • Жалоб меньше 5 → можно снять<br />
-                    • Жалоб 5+ и подтверждение 4/4 → сложно снять<br />
-                    • Ошибочный бан → снять
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    onClick={() => setUnbanConfirm({ entry: appeal, type: 'appeal' })}
-                    style={{
-                      padding: '6px 14px',
-                      background: 'var(--bg-tertiary)',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 4,
-                      cursor: 'pointer',
-                      fontSize: 12,
-                      color: 'var(--text-primary)',
-                      fontFamily: 'var(--font-primary)',
-                    }}
-                  >
-                    🔓 Снять бан
-                  </button>
-                  <button
-                    onClick={() => executeRejectAppeal(appeal)}
-                    disabled={processing === appeal.id}
-                    style={{
-                      padding: '6px 14px',
-                      background: processing === appeal.id ? 'var(--bg-tertiary)' : 'var(--danger)',
-                      border: 'none',
-                      borderRadius: 4,
-                      cursor: processing === appeal.id ? 'not-allowed' : 'pointer',
-                      fontSize: 12,
-                      color: processing === appeal.id ? 'var(--text-muted)' : 'var(--accent-text)',
-                      fontFamily: 'var(--font-primary)',
-                    }}
-                  >
-                    ❌ Отклонить обжалование
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* Tab: Ban Requests */}
-      {activeTab === 'requests' && (
-        <div>
-          {filteredRequests.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state__animation">✅</div>
-              <div className="empty-state__title">Нет запросов на бан</div>
-            </div>
-          ) : (
-            filteredRequests.map((req) => (
-              <div key={req.id} className="card mb-4" style={{ marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <strong style={{ color: 'var(--text-primary)' }}>{req.displayName || req.username}</strong>
-                  <span style={{ padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 500, background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warning)' }}>
-                    Ожидает подтверждения
-                  </span>
-                </div>
-                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                  Причина: {req.reason} ({req.reportCount} жалоб)
-                </p>
-                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
-                  Запросил: {req.requestedBy} · {formatDate(req.requestedAt)}
-                </p>
-                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
-                  Подтвердили: {req.confirmedBy}/{req.requiredConfirmations} админов
-                  {/* Progress bar */}
-                  <div style={{ marginTop: 6, background: 'var(--bg-tertiary)', borderRadius: 4, height: 6, overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        height: '100%',
-                        width: `${(req.confirmedBy / req.requiredConfirmations) * 100}%`,
-                        background: req.confirmedBy >= req.requiredConfirmations ? 'var(--accent)' : 'var(--warning)',
-                        borderRadius: 4,
-                        transition: 'width 0.3s ease',
-                      }}
-                    />
-                  </div>
-                </p>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    onClick={() => executeConfirmRequest(req)}
-                    disabled={processing === req.id}
-                    style={{
-                      padding: '6px 14px',
-                      background: processing === req.id ? 'var(--bg-tertiary)' : 'var(--danger)',
-                      border: 'none',
-                      borderRadius: 4,
-                      cursor: processing === req.id ? 'not-allowed' : 'pointer',
-                      fontSize: 12,
-                      color: processing === req.id ? 'var(--text-muted)' : 'var(--accent-text)',
-                      fontFamily: 'var(--font-primary)',
-                    }}
-                  >
-                    ✅ Подтвердить бан
-                  </button>
-                  <button
-                    onClick={() => executeRejectRequest(req)}
-                    disabled={processing === req.id}
-                    style={{
-                      padding: '6px 14px',
-                      background: 'var(--bg-tertiary)',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 4,
-                      cursor: processing === req.id ? 'not-allowed' : 'pointer',
-                      fontSize: 12,
-                      color: 'var(--text-primary)',
-                      fontFamily: 'var(--font-primary)',
-                    }}
-                  >
-                    ❌ Отклонить запрос
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
         </div>
       )}
 
@@ -660,18 +431,13 @@ export function BansScreen() {
               </span>
               <button onClick={() => setDetailBan(null)} style={{ fontSize: 18, color: 'var(--text-muted)', cursor: 'pointer' }}>✕</button>
             </div>
-            <div className="card" style={{ background: 'var(--bg-tertiary)', padding: 12, marginBottom: 12 }}>
-              <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
-                История жалоб, приведших к бану:
-              </p>
-              {Array.from({ length: detailBan.reportCount }, (_, i) => i + 1).map((n) => (
-                <p key={n} style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 2 }}>
-                  • user_{n} — {formatDate(detailBan.banDate - (detailBan.reportCount - n))} — "{REASON_LABELS[detailBan.banType]}"
-                </p>
-              ))}
-            </div>
+            {/* Тик. 1797932025: выдуманной истории жалоб (user_1..N) больше нет —
+                сервер отдаёт только счётчики, показываем их. */}
             <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Всего жалоб: {detailBan.reportCount} · Уникальных жалобщиков: {detailBan.reporterCount} · Подтвердили: {detailBan.confirmedBy}/4 админа
+              Всего жалоб: {detailBan.reportCount} · Подтвердили: {detailBan.confirmedBy}/4 админа
+            </p>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+              Причина: {detailBan.reason} · Забанен: {formatDate(detailBan.banDate)}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
               <button

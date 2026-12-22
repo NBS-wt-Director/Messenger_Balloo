@@ -775,11 +775,17 @@ export const api = {
     request<any[]>('/api/hiring/departments'),
 
   // Admin
-  getAdminUsers: (params?: { page?: number; limit?: number; search?: string; status?: string }) =>
-    request<any>('/api/admin/users', {
-      method: 'GET',
-      data: undefined,
-    }),
+  // Тик. 1797932025: query-параметры раньше не передавались (GET без строки
+  // запроса) — поиск, фильтр и пагинация в админке не работали. Сервер ждёт q.
+  getAdminUsers: (params?: { page?: number; limit?: number; search?: string; status?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.search) qs.set('q', params.search);
+    if (params?.status) qs.set('status', params.status);
+    const query = qs.toString();
+    return request<any>(`/api/admin/users${query ? `?${query}` : ''}`);
+  },
 
   banUser: (userId: string, data: { reason: string; expiresAt?: string }) =>
     request<any>(`/api/admin/users/${userId}/ban`, {
@@ -803,11 +809,14 @@ export const api = {
       method: 'POST',
     }),
 
-  getReports: (status?: string) =>
-    request<any[]>('/api/admin/reports', {
-      method: 'GET',
-      data: undefined,
-    }),
+  // Тик. 1797932025: сервер отдаёт { reports, pagination } — тип any, а не
+  // any[], иначе у вызывающих data.reports сужается до never (tsc).
+  getReports: (status?: string) => {
+    const qs = new URLSearchParams();
+    if (status) qs.set('status', status);
+    const query = qs.toString();
+    return request<any>(`/api/admin/reports${query ? `?${query}` : ''}`);
+  },
 
   resolveReport: (reportId: string, data: { action: string; comment: string }) =>
     request<any>(`/api/admin/reports/${reportId}/resolve`, {
@@ -815,8 +824,9 @@ export const api = {
       data,
     }),
 
+  // Тик. 1797932025: сервер отдаёт { bans, pagination } — тип any.
   getBans: (type?: string) =>
-    request<any[]>('/api/admin/bans', {
+    request<any>('/api/admin/bans', {
       method: 'GET',
       data: undefined,
     }),
@@ -847,11 +857,14 @@ export const api = {
   getMetrics: () =>
     request<any>('/api/admin/metrics'),
 
-  getAuditLogs: (params?: { page?: number; limit?: number; adminId?: string }) =>
-    request<any>('/api/admin/audit-logs', {
-      method: 'GET',
-      data: undefined,
-    }),
+  getAuditLogs: (params?: { page?: number; limit?: number; adminId?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.adminId) qs.set('adminId', params.adminId);
+    const query = qs.toString();
+    return request<any>(`/api/admin/audit-logs${query ? `?${query}` : ''}`);
+  },
 
   // Contacts
   getContacts: () =>

@@ -23,7 +23,10 @@ export const listUsers = async (req: AuthenticatedRequest, res: Response, next: 
 
     if (q && typeof q === 'string' && q.trim().length > 0) {
       const query = q.trim();
+      // Тик. 1797932025: UserDetailScreen открывает пользователя по id через
+      // этот же поиск — добавляем точное совпадение по id.
       where.OR = [
+        { id: query },
         { email: { contains: query, mode: 'insensitive' } },
         { username: { contains: query, mode: 'insensitive' } },
         { displayName: { contains: query, mode: 'insensitive' } },

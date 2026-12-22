@@ -11,8 +11,12 @@ import { registrationRole } from '../services/authService';
 
 const prisma = new PrismaClient();
 
-/** Токен с ролью admin/superadmin — роль в JWT читает middleware auth. */
-function tokenFor(user: { id: string; email: string; username: string }, role: string) {
+/**
+ * Токен с ролью admin/superadmin. Тик. 1797932025: middleware auth сверяет
+ * роль с БД, поэтому роль выставляется и в БД, и в JWT (как после выдачи роли).
+ */
+async function tokenFor(user: { id: string; email: string; username: string }, role: string) {
+  await prisma.user.update({ where: { id: user.id }, data: { role } });
   return generateToken(user.id, user.email, user.username, role);
 }
 
@@ -53,7 +57,7 @@ describe('Заявки в команду (тик. 1795888510)', () => {
 
     const res = await request(app)
       .post('/api/team-applications')
-      .set('Authorization', `Bearer ${tokenFor(user, 'user')}`)
+      .set('Authorization', `Bearer ${await tokenFor(user, 'user')}`)
       .send({ message: 'Хочу помочь проекту' });
 
     expect(res.status).toBe(201);
@@ -69,7 +73,7 @@ describe('Заявки в команду (тик. 1795888510)', () => {
   it('повторная подача при активной заявке не создаёт дубль', async () => {
     const user = await registerTestUser();
     createdUserIds.push(user.id);
-    const auth = { Authorization: `Bearer ${tokenFor(user, 'user')}` };
+    const auth = { Authorization: `Bearer ${await tokenFor(user, 'user')}` };
 
     const first = await request(app)
       .post('/api/team-applications')
@@ -97,12 +101,12 @@ describe('Заявки в команду (тик. 1795888510)', () => {
 
     const denied = await request(app)
       .get('/api/admin/team-applications')
-      .set('Authorization', `Bearer ${tokenFor(user, 'user')}`);
+      .set('Authorization', `Bearer ${await tokenFor(user, 'user')}`);
     expect(denied.status).toBe(403);
 
     const allowed = await request(app)
       .get('/api/admin/team-applications')
-      .set('Authorization', `Bearer ${tokenFor(user, 'admin')}`);
+      .set('Authorization', `Bearer ${await tokenFor(user, 'admin')}`);
     expect(allowed.status).toBe(200);
     expect(Array.isArray(allowed.body.applications)).toBe(true);
   });
@@ -114,13 +118,13 @@ describe('Заявки в команду (тик. 1795888510)', () => {
 
     const created = await request(app)
       .post('/api/team-applications')
-      .set('Authorization', `Bearer ${tokenFor(applicant, 'user')}`)
+      .set('Authorization', `Bearer ${await tokenFor(applicant, 'user')}`)
       .send({ message: 'В команду' });
     expect(created.status).toBe(201);
 
     const res = await request(app)
       .post(`/api/admin/team-applications/${created.body.id}/accept`)
-      .set('Authorization', `Bearer ${tokenFor(reviewer, 'superadmin')}`);
+      .set('Authorization', `Bearer ${await tokenFor(reviewer, 'superadmin')}`);
 
     expect(res.status).toBe(200);
     expect(res.body.granted).toBe(true);
@@ -154,12 +158,12 @@ describe('Заявки в команду (тик. 1795888510)', () => {
 
     const created = await request(app)
       .post('/api/team-applications')
-      .set('Authorization', `Bearer ${tokenFor(applicant, 'user')}`)
+      .set('Authorization', `Bearer ${await tokenFor(applicant, 'user')}`)
       .send({ message: 'Заявка' });
 
     const res = await request(app)
       .post(`/api/admin/team-applications/${created.body.id}/reject`)
-      .set('Authorization', `Bearer ${tokenFor(reviewer, 'admin')}`);
+      .set('Authorization', `Bearer ${await tokenFor(reviewer, 'admin')}`);
 
     expect(res.status).toBe(200);
     expect(res.body.application.status).toBe('rejected');
@@ -175,12 +179,12 @@ describe('Заявки в команду (тик. 1795888510)', () => {
 
     const created = await request(app)
       .post('/api/team-applications')
-      .set('Authorization', `Bearer ${tokenFor(applicant, 'user')}`)
+      .set('Authorization', `Bearer ${await tokenFor(applicant, 'user')}`)
       .send({ message: 'Вопрос' });
 
     const res = await request(app)
       .post(`/api/admin/team-applications/${created.body.id}/message`)
-      .set('Authorization', `Bearer ${tokenFor(reviewer, 'admin')}`)
+      .set('Authorization', `Bearer ${await tokenFor(reviewer, 'admin')}`)
       .send({ text: 'Расскажите о себе подробнее' });
 
     expect(res.status).toBe(201);
@@ -197,12 +201,12 @@ describe('Заявки в команду (тик. 1795888510)', () => {
 
     const created = await request(app)
       .post('/api/team-applications')
-      .set('Authorization', `Bearer ${tokenFor(applicant, 'user')}`)
+      .set('Authorization', `Bearer ${await tokenFor(applicant, 'user')}`)
       .send({ message: 'Вопрос' });
 
     const res = await request(app)
       .post(`/api/admin/team-applications/${created.body.id}/message`)
-      .set('Authorization', `Bearer ${tokenFor(reviewer, 'admin')}`)
+      .set('Authorization', `Bearer ${await tokenFor(reviewer, 'admin')}`)
       .send({ text: '   ' });
 
     expect(res.status).toBe(400);
@@ -224,7 +228,7 @@ describe('PATCH /api/admin/users/:id/role (тик. 1795888510)', () => {
 
     const res = await request(app)
       .patch(`/api/admin/users/${target.id}/role`)
-      .set('Authorization', `Bearer ${tokenFor(actor, 'superadmin')}`)
+      .set('Authorization', `Bearer ${await tokenFor(actor, 'superadmin')}`)
       .send({ role: 'admin' });
 
     expect(res.status).toBe(200);
@@ -241,7 +245,7 @@ describe('PATCH /api/admin/users/:id/role (тик. 1795888510)', () => {
 
     const res = await request(app)
       .patch(`/api/admin/users/${target.id}/role`)
-      .set('Authorization', `Bearer ${tokenFor(actor, 'admin')}`)
+      .set('Authorization', `Bearer ${await tokenFor(actor, 'admin')}`)
       .send({ role: 'admin' });
 
     expect(res.status).toBe(403);
@@ -254,7 +258,7 @@ describe('PATCH /api/admin/users/:id/role (тик. 1795888510)', () => {
 
     const res = await request(app)
       .patch(`/api/admin/users/${target.id}/role`)
-      .set('Authorization', `Bearer ${tokenFor(actor, 'superadmin')}`)
+      .set('Authorization', `Bearer ${await tokenFor(actor, 'superadmin')}`)
       .send({ role: 'superadmin' });
 
     expect(res.status).toBe(400);
@@ -266,7 +270,7 @@ describe('PATCH /api/admin/users/:id/role (тик. 1795888510)', () => {
 
     const res = await request(app)
       .patch(`/api/admin/users/${actor.id}/role`)
-      .set('Authorization', `Bearer ${tokenFor(actor, 'superadmin')}`)
+      .set('Authorization', `Bearer ${await tokenFor(actor, 'superadmin')}`)
       .send({ role: 'admin' });
 
     expect(res.status).toBe(400);

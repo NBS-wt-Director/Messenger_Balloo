@@ -19,8 +19,9 @@ export function FeaturesMgmtScreen() {
   const [statusFilter, setStatusFilter] = useState('all');
 
   useEffect(() => {
+    // Тик. 1797932025: сервер отдаёт { items, total, page, ... } (getFeatures).
     api.get<any>('/api/features')
-      .then((res) => setFeatures(Array.isArray(res) ? res : res?.data || []))
+      .then((res) => setFeatures(Array.isArray(res) ? res : res?.items || res?.data || []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -51,7 +52,6 @@ export function FeaturesMgmtScreen() {
               <th style={thStyle}>Автор</th>
               <th style={thStyle}>Голоса</th>
               <th style={thStyle}>Статус</th>
-              <th style={thStyle}>Действия</th>
             </tr>
           </thead>
           <tbody>
@@ -61,13 +61,16 @@ export function FeaturesMgmtScreen() {
                 <td style={tdStyle}>{f.authorName || '—'}</td>
                 <td style={tdStyle}>▲ {f.votes}</td>
                 <td style={tdStyle}><span className="chip">{f.status}</span></td>
-                <td style={tdStyle}><button className="btn btn--tertiary btn--sm">⚙️</button></td>
               </tr>
             ))}
-            {filtered.length === 0 && <tr><td colSpan={5} style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>Нет фич-реквестов</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={4} style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>Нет фич-реквестов</td></tr>}
           </tbody>
         </table>
       )}
+
+      <p style={{ marginTop: 16, fontSize: 12, color: 'var(--text-muted)' }}>
+        🕒 Модерация фич-реквестов — позже (решение владельца по изменяемости).
+      </p>
     </div>
   );
 }

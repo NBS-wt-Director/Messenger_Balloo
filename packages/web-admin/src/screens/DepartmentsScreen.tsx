@@ -51,7 +51,6 @@ export function DepartmentsScreen() {
               <th style={thStyle}>Название</th>
               <th style={thStyle}>Руководитель</th>
               <th style={thStyle}>Сотрудников</th>
-              <th style={thStyle}>Действия</th>
             </tr>
           </thead>
           <tbody>
@@ -60,10 +59,9 @@ export function DepartmentsScreen() {
                 <td style={tdStyle}>{d.name}</td>
                 <td style={tdStyle}>{d.headName || '—'}</td>
                 <td style={tdStyle}>{d.employeeCount}</td>
-                <td style={tdStyle}><button className="btn btn--tertiary btn--sm">✏️</button></td>
               </tr>
             ))}
-            {departments.length === 0 && <tr><td colSpan={4} style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>Нет отделов</td></tr>}
+            {departments.length === 0 && <tr><td colSpan={3} style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>Нет отделов</td></tr>}
           </tbody>
         </table>
       )}

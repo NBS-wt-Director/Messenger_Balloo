@@ -8,7 +8,7 @@
 // кэш прошлых сессий здесь нельзя — источник правды только ответ сервера.
 
 import { create } from 'zustand';
-import { adminApi, AdminApiError, type AdminUser } from './api';
+import { adminApi, AdminApiError, refreshSessionCookies, type AdminUser } from './api';
 
 export type SessionStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -32,6 +32,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
     set({ status: 'loading', error: null });
     try {
+      // Тик. 1797932025: force=true («Обновить сессию») — сначала перевыпускаем
+      // cookie, чтобы JWT получил актуальную роль из БД, затем читаем профиль.
+      if (force) await refreshSessionCookies();
       const me = await adminApi.getMe();
       set({ user: me, status: 'ready', error: null });
     } catch (e) {

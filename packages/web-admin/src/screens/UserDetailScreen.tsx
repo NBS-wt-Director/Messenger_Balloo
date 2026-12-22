@@ -144,9 +144,9 @@ export function UserDetailScreen() {
     const fetchUserDetail = async () => {
       try {
         const userData = await api.getAdminUsers({ search: userId });
-        const foundUser = Array.isArray(userData)
-          ? userData.find((u: any) => u.id === userId)
-          : null;
+        // Тик. 1797932025: сервер отдаёт { users, pagination } (listUsers).
+        const list = Array.isArray(userData) ? userData : userData?.users || [];
+        const foundUser = list.find((u: any) => u.id === userId);
         if (foundUser) {
           setUser(foundUser);
           setError(null);
@@ -163,31 +163,25 @@ export function UserDetailScreen() {
       }
     };
 
+    // Тик. 1797932025: при ошибке — пустой список, а не выдуманные устройства
+    // и логи (правило владельца: выдуманные данные не показываем).
     const fetchDevices = async () => {
       try {
         const deviceData = await api.getMyDevices();
         const list = Array.isArray(deviceData) ? deviceData : deviceData?.devices ?? [];
         setDevices(list.slice(0, 5));
       } catch {
-        setDevices([
-          { id: 'd1', type: 'web', name: 'Chrome на Windows', platform: 'Windows', lastIp: '192.168.1.1', lastActive: 1722000000 },
-          { id: 'd2', type: 'android', name: 'Samsung Galaxy S23', platform: 'Android 14', lastIp: '10.0.0.1', lastActive: 1721900000 },
-          { id: 'd3', type: 'desktop', name: 'Balloo Desktop', platform: 'Windows', lastIp: '192.168.1.1', lastActive: 1721800000 },
-        ]);
+        setDevices([]);
       }
     };
 
     const fetchAuditLog = async () => {
       try {
+        // Тик. 1797932025: сервер отдаёт { logs, pagination } (listAuditLogs).
         const logData = await api.getAuditLogs({ limit: 20 });
-        setAuditLog(logData?.data || logData || []);
+        setAuditLog(logData?.logs || []);
       } catch {
-        setAuditLog([
-          { id: 'a1', action: 'user.login', target: userId, details: 'Успешный вход', ip: '192.168.1.1', createdAt: 1722000000 },
-          { id: 'a2', action: 'user.profile.update', target: userId, details: 'Обновлён аватар', ip: '192.168.1.1', createdAt: 1721900000 },
-          { id: 'a3', action: 'message.send', target: 'chat_abc', details: 'Отправлено сообщение', ip: '10.0.0.1', createdAt: 1721800000 },
-          { id: 'a4', action: 'user.register', target: userId, details: 'Регистрация', ip: '192.168.1.1', createdAt: 1704067200 },
-        ]);
+        setAuditLog([]);
       }
     };
 

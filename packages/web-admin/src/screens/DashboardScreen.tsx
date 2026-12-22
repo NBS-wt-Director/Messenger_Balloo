@@ -1,124 +1,147 @@
 // DashboardScreen — главная страница админ-панели
-// KPI cards, charts, activity feed, quick actions, alerts, reports
+// Тик. 1797932025: только реальные данные (GET /api/admin/metrics + жалобы +
+// аудит-лог). Мок-фолбэки (12345/1023/45678, фейковые алерты и жалобы) удалены
+// по правилу владельца: выдуманные данные не показываем; при ошибке — сообщение
+// и «Повторить». Графики роста/сообщений и «топ каналов» убраны — для них нет
+// серверного API (заглушка «Позже» вынесена в разделы).
 
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAdminStore } from '@/store/adminStore';
+import { api } from '@/services/api';
 import { StatCard } from '@/components/admin/StatCard';
-import { ActivityFeed } from '@/components/admin/ActivityFeed';
 import { QuickActions } from '@/components/admin/QuickActions';
-import { AdminChart } from '@/components/admin/AdminChart';
+import { ApiErrorState } from '../components/ApiErrorState';
+
+interface DashboardSummary {
+  totalUsers: number;
+  activeUsers: number;
+  totalChats: number;
+  totalMessages: number;
+  totalReports: number;
+  openReports: number;
+  totalBans: number;
+  activeBans: number;
+}
+
+interface DashboardReportRow {
+  id: string;
+  reason: string;
+  status: string;
+  targetId: string;
+  createdAt: number | string;
+}
+
+interface DashboardLogRow {
+  id: string;
+  action: string;
+  target: string;
+  details: string;
+  createdAt: number | string;
+  admin?: { username?: string | null; email?: string | null };
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  open: 'Открыта',
+  reviewing: 'В работе',
+  resolved: 'Решена',
+  dismissed: 'Отклонена',
+};
+
+const fmtDate = (ts: number | string): string => {
+  const n = typeof ts === 'string' ? Number(ts) : ts;
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  return new Date(n * 1000).toLocaleString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
 
 export function DashboardScreen() {
   const navigate = useNavigate();
-  const { metrics, alerts, reports, recentActivity, isLoading, fetchDashboard } =
-    useAdminStore();
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [reports, setReports] = useState<DashboardReportRow[]>([]);
+  const [logs, setLogs] = useState<DashboardLogRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // Тик. 1797932025: сервер /api/admin/metrics отдаёт { summary, recentMetrics }.
+      const metricsRes: any = await api.getMetrics();
+      setSummary(metricsRes?.summary ?? null);
+
+      const reportsRes: any = await api.getReports('open').catch(() => null);
+      setReports(Array.isArray(reportsRes) ? reportsRes : reportsRes?.reports || []);
+
+      const logsRes: any = await api.getAuditLogs({ limit: 8 }).catch(() => null);
+      setLogs(Array.isArray(logsRes) ? logsRes : logsRes?.logs || []);
+    } catch (err: any) {
+      setSummary(null);
+      setReports([]);
+      setLogs([]);
+      setError(err?.message || 'Не удалось загрузить данные дашборда.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchDashboard();
-  }, [fetchDashboard]);
+    void load();
+  }, [load]);
 
-  // Chart data
-  const userGrowthData = [
-    { label: 'Пн', value: 11200 },
-    { label: 'Вт', value: 11450 },
-    { label: 'Ср', value: 11780 },
-    { label: 'Чт', value: 11920 },
-    { label: 'Пт', value: 12100 },
-    { label: 'Сб', value: 12280 },
-    { label: 'Вс', value: 12345 },
-  ];
-
-  const messagesData = [
-    { label: 'Пн', value: 32000 },
-    { label: 'Вт', value: 35000 },
-    { label: 'Ср', value: 38000 },
-    { label: 'Чт', value: 41000 },
-    { label: 'Пт', value: 43000 },
-    { label: 'Сб', value: 44000 },
-    { label: 'Вс', value: 45678 },
-  ];
-
-  const topChannelsData = [
-    { label: 'Общий', value: 15234 },
-    { label: 'Новости', value: 12300 },
-    { label: 'Техпод', value: 8900 },
-    { label: 'Флуд', value: 7600 },
-    { label: 'Важное', value: 5400 },
-  ];
-
-  // Quick actions
   const quickActions = [
     {
-      id: 'ban-user',
-      label: 'Забанить пользователя',
-      icon: '🔨',
-      variant: 'danger' as const,
+      id: 'view-users',
+      label: 'Пользователи',
+      icon: '👤',
+      variant: 'primary' as const,
       onClick: () => navigate('/users'),
     },
     {
-      id: 'create-announcement',
-      label: 'Создать объявление',
-      icon: '📢',
-      variant: 'primary' as const,
-      onClick: () => navigate('/downloads'),
-    },
-    {
       id: 'view-reports',
-      label: 'Просмотр жалоб',
+      label: 'Жалобы',
       icon: '🚩',
       variant: 'warning' as const,
       onClick: () => navigate('/reports'),
     },
     {
-      id: 'check-analytics',
-      label: 'Проверить метрики',
-      icon: '📈',
+      id: 'view-chats',
+      label: 'Чаты и сообщения',
+      icon: '💬',
       variant: 'info' as const,
+      onClick: () => navigate('/chats'),
+    },
+    {
+      id: 'view-metrics',
+      label: 'Метрики',
+      icon: '📈',
+      variant: 'danger' as const,
       onClick: () => navigate('/analytics'),
     },
   ];
 
-  const severityStyles: Record<string, React.CSSProperties> = {
-    critical: { background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)' },
-    warning: { background: 'rgba(245, 158, 11, 0.1)', color: 'var(--warning)' },
-    ok: { background: 'rgba(45, 184, 77, 0.1)', color: 'var(--accent)' },
-  };
-
-  const statusStyles: Record<string, React.CSSProperties> = {
-    pending: { background: 'rgba(232, 163, 23, 0.12)', color: 'var(--warning)' },
-    in_progress: { background: 'rgba(59, 158, 255, 0.12)', color: 'var(--info)' },
-    resolved: { background: 'rgba(45, 184, 77, 0.15)', color: 'var(--accent)' },
-  };
-
-  const statusLabels: Record<string, string> = {
-    pending: 'Ожидает',
-    in_progress: 'В работе',
-    resolved: 'Решено',
-  };
-
-  if (isLoading && !metrics) {
+  if (loading) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-        }}
-      >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
         <div className="spinner" />
       </div>
     );
   }
 
+  if (error) {
+    return <ApiErrorState message={error} onRetry={load} />;
+  }
+
   return (
     <div className="page-container fade-in">
-      {/* Page title */}
       <h1
         style={{
-          fontSize: 24,
-          fontWeight: 700,
+          fontSize: 28,
+          fontWeight: 800,
           color: 'var(--text-primary)',
           marginBottom: 24,
         }}
@@ -126,7 +149,7 @@ export function DashboardScreen() {
         Дашборд
       </h1>
 
-      {/* KPI Cards */}
+      {/* KPI — только реальные значения из /api/admin/metrics */}
       <div
         style={{
           display: 'flex',
@@ -135,30 +158,16 @@ export function DashboardScreen() {
           marginBottom: 24,
         }}
       >
+        <StatCard label="Пользователей" value={summary?.totalUsers ?? 0} color="var(--accent)" />
+        <StatCard label="Активных" value={summary?.activeUsers ?? 0} color="var(--info)" />
+        <StatCard label="Чатов" value={summary?.totalChats ?? 0} color="var(--info)" />
+        <StatCard label="Сообщений" value={summary?.totalMessages ?? 0} color="var(--warning)" />
         <StatCard
-          label="Пользователей"
-          value={metrics?.totalUsers ?? 0}
-          trend={metrics?.usersTrend}
-          color="var(--accent)"
-        />
-        <StatCard
-          label="Активных сейчас"
-          value={metrics?.activeNow ?? 0}
-          trend={metrics?.activePercent}
-          color="var(--info)"
-        />
-        <StatCard
-          label="Сообщений сегодня"
-          value={metrics?.messagesToday ?? 0}
-          trend={metrics?.messagesTrend}
-          color="var(--warning)"
-        />
-        <StatCard
-          label="Жалобы"
-          value={metrics?.pendingReports ?? 0}
-          trend="Ожидают рассмотрения"
+          label="Открытых жалоб"
+          value={summary?.openReports ?? 0}
           color="var(--danger)"
         />
+        <StatCard label="Активных банов" value={summary?.activeBans ?? 0} color="var(--danger)" />
       </div>
 
       <div
@@ -169,269 +178,93 @@ export function DashboardScreen() {
           marginBottom: 24,
         }}
       >
-        {/* Charts */}
-        <AdminChart
-          title="Рост пользователей (за неделю)"
-          data={userGrowthData}
-          type="line"
-          color="var(--accent)"
-        />
-        <AdminChart
-          title="Сообщения (за неделю)"
-          data={messagesData}
-          type="bar"
-          color="var(--info)"
-        />
-      </div>
-
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr 1fr',
-          gap: 16,
-          marginBottom: 24,
-        }}
-      >
-        {/* Top channels chart */}
-        <AdminChart
-          title="Топ каналов"
-          data={topChannelsData}
-          type="bar"
-          height={180}
-          color="var(--warning)"
-        />
-
-        {/* Quick actions */}
+        {/* Быстрые действия */}
         <QuickActions actions={quickActions} />
 
-        {/* Activity feed */}
-        <ActivityFeed items={recentActivity} />
-      </div>
-
-      {/* Active alerts */}
-      <div
-        className="card"
-        style={{
-          padding: 20,
-          marginBottom: 24,
-        }}
-      >
-        <h3
-          style={{
-            fontSize: 14,
-            fontWeight: 600,
-            color: 'var(--text-primary)',
-            marginBottom: 16,
-          }}
-        >
-          Активные алерты
-        </h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {alerts.map((alert) => {
-            const dotColors: Record<string, string> = {
-              busy: 'var(--danger)',
-              dnd: 'var(--accent)',
-              online: 'var(--accent)',
-            };
-
-            return (
-              <div
-                key={alert.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  padding: '8px 0',
-                  borderBottom: '1px solid var(--border-color)',
-                }}
-              >
-                <span
+        {/* Последние действия админов */}
+        <div className="card" style={{ padding: 20 }}>
+          <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 16 }}>
+            Последние действия
+          </h3>
+          {logs.length === 0 ? (
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Действий пока нет</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {logs.map((log) => (
+                <div
+                  key={log.id}
                   style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: '50%',
-                    background: dotColors[alert.icon] || 'var(--text-muted)',
-                    flexShrink: 0,
-                  }}
-                />
-                <span
-                  style={{
-                    flex: 1,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 12,
                     fontSize: 13,
-                    color: 'var(--text-primary)',
+                    paddingBottom: 6,
+                    borderBottom: '1px solid var(--border-color)',
                   }}
                 >
-                  {alert.message}
-                </span>
-                <span
-                  style={{
-                    padding: '2px 10px',
-                    borderRadius: 4,
-                    fontSize: 11,
-                    fontWeight: 500,
-                    ...severityStyles[alert.severity],
-                  }}
-                >
-                  {alert.severity === 'critical'
-                    ? 'Критично'
-                    : alert.severity === 'warning'
-                      ? 'Внимание'
-                      : 'OK'}
-                </span>
-              </div>
-            );
-          })}
+                  <span style={{ color: 'var(--text-primary)' }}>{log.action}</span>
+                  <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                    {fmtDate(log.createdAt)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Recent reports */}
+      {/* Последние жалобы */}
       <div className="card" style={{ padding: 20 }}>
-        <h3
-          style={{
-            fontSize: 14,
-            fontWeight: 600,
-            color: 'var(--text-primary)',
-            marginBottom: 16,
-          }}
-        >
+        <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 16 }}>
           Последние жалобы
         </h3>
-        <div style={{ overflowX: 'auto' }}>
-          <table
-            className="table"
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: 13,
-            }}
-          >
-            <thead>
-              <tr>
-                <th
-                  style={{
-                    textAlign: 'left',
-                    padding: '8px 12px',
-                    color: 'var(--text-muted)',
-                    fontWeight: 500,
-                    borderBottom: '1px solid var(--border-color)',
-                    fontSize: 12,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                  }}
-                >
-                  Пользователь
-                </th>
-                <th
-                  style={{
-                    textAlign: 'left',
-                    padding: '8px 12px',
-                    color: 'var(--text-muted)',
-                    fontWeight: 500,
-                    borderBottom: '1px solid var(--border-color)',
-                    fontSize: 12,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                  }}
-                >
-                  Причина
-                </th>
-                <th
-                  style={{
-                    textAlign: 'left',
-                    padding: '8px 12px',
-                    color: 'var(--text-muted)',
-                    fontWeight: 500,
-                    borderBottom: '1px solid var(--border-color)',
-                    fontSize: 12,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                  }}
-                >
-                  Статус
-                </th>
-                <th
-                  style={{
-                    textAlign: 'right',
-                    padding: '8px 12px',
-                    color: 'var(--text-muted)',
-                    fontWeight: 500,
-                    borderBottom: '1px solid var(--border-color)',
-                    fontSize: 12,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                  }}
-                >
-                  Действия
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {reports.map((report) => (
-                <tr key={report.id}>
-                  <td
-                    style={{
-                      padding: '10px 12px',
-                      borderBottom: '1px solid var(--border-color)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {report.user}
-                  </td>
-                  <td
-                    style={{
-                      padding: '10px 12px',
-                      borderBottom: '1px solid var(--border-color)',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    {report.reason}
-                  </td>
-                  <td
-                    style={{
-                      padding: '10px 12px',
-                      borderBottom: '1px solid var(--border-color)',
-                    }}
-                  >
-                    <span
-                      style={{
-                        padding: '2px 10px',
-                        borderRadius: 4,
-                        fontSize: 11,
-                        fontWeight: 500,
-                        ...statusStyles[report.status],
-                      }}
-                    >
-                      {statusLabels[report.status] || report.status}
-                    </span>
-                  </td>
-                  <td
-                    style={{
-                      padding: '10px 12px',
-                      borderBottom: '1px solid var(--border-color)',
-                      textAlign: 'right',
-                    }}
-                  >
-                    <button
-                      onClick={() => navigate('/reports')}
-                      style={{
-                        padding: '6px 14px',
-                        background: 'var(--bg-tertiary)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: 4,
-                        cursor: 'pointer',
-                        fontSize: 12,
-                        color: 'var(--text-primary)',
-                        fontFamily: 'var(--font-primary)',
-                      }}
-                    >
-                      {report.status === 'in_progress' ? 'Открыть' : 'Рассмотреть'}
-                    </button>
-                  </td>
+        {reports.length === 0 ? (
+          <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Открытых жалоб нет</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left', padding: '8px 12px', color: 'var(--text-muted)', fontWeight: 500, borderBottom: '1px solid var(--border-color)', fontSize: 12 }}>
+                    Цель
+                  </th>
+                  <th style={{ textAlign: 'left', padding: '8px 12px', color: 'var(--text-muted)', fontWeight: 500, borderBottom: '1px solid var(--border-color)', fontSize: 12 }}>
+                    Причина
+                  </th>
+                  <th style={{ textAlign: 'left', padding: '8px 12px', color: 'var(--text-muted)', fontWeight: 500, borderBottom: '1px solid var(--border-color)', fontSize: 12 }}>
+                    Статус
+                  </th>
+                  <th style={{ textAlign: 'right', padding: '8px 12px', color: 'var(--text-muted)', fontWeight: 500, borderBottom: '1px solid var(--border-color)', fontSize: 12 }}>
+                    Действия
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {reports.map((report) => (
+                  <tr key={report.id}>
+                    <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border-color)', color: 'var(--text-primary)' }}>
+                      {report.targetId || '—'}
+                    </td>
+                    <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
+                      {report.reason}
+                    </td>
+                    <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border-color)' }}>
+                      {STATUS_LABELS[report.status] || report.status}
+                    </td>
+                    <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border-color)', textAlign: 'right' }}>
+                      <button
+                        onClick={() => navigate('/reports')}
+                        className="btn btn--tertiary btn--sm"
+                      >
+                        Рассмотреть
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -6,7 +6,9 @@
 
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
-import { ErrorBoundary } from '@/components/providers/ErrorBoundary';
+// Тик. 1797932025: свой ErrorBoundary (web-версия уводит на #/500, которого
+// в админке нет → белый экран).
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AdminGuard } from './AdminGuard';
 
 // Lazy-loaded screens.

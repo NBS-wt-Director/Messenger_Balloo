@@ -68,8 +68,9 @@ export function ReportsScreen() {
   const fetchReports = useCallback(async () => {
     setIsLoading(true);
     try {
+      // Тик. 1797932025: сервер отдаёт { reports, pagination } (listReports).
       const data = await api.getReports('pending');
-      const list = Array.isArray(data) ? data : [];
+      const list = Array.isArray(data) ? data : data?.reports || [];
       setReports(list);
       setError(null);
     } catch {

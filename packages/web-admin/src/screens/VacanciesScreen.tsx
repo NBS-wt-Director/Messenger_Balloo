@@ -18,8 +18,9 @@ export function VacanciesScreen() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Тик. 1797932025: сервер отдаёт { vacancies, pagination } (getVacancies).
     api.get<any>('/api/knowledge/vacancies')
-      .then((res) => setVacancies(Array.isArray(res) ? res : res?.data || []))
+      .then((res) => setVacancies(Array.isArray(res) ? res : res?.vacancies || res?.data || []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -28,7 +29,6 @@ export function VacanciesScreen() {
     <div style={{ padding: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <h1 style={{ margin: 0, fontSize: 22, color: 'var(--text-primary)' }}>Вакансии</h1>
-        <button className="btn btn--primary">+ Создать вакансию</button>
       </div>
 
       {loading ? (
@@ -56,6 +56,10 @@ export function VacanciesScreen() {
           </tbody>
         </table>
       )}
+
+      <p style={{ marginTop: 16, fontSize: 12, color: 'var(--text-muted)' }}>
+        🕒 Создание и редактирование вакансий — позже (решение владельца по изменяемости).
+      </p>
     </div>
   );
 }

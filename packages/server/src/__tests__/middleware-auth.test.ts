@@ -256,37 +256,38 @@ describe('middleware/auth.ts — authRefresh', () => {
 });
 
 describe('middleware/auth.ts — adminOnly', () => {
-  it('401 если req.user отсутствует (строки 147-153)', () => {
+  // Тик. 1797932025: adminOnly стал async (роль сверяется с БД) — ждём промис.
+  it('401 если req.user отсутствует (строки 147-153)', async () => {
     const req = makeReq();
     const res = makeRes();
     const next = jest.fn();
 
-    adminOnly(req as any, res as any, next as any);
+    await adminOnly(req as any, res as any, next as any);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.statusCode).toBe(401);
     expect(res.body).toEqual({ error: 'Unauthorized', message: 'Требуется авторизация' });
   });
 
-  it('403 если роль не admin (строки 155-161)', () => {
+  it('403 если роль не admin (строки 155-161)', async () => {
     const req = makeReq();
     req.user = { id: 'user-1', email: 'u@test.balloo.ru', role: 'user' };
     const res = makeRes();
     const next = jest.fn();
 
-    adminOnly(req as any, res as any, next as any);
+    await adminOnly(req as any, res as any, next as any);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.statusCode).toBe(403);
     expect(res.body.error).toBe('Forbidden');
   });
 
-  it('пропускает администратора (строка 163)', () => {
+  it('пропускает администратора (строка 163)', async () => {
     const req = makeReq();
     req.user = { id: 'admin-1', email: 'a@test.balloo.ru', role: 'admin' };
     const next = jest.fn();
 
-    adminOnly(req as any, makeRes() as any, next as any);
+    await adminOnly(req as any, makeRes() as any, next as any);
 
     expect(next).toHaveBeenCalledTimes(1);
   });
