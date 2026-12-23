@@ -490,6 +490,11 @@ model ChatSettings {
   hideSubscribers   Boolean @default(false)
   enableDiscussion  Boolean @default(false)
 
+  // Групповые звонки (тик. 1797603508, решения 37.2/37.3 от 19.12.2026):
+  // кто может начинать звонок и кто его видит/может войти.
+  whoCanStartCall   String  @default("admins") @db.VarChar(20) // admins | all
+  callVisibility    String  @default("initiator_admins") @db.VarChar(20) // initiator_admins | self_only | all
+
   // Relations
   chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
 

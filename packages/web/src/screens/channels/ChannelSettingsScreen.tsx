@@ -30,6 +30,9 @@ interface ChannelChatSettings {
   allowForward: boolean;
   hideSubscribers: boolean;
   enableDiscussion: boolean;
+  // Групповые звонки в канале (тик. 1797603508, решения 37.2/37.3).
+  whoCanStartCall: string;
+  callVisibility: string;
 }
 
 const ROLE_LABELS: Record<ChannelAdmin['role'], string> = {
@@ -73,6 +76,8 @@ function ChannelSettingsScreen() {
     allowForward: true,
     hideSubscribers: false,
     enableDiscussion: false,
+    whoCanStartCall: 'admins',
+    callVisibility: 'initiator_admins',
   });
   const [settingsSaving, setSettingsSaving] = useState(false);
 
@@ -99,6 +104,8 @@ function ChannelSettingsScreen() {
         allowForward: s.settings?.allowForward ?? true,
         hideSubscribers: s.settings?.hideSubscribers ?? false,
         enableDiscussion: s.settings?.enableDiscussion ?? false,
+        whoCanStartCall: s.settings?.whoCanStartCall ?? 'admins',
+        callVisibility: s.settings?.callVisibility ?? 'initiator_admins',
       });
       if (s.role) setMyRole(s.role);
     } catch (err: any) {
@@ -672,14 +679,42 @@ function ChannelSettingsScreen() {
           <p className="text-muted" style={{ margin: '0 0 16px', fontSize: 14 }}>
             Эта функция появится в MVP3.
           </p>
-          <button
-            className="btn btn--primary"
-            onClick={() => setShowMvp3(false)}
-            style={{ width: '100%' }}
-          >
-            Понятно
-          </button>
-        </div>
+              {/* Групповые звонки/трансляция (тик. 1797603508, решения 37.2/37.3) */}
+              <div className="form-group">
+                <label className="form-label">Кто может начинать звонок</label>
+                <select
+                  className="form-input"
+                  value={settings.whoCanStartCall}
+                  disabled={!canManage}
+                  onChange={(e) => setSettings({ ...settings, whoCanStartCall: e.target.value })}
+                >
+                  <option value="admins">Только владелец и администраторы</option>
+                  <option value="all">Любой подписчик</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Кто видит звонок и может в него войти</label>
+                <select
+                  className="form-input"
+                  value={settings.callVisibility}
+                  disabled={!canManage}
+                  onChange={(e) => setSettings({ ...settings, callVisibility: e.target.value })}
+                >
+                  <option value="initiator_admins">Инициатор и администраторы</option>
+                  <option value="self_only">Только инициатор</option>
+                  <option value="all">Все подписчики</option>
+                </select>
+              </div>
+
+              <button
+                className="btn btn--primary"
+                onClick={handleSaveSettings}
+                disabled={!canManage || settingsSaving}
+              >
+                {settingsSaving ? 'Сохранение…' : 'Сохранить настройки'}
+              </button>
+            </div>
       </div>
     )}
     </>

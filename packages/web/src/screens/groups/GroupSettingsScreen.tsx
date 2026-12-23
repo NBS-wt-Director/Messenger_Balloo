@@ -41,6 +41,9 @@ interface GroupMember {
 interface GroupChatSettings {
   whoCanWrite: string;
   allowForward: boolean;
+  // Групповые звонки (тик. 1797603508, решения 37.2/37.3 от 19.12.2026).
+  whoCanStartCall: string;
+  callVisibility: string;
 }
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
@@ -82,6 +85,8 @@ function GroupSettingsScreen() {
   const [settings, setSettings] = useState<GroupChatSettings>({
     whoCanWrite: 'all',
     allowForward: true,
+    whoCanStartCall: 'admins',
+    callVisibility: 'initiator_admins',
   });
   const [settingsSaving, setSettingsSaving] = useState(false);
 
@@ -107,6 +112,8 @@ function GroupSettingsScreen() {
       setSettings({
         whoCanWrite: s.settings?.whoCanWrite ?? 'all',
         allowForward: s.settings?.allowForward ?? true,
+        whoCanStartCall: s.settings?.whoCanStartCall ?? 'admins',
+        callVisibility: s.settings?.callVisibility ?? 'initiator_admins',
       });
       if (s.role) setMyRole(s.role);
     } catch (err: any) {
@@ -145,6 +152,8 @@ function GroupSettingsScreen() {
       setSettings((prev) => ({
         whoCanWrite: res.settings?.whoCanWrite ?? prev.whoCanWrite,
         allowForward: res.settings?.allowForward ?? prev.allowForward,
+        whoCanStartCall: res.settings?.whoCanStartCall ?? prev.whoCanStartCall,
+        callVisibility: res.settings?.callVisibility ?? prev.callVisibility,
       }));
       alert('Настройки группы сохранены');
     } catch (err: any) {
@@ -389,6 +398,34 @@ function GroupSettingsScreen() {
                   />
                   <span className="switch__slider" />
                 </label>
+              </div>
+
+              {/* Групповые звонки (тик. 1797603508, решения 37.2/37.3) */}
+              <div className="form-group">
+                <label className="form-label">Кто может начинать звонок</label>
+                <select
+                  className="form-input"
+                  value={settings.whoCanStartCall}
+                  disabled={!canManage}
+                  onChange={(e) => setSettings({ ...settings, whoCanStartCall: e.target.value })}
+                >
+                  <option value="admins">Только владелец и администраторы</option>
+                  <option value="all">Любой участник</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Кто видит звонок и может в него войти</label>
+                <select
+                  className="form-input"
+                  value={settings.callVisibility}
+                  disabled={!canManage}
+                  onChange={(e) => setSettings({ ...settings, callVisibility: e.target.value })}
+                >
+                  <option value="initiator_admins">Инициатор и администраторы</option>
+                  <option value="self_only">Только инициатор</option>
+                  <option value="all">Все участники</option>
+                </select>
               </div>
 
               <button

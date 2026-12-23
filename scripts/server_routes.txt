@@ -94,6 +94,8 @@ GET /api/blog/posts
 GET /api/blog/posts/:id
 GET /api/bots
 GET /api/calls
+GET /api/calls/group/:id
+GET /api/calls/group/active/:chatId
 GET /api/channels
 GET /api/channels/:id
 GET /api/chats
@@ -256,6 +258,11 @@ POST /api/bug-reports
 POST /api/calls
 POST /api/calls/:id/cancel
 POST /api/calls/:id/end
+POST /api/calls/group
+POST /api/calls/group/:id/end
+POST /api/calls/group/:id/join
+POST /api/calls/group/:id/leave
+POST /api/calls/group/:id/participants/:userId/mute
 POST /api/channels/:id/subscribe
 POST /api/channels/:id/unsubscribe
 POST /api/chats

@@ -975,10 +975,15 @@ export const CHAT_SETTINGS_DEFAULTS = {
   allowForward: true,
   hideSubscribers: false,
   enableDiscussion: false,
+  // Групповые звонки (тик. 1797603508, решения 37.2/37.3 от 19.12.2026).
+  whoCanStartCall: 'admins',
+  callVisibility: 'initiator_admins',
 };
 
 const WHO_CAN_WRITE = ['admin', 'admin_moderators', 'all'];
 const EDIT_POSTS = ['24h', 'forever', 'never'];
+const WHO_CAN_START_CALL = ['admins', 'all'];
+const CALL_VISIBILITY = ['initiator_admins', 'self_only', 'all'];
 
 export interface ChatSettingsPatch {
   allowMessages?: boolean;
@@ -993,6 +998,8 @@ export interface ChatSettingsPatch {
   allowForward?: boolean;
   hideSubscribers?: boolean;
   enableDiscussion?: boolean;
+  whoCanStartCall?: string;
+  callVisibility?: string;
 }
 
 /**
@@ -1021,6 +1028,8 @@ export const getChatSettings = async (chatId: string, userId: string) => {
             allowForward: row.allowForward,
             hideSubscribers: row.hideSubscribers,
             enableDiscussion: row.enableDiscussion,
+            whoCanStartCall: row.whoCanStartCall ?? CHAT_SETTINGS_DEFAULTS.whoCanStartCall,
+            callVisibility: row.callVisibility ?? CHAT_SETTINGS_DEFAULTS.callVisibility,
           }
         : {}),
     },
@@ -1047,6 +1056,12 @@ export const updateChatSettings = async (
   if (patch.editPosts !== undefined && !EDIT_POSTS.includes(patch.editPosts)) {
     throw new Error(`editPosts должен быть: ${EDIT_POSTS.join(', ')}`);
   }
+  if (patch.whoCanStartCall !== undefined && !WHO_CAN_START_CALL.includes(patch.whoCanStartCall)) {
+    throw new Error(`whoCanStartCall должен быть: ${WHO_CAN_START_CALL.join(', ')}`);
+  }
+  if (patch.callVisibility !== undefined && !CALL_VISIBILITY.includes(patch.callVisibility)) {
+    throw new Error(`callVisibility должен быть: ${CALL_VISIBILITY.join(', ')}`);
+  }
 
   const data = {
     ...(patch.allowMessages !== undefined && { allowMessages: patch.allowMessages }),
@@ -1061,6 +1076,8 @@ export const updateChatSettings = async (
     ...(patch.allowForward !== undefined && { allowForward: patch.allowForward }),
     ...(patch.hideSubscribers !== undefined && { hideSubscribers: patch.hideSubscribers }),
     ...(patch.enableDiscussion !== undefined && { enableDiscussion: patch.enableDiscussion }),
+    ...(patch.whoCanStartCall !== undefined && { whoCanStartCall: patch.whoCanStartCall }),
+    ...(patch.callVisibility !== undefined && { callVisibility: patch.callVisibility }),
   };
 
   // У ChatSettings нет createdAt/updatedAt (в отличие от большинства моделей) —

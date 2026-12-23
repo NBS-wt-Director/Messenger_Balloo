@@ -381,6 +381,54 @@ export interface WsCallIncoming {
   timestamp: number;
 }
 
+/**
+ * Групповой звонок (тик. 1797603508): приглашение, вход/выход участников,
+ * отключение микрофона админом/инициатором (37.6), завершение.
+ */
+export interface WsCallGroupIncoming {
+  type: 'call.group.incoming';
+  callId: string;
+  chatId: string;
+  initiatorId: string;
+  initiatorName: string;
+  callType: 'audio' | 'video';
+  participantLimit: number;
+  timestamp: number;
+}
+
+export interface WsCallGroupJoined {
+  type: 'call.group.joined';
+  callId: string;
+  userId: string;
+  displayName: string;
+  timestamp: number;
+}
+
+export interface WsCallGroupLeft {
+  type: 'call.group.left';
+  callId: string;
+  userId: string;
+  status: string;
+  timestamp: number;
+}
+
+export interface WsCallGroupMuted {
+  type: 'call.group.muted';
+  callId: string;
+  userId: string;
+  muted: boolean;
+  changedBy: string;
+  timestamp: number;
+}
+
+export interface WsCallGroupEnded {
+  type: 'call.group.ended';
+  callId: string;
+  endedBy: string;
+  reason: string | null;
+  timestamp: number;
+}
+
 export interface WsCallAnswered {
   type: 'call.answered';
   callId: string;
@@ -481,6 +529,11 @@ export type WsOutgoingMessage =
   | WsScheduledSent
   | WsNotificationNew
   | WsCallIncoming
+  | WsCallGroupIncoming
+  | WsCallGroupJoined
+  | WsCallGroupLeft
+  | WsCallGroupMuted
+  | WsCallGroupEnded
   | WsCallAnswered
   | WsCallDeclined
   | WsCallEnded
