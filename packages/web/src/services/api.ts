@@ -1263,6 +1263,25 @@ export const api = {
   cancelCall: (callId: string) =>
     request<any>(`/api/calls/${callId}/cancel`, { method: 'POST' }),
 
+  // Групповые звонки (тик. 1797603508, решения 37.1–37.6 от 19.12.2026)
+  startGroupCall: (chatId: string, type: 'audio' | 'video' = 'audio', replaceActive = false) =>
+    request<any>('/api/calls/group', { method: 'POST', data: { chatId, type, replaceActive } }),
+  getActiveGroupCall: (chatId: string) =>
+    request<any>(`/api/calls/group/active/${encodeURIComponent(chatId)}`),
+  getGroupCall: (callId: string) =>
+    request<any>(`/api/calls/group/${encodeURIComponent(callId)}`),
+  joinGroupCall: (callId: string) =>
+    request<any>(`/api/calls/group/${encodeURIComponent(callId)}/join`, { method: 'POST' }),
+  leaveGroupCall: (callId: string) =>
+    request<any>(`/api/calls/group/${encodeURIComponent(callId)}/leave`, { method: 'POST' }),
+  muteGroupParticipant: (callId: string, userId: string, muted = true) =>
+    request<any>(
+      `/api/calls/group/${encodeURIComponent(callId)}/participants/${encodeURIComponent(userId)}/mute`,
+      { method: 'POST', data: { muted } }
+    ),
+  endGroupCall: (callId: string) =>
+    request<any>(`/api/calls/group/${encodeURIComponent(callId)}/end`, { method: 'POST' }),
+
   // История звонков (тик. 1797603507): сервер отдаёт { calls, pagination }
   getCalls: (filter = 'all', page = 1, limit = 50) =>
     request<any>(`/api/calls?filter=${encodeURIComponent(filter)}&page=${page}&limit=${limit}`),

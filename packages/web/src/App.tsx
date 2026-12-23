@@ -5,6 +5,7 @@ import { router } from '@/router';
 import { ThemeProvider, I18nProvider, AuthProvider, PresenceProvider } from '@/components/providers';
 import { CookieBanner } from '@/components/ui/CookieBanner';
 import { IncomingCallOverlay } from '@/components/call/IncomingCallOverlay';
+import { IncomingGroupCallOverlay } from '@/components/call/IncomingGroupCallOverlay';
 import { hasAnalyticsConsent } from '@/utils/cookieUtils';
 import { initYandexMetrika } from '@/utils/yandex-metrika';
 import { useAppBadge } from '@/hooks/useAppBadge';
@@ -31,6 +32,8 @@ function App() {
             <CookieBanner />
             {/* Тик. 1797603503: экран входящего звонка поверх любого роута */}
             <IncomingCallOverlay />
+            {/* Тик. 1797603508: приглашение в групповой звонок поверх роутов */}
+            <IncomingGroupCallOverlay />
           </PresenceProvider>
         </AuthProvider>
       </I18nProvider>

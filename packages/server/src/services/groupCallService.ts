@@ -136,7 +136,13 @@ export const getActiveGroupCall = async (chatId: string) => {
       isGroup: true,
       status: { in: ['ringing', 'ongoing'] },
     },
-    include: { participants: { where: { leftAt: null }, orderBy: { joinedAt: 'asc' } } },
+    include: {
+      participants: {
+        where: { leftAt: null },
+        orderBy: { joinedAt: 'asc' },
+        include: { user: { select: { username: true, displayName: true } } },
+      },
+    },
     orderBy: { createdAt: 'desc' },
   });
 };
@@ -150,6 +156,7 @@ export interface GroupCallView {
   startedAt: number;
   participants: Array<{
     userId: string;
+    displayName: string;
     isMuted: boolean;
     videoOn: boolean;
     isScreenSharing: boolean;
@@ -170,6 +177,7 @@ export const toGroupCallView = (call: any): GroupCallView => ({
   startedAt: Number(call.startedAt ?? call.createdAt ?? 0),
   participants: (call.participants ?? []).map((p: any) => ({
     userId: p.userId,
+    displayName: p.user?.displayName || p.user?.username || p.userId,
     isMuted: !!p.isMuted,
     videoOn: !!p.videoOn,
     isScreenSharing: !!p.isScreenSharing,
@@ -232,7 +240,12 @@ export const createGroupCall = async (
         create: [{ userId: initiatorId, joinedAt: now }],
       },
     },
-    include: { participants: { orderBy: { joinedAt: 'asc' } } },
+    include: {
+      participants: {
+        orderBy: { joinedAt: 'asc' },
+        include: { user: { select: { username: true, displayName: true } } },
+      },
+    },
   });
 
   const initiator = await prisma.user.findUnique({
@@ -264,7 +277,12 @@ export const createGroupCall = async (
 export const getGroupCall = async (callId: string) => {
   return prisma.call.findUnique({
     where: { id: callId },
-    include: { participants: { orderBy: { joinedAt: 'asc' } } },
+    include: {
+      participants: {
+        orderBy: { joinedAt: 'asc' },
+        include: { user: { select: { username: true, displayName: true } } },
+      },
+    },
   });
 };
 

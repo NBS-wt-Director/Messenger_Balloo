@@ -36,6 +36,7 @@ import { ReactionPicker } from '@/components/chat/ReactionPicker';
 import { EmptyChatState } from '@/components/chat/EmptyChatState';
 import { ChatBanScreen } from '@/components/chat/ChatBanScreen';
 import { api } from '@/services/api';
+import { startGroupCall } from '@/services/groupCallService';
 import { replyPrivatelyToMessage } from '@/components/chat/replyPrivately';
 import { useUIStore } from '@/store/uiStore';
 
@@ -816,23 +817,34 @@ export const ChatViewScreen: React.FC = () => {
    * Звонок из шапки чата (тик. 1797603506): в direct-чате создаём звонок на
    * сервере (POST /api/calls, статус ringing) и открываем экран активного
    * звонка — тот же путь, что у CallStartModal (тик. 1797603501).
-   * Групповые звонки не реализованы (тик. 1797603508) — кнопки 📞/📹 disabled.
+   * В группе/канале — групповой звонок (тик. 1797603508, POST /api/calls/group):
+   * экран сигнализации `/group-call` (медиа-транспорт — mediasoup после coturn).
    */
   const handleCall = useCallback(
     async (type: 'audio' | 'video') => {
-      if (!activeChat || activeChat.type !== 'direct' || !activeChat.peer) return;
-      try {
-        const call = await api.startCall(activeChat.peer.id, type);
-        navigate('/active-call', {
-          state: {
-            callId: call?.id,
-            peerId: activeChat.peer.id,
-            peerName: activeChat.peer.displayName || activeChat.peer.username || 'Собеседник',
-            callType: type,
-          },
-        });
-      } catch (error) {
-        console.error('Failed to start call:', error);
+      if (!activeChat) return;
+      if (activeChat.type === 'direct') {
+        if (!activeChat.peer) return;
+        try {
+          const call = await api.startCall(activeChat.peer.id, type);
+          navigate('/active-call', {
+            state: {
+              callId: call?.id,
+              peerId: activeChat.peer.id,
+              peerName: activeChat.peer.displayName || activeChat.peer.username || 'Собеседник',
+              callType: type,
+            },
+          });
+        } catch (error) {
+          console.error('Failed to start call:', error);
+        }
+        return;
+      }
+      const res = await startGroupCall(activeChat.id, type);
+      if (res.ok && res.callId) {
+        navigate('/group-call', { state: { callId: res.callId } });
+      } else if (res.error && res.error !== 'Звонок не начат') {
+        useUIStore.getState().showNotice(res.error);
       }
     },
     [activeChat, navigate]
@@ -937,7 +949,6 @@ export const ChatViewScreen: React.FC = () => {
             <ChatHeader
               chat={activeChat}
               onCall={handleCall}
-              callDisabled={activeChat.type !== 'direct'}
               onAttachments={() => setAttachmentPanelOpen((v) => !v)}
               // Тик. 1796379696 S3: клик по ⋮ больше НЕ открывает правую
               // панель — панель открывается кликом по названию (требование 1),

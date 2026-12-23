@@ -230,7 +230,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         </button>
         <button
           className="topbar__actions-btn"
-          title={callDisabled ? 'Групповой звонок — скоро' : 'Аудиозвонок'}
+          title={callDisabled ? 'Звонок недоступен' : 'Аудиозвонок'}
           disabled={callDisabled}
           onClick={() => onCall?.('audio')}
         >
@@ -238,7 +238,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         </button>
         <button
           className="topbar__actions-btn"
-          title={callDisabled ? 'Групповой видеозвонок — скоро' : 'Видеозвонок'}
+          title={callDisabled ? 'Звонок недоступен' : 'Видеозвонок'}
           disabled={callDisabled}
           onClick={() => onCall?.('video')}
         >

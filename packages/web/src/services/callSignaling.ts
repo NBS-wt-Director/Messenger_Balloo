@@ -13,7 +13,9 @@
 //  - call.signal    → SDP/ICE в callEngine.
 
 import { useCallStore } from '@/store/callStore';
+import { useGroupCallStore } from '@/store/groupCallStore';
 import { handleCallSignal, resetEngine } from './callEngine';
+import { refreshGroupCall } from './groupCallService';
 
 export function handleCallWsEvent(data: any): void {
   const store = useCallStore.getState();
@@ -106,6 +108,57 @@ export function handleCallWsEvent(data: any): void {
       if (callId && data.from && data.data) {
         void handleCallSignal(callId, String(data.from), data.data);
       }
+      break;
+    }
+
+    // ---- Групповые звонки (тик. 1797603508) ----
+
+    case 'call.group.incoming': {
+      // Приглашение показываем, только если сейчас нет активного звонка.
+      const groupStore = useGroupCallStore.getState();
+      if (!groupStore.active && callId) {
+        groupStore.setInvite({
+          callId,
+          chatId: String(data.chatId ?? ''),
+          initiatorId: String(data.initiatorId ?? ''),
+          initiatorName: String(data.initiatorName ?? 'Участник'),
+          callType: data.callType === 'video' ? 'video' : 'audio',
+          participantLimit: Number(data.participantLimit ?? 30),
+        });
+      }
+      break;
+    }
+
+    case 'call.group.joined': {
+      const groupStore = useGroupCallStore.getState();
+      if (groupStore.active && callId === groupStore.active.callId) {
+        void refreshGroupCall(callId);
+      }
+      break;
+    }
+
+    case 'call.group.left': {
+      const groupStore = useGroupCallStore.getState();
+      if (groupStore.active && callId === groupStore.active.callId) {
+        void refreshGroupCall(callId);
+      }
+      break;
+    }
+
+    case 'call.group.muted': {
+      const groupStore = useGroupCallStore.getState();
+      if (groupStore.active && callId === groupStore.active.callId) {
+        void refreshGroupCall(callId);
+      }
+      break;
+    }
+
+    case 'call.group.ended': {
+      const groupStore = useGroupCallStore.getState();
+      if (groupStore.active && callId === groupStore.active.callId) {
+        groupStore.patchActive({ status: 'ended' });
+      }
+      groupStore.setInvite(null);
       break;
     }
 

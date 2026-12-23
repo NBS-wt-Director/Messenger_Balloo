@@ -23,6 +23,7 @@ const TwoFactorScreen = lazy(() => import('@/screens/auth/TwoFactorScreen'));
 const ResetPasswordScreen = lazy(() => import('@/screens/auth/ResetPasswordScreen'));
 const OnboardingScreen = lazy(() => import('@/screens/onboarding/OnboardingScreen'));
 const ActiveCallScreen = lazy(() => import('@/screens/active-call/ActiveCallScreen'));
+const GroupCallScreen = lazy(() => import('@/screens/group-call/GroupCallScreen'));
 const InvitesScreen = lazy(() => import('@/screens/invites/InvitesScreen'));
 const JoinInviteScreen = lazy(() => import('@/screens/invites/JoinInviteScreen'));
 const BotsScreen = lazy(() => import('@/screens/bots/BotsScreen'));
@@ -383,6 +384,17 @@ export const router = createHashRouter([
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
           <ActiveCallScreen />
+        </Suspense>
+      </ErrorBoundary>
+    ),
+  },
+  {
+    // Групповой звонок (тик. 1797603508) — экран сигнализации, вне layout.
+    path: '/group-call',
+    element: (
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingFallback />}>
+          <GroupCallScreen />
         </Suspense>
       </ErrorBoundary>
     ),

@@ -10,13 +10,20 @@ vi.mock('@/services/callEngine', () => ({
   attachCallSocket: vi.fn(),
   sendCallMessage: vi.fn(),
 }));
+// Тик. 1797603508: групповые события синхронизируются через groupCallService.
+const refreshGroupCallMock = vi.fn();
+vi.mock('@/services/groupCallService', () => ({
+  refreshGroupCall: (...args: unknown[]) => refreshGroupCallMock(...args),
+}));
 
 import { handleCallWsEvent } from '@/services/callSignaling';
 import { useCallStore } from '@/store/callStore';
+import { useGroupCallStore } from '@/store/groupCallStore';
 
 beforeEach(() => {
   vi.clearAllMocks();
   useCallStore.getState().reset();
+  useGroupCallStore.getState().reset();
 });
 
 describe('callSignaling — WS-события звонков', () => {
@@ -167,5 +174,95 @@ describe('callSignaling — WS-события звонков', () => {
 
     handleCallWsEvent({ type: 'call.ended', callId: 'call-OTHER', endedBy: 'u3' });
     expect(useCallStore.getState().active!.status).toBe('ringing');
+  });
+});
+
+// Тик. 1797603508 — WS-события групповых звонков (call.group.*).
+describe('callSignaling — события групповых звонков', () => {
+  it('call.group.incoming → store.invite (оверлей приглашения)', () => {
+    handleCallWsEvent({
+      type: 'call.group.incoming',
+      callId: 'g-1',
+      chatId: 'chat-1',
+      initiatorId: 'u2',
+      initiatorName: 'Мария',
+      callType: 'video',
+      participantLimit: 30,
+    });
+
+    const invite = useGroupCallStore.getState().invite;
+    expect(invite).not.toBeNull();
+    expect(invite!.callId).toBe('g-1');
+    expect(invite!.initiatorName).toBe('Мария');
+    expect(invite!.callType).toBe('video');
+    expect(invite!.participantLimit).toBe(30);
+  });
+
+  it('call.group.incoming игнорируется при активном групповом звонке', () => {
+    useGroupCallStore.getState().setActive({
+      callId: 'g-0',
+      chatId: 'chat-1',
+      type: 'audio',
+      status: 'ongoing',
+      initiatorId: 'u1',
+      startedAt: Date.now(),
+      participants: [],
+    });
+
+    handleCallWsEvent({
+      type: 'call.group.incoming',
+      callId: 'g-1',
+      chatId: 'chat-1',
+      initiatorId: 'u2',
+      initiatorName: 'Мария',
+      callType: 'audio',
+      participantLimit: 30,
+    });
+
+    expect(useGroupCallStore.getState().invite).toBeNull();
+  });
+
+  it('call.group.joined/left/muted → синхронизация активного звонка', () => {
+    useGroupCallStore.getState().setActive({
+      callId: 'g-1',
+      chatId: 'chat-1',
+      type: 'audio',
+      status: 'ongoing',
+      initiatorId: 'u1',
+      startedAt: Date.now(),
+      participants: [],
+    });
+
+    handleCallWsEvent({ type: 'call.group.joined', callId: 'g-1', userId: 'u2' });
+    handleCallWsEvent({ type: 'call.group.left', callId: 'g-1', userId: 'u2' });
+    handleCallWsEvent({ type: 'call.group.muted', callId: 'g-1', userId: 'u2', muted: true });
+
+    expect(refreshGroupCallMock).toHaveBeenCalledTimes(3);
+    expect(refreshGroupCallMock).toHaveBeenCalledWith('g-1');
+  });
+
+  it('call.group.ended → status ended, invite закрывается', () => {
+    useGroupCallStore.getState().setActive({
+      callId: 'g-1',
+      chatId: 'chat-1',
+      type: 'audio',
+      status: 'ongoing',
+      initiatorId: 'u1',
+      startedAt: Date.now(),
+      participants: [],
+    });
+    useGroupCallStore.getState().setInvite({
+      callId: 'g-2',
+      chatId: 'chat-2',
+      initiatorId: 'u2',
+      initiatorName: 'Оля',
+      callType: 'audio',
+      participantLimit: 30,
+    });
+
+    handleCallWsEvent({ type: 'call.group.ended', callId: 'g-1', endedBy: 'u1' });
+
+    expect(useGroupCallStore.getState().active!.status).toBe('ended');
+    expect(useGroupCallStore.getState().invite).toBeNull();
   });
 });

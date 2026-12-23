@@ -12,6 +12,7 @@ import { api } from '@/services/api';
 import { CallsInfoModal } from './CallsInfoModal';
 import { DeviceCheckModal } from './DeviceCheckModal';
 import { CallStartModal } from './CallStartModal';
+import { GroupCallStartModal } from './GroupCallStartModal';
 
 // --- Types ---
 
@@ -174,6 +175,8 @@ function CallsScreen() {
   const [checkOpen, setCheckOpen] = useState(false);
   // C4: кнопка звонка — форма выбора контакта и типа
   const [startOpen, setStartOpen] = useState(false);
+  // Тик. 1797603508 (37.1): групповой звонок из /calls — выбор группы
+  const [groupStartOpen, setGroupStartOpen] = useState(false);
   const limit = 50;
 
   const loadCalls = async (pageNum: number, callFilter: string) => {
@@ -232,6 +235,13 @@ function CallsScreen() {
         <button type="button" className="btn btn--primary btn--sm" onClick={() => setStartOpen(true)}>
           📞 Позвонить
         </button>
+        <button
+          type="button"
+          className="btn btn--secondary btn--sm"
+          onClick={() => setGroupStartOpen(true)}
+        >
+          👥 Групповой звонок
+        </button>
         <button type="button" className="btn btn--secondary btn--sm" onClick={() => setInfoOpen(true)}>
           ❓ Что это?
         </button>
@@ -279,6 +289,13 @@ function CallsScreen() {
             <button type="button" className="btn btn--primary" onClick={() => setStartOpen(true)}>
               📞 Позвонить
             </button>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => setGroupStartOpen(true)}
+            >
+              👥 Групповой звонок
+            </button>
             <button type="button" className="btn btn--secondary" onClick={() => setInfoOpen(true)}>
               ❓ Что это?
             </button>
@@ -312,6 +329,14 @@ function CallsScreen() {
               callType: call.callType,
             },
           });
+        }}
+      />
+      <GroupCallStartModal
+        open={groupStartOpen}
+        onClose={() => setGroupStartOpen(false)}
+        onStarted={(callId) => {
+          // Тик. 1797603508: групповой звонок создан — экран сигнализации.
+          navigate('/group-call', { state: { callId } });
         }}
       />
     </div>
