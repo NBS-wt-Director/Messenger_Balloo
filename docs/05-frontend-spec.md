@@ -499,3 +499,47 @@ interface AccountStore {
 **Приоритеты режимов:** `emergency > update > notification > idle`.
 Доступность: `prefers-reduced-motion` → статичный паттерн без анимации;
 тикер не должен ломать раскладку на мобиле.
+
+---
+
+## 📱 PWA: платформа, права при запуске, установка на мобильном
+
+Тикет `tickets/active/1798105300-pwa-platform-permissions-install.md`,
+решения владельца 24.12.2026 (`РЕШЕНИЯ_ВЛАДЕЛЬЦА.md` §35).
+
+### Идентификатор платформы (`packages/web/src/services/platform.ts`)
+
+- Формат: `kind-browser-os` для web/pwa, `desktop-electron` для Electron.
+  Примеры: `web-chrome-android`, `pwa-safari-ios`, `desktop-electron`.
+- Определение: `navigator.userAgent` (Electron → `desktop-electron`),
+  `display-mode: standalone` / `navigator.standalone` → `pwa`.
+- Платформа пишется в `UserActionLog` (`POST /api/v1/actions/log`) для
+  действий: создание чата, приглашение, вход, отправка сообщения,
+  регистрация, загрузка файлов, звонки, реакции (`logUserAction` в
+  `packages/web/src/services/actionLogger.ts`, вызывается из `api.ts`).
+- Фиксация платформы упомянута в пользовательском соглашении (`RulesScreen`,
+  п.7.2) и политике конфиденциальности (`PrivacyScreen`, п.3.2/4).
+- **MVP2** — вывод платформы в UI/админке; **MVP3** — отключение или
+  искусственная подмена отображаемой платформы за баллы/платный тариф.
+
+### Права при запуске (`packages/web/src/services/permissions.ts`)
+
+- Список прав — единая константа `WEB_PERMISSIONS`: уведомления, микрофон,
+  камера, геолокация, буфер обмена.
+- **ПРАВИЛО РАСШИРЕНИЯ:** при потребности добавить право — обновить
+  `WEB_PERMISSIONS` и этот раздел.
+- При каждом запуске (`PwaStartupGate` в `App.tsx`) проверяем все права;
+  если есть `prompt`/`denied` — модалка со списком и кнопкой «Разрешить»
+  (запрос — по жесту пользователя). Для `denied` — инструкция «Разрешить
+  в настройках сайта». Закрытие запоминается на сессию вкладки.
+- **ПРАВИЛО:** при запуске функции, требующей конкретного права, запрашивать
+  это право (`ensurePermission`): микрофон/камера — `callEngine`,
+  голосовые сообщения — `VoiceMessageModal`.
+
+### Предложение установки PWA на мобильном
+
+- На мобильном устройстве, если PWA не установлено (`display-mode` не
+  standalone) — один раз показываем предложение: Android — `beforeinstallprompt`
+  + `appinstalled`; iOS/Safari — инструкция «Поделиться → На экран Домой».
+- Отказ («Не сейчас») запоминается в `localStorage`
+  (`balloo-pwa-install-dismissed`), предложение больше не повторяется.

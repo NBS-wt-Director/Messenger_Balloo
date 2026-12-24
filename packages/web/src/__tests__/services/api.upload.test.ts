@@ -22,9 +22,9 @@ describe('api.ts — Content-Type для FormData (тикет 1795381463)', () =
   });
 
   it('uploadFile: тело — FormData, Content-Type НЕ application/json', async () => {
-    let seenInit: RequestInit | undefined;
+    const seenInits: RequestInit[] = [];
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      seenInit = init;
+      seenInits.push(init!);
       return jsonResponse(200, { success: true, data: { url: 'https://cdn/x.png' } });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -32,8 +32,10 @@ describe('api.ts — Content-Type для FormData (тикет 1795381463)', () =
     const file = new File(['hello'], 'x.png', { type: 'image/png' });
     await api.uploadFile(file, 'chat-1');
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(seenInit?.body).toBeInstanceOf(FormData);
+    // Тик. 1798105300: второй запрос — логирование действия с платформой.
+    const uploadInit = seenInits.find((i) => i.body instanceof FormData);
+    expect(uploadInit).toBeTruthy();
+    const seenInit = uploadInit;
 
     const headers = (seenInit?.headers ?? {}) as Record<string, string>;
     // Ключевое: браузер сам ставит multipart/form-data + boundary.

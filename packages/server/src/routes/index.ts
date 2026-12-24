@@ -40,6 +40,7 @@ import { router as agentContextRouter } from './agentContext';
 import { router as bansRouter } from './bans';
 import { router as groupsRouter } from './groups';
 import { router as publicGroupsRouter } from './publicGroups';
+import { router as actionsRouter } from './actions';
 
 const router = Router() as import('express').Router;
 
@@ -63,6 +64,8 @@ router.use('/api/v1/groups', groupsRouter);
 // Публичные формы групп (тик. 1798055800 PR-заявки СМИ, тик. 1798055900
 // заявка на локализацию): без авторизации, поэтому вне /api/v1/groups.
 router.use('/api/groups', publicGroupsRouter);
+// Действия пользователя с платформой (тик. 1798105300): POST /api/v1/actions/log.
+router.use('/api/v1/actions', actionsRouter);
 // Пути внутри messagesRouter уже содержат полный REST-путь (/chats/:id/messages,
 // /messages/:id), поэтому монтируем на /api, а не на /api/messages: иначе
 // получалось /api/messages/messages/:id, и клиент не попадал в маршрут.

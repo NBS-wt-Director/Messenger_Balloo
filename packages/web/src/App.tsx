@@ -6,6 +6,7 @@ import { ThemeProvider, I18nProvider, AuthProvider, PresenceProvider } from '@/c
 import { CookieBanner } from '@/components/ui/CookieBanner';
 import { IncomingCallOverlay } from '@/components/call/IncomingCallOverlay';
 import { IncomingGroupCallOverlay } from '@/components/call/IncomingGroupCallOverlay';
+import { PwaStartupGate } from '@/components/PwaStartupGate';
 import { hasAnalyticsConsent } from '@/utils/cookieUtils';
 import { initYandexMetrika } from '@/utils/yandex-metrika';
 import { useAppBadge } from '@/hooks/useAppBadge';
@@ -34,6 +35,8 @@ function App() {
             <IncomingCallOverlay />
             {/* Тик. 1797603508: приглашение в групповой звонок поверх роутов */}
             <IncomingGroupCallOverlay />
+            {/* Тик. 1798105300: права при запуске + предложение установки PWA */}
+            <PwaStartupGate />
           </PresenceProvider>
         </AuthProvider>
       </I18nProvider>

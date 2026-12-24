@@ -83,13 +83,74 @@
 
 ## Подзадачи
 
-- [ ] 1. Модель `UserActionLog` + аддитивная миграция.
-- [ ] 2. Сервер: логирование действий с платформой + тесты.
-- [ ] 3. Клиент: `platform.ts`, `actionLogger.ts`, интеграция в 8 действий.
-- [ ] 4. Клиент: `permissions.ts` + модалка при запуске + правило запроса при функции.
-- [ ] 5. Клиент: предложение установки PWA на мобильном (один раз, iOS-инструкция).
-- [ ] 6. Документация + черновик пункта в соглашении/политике.
-- [ ] 7. Тесты клиента (platform, permissions, install prompt).
+- [x] 1. Модель `UserActionLog` + аддитивная миграция.
+- [x] 2. Сервер: логирование действий с платформой + тесты.
+- [x] 3. Клиент: `platform.ts`, `actionLogger.ts`, интеграция в 8 действий.
+- [x] 4. Клиент: `permissions.ts` + модалка при запуске + правило запроса при функции.
+- [x] 5. Клиент: предложение установки PWA на мобильном (один раз, iOS-инструкция).
+- [x] 6. Документация + черновик пункта в соглашении/политике.
+- [x] 7. Тесты клиента (platform, permissions, install prompt).
+
+## Ход выполнения (24.12.2026)
+
+### Сервер
+
+- `packages/shared/prisma/schema.prisma` — модель `UserActionLog`
+  (`userId`, `action`, `platform`, `createdAt`, индексы) + relation `User`;
+  миграция `20261224160000_user_action_logs` (применена `prisma migrate deploy`).
+- `packages/server/src/services/actionLogService.ts` — `USER_ACTIONS`
+  (8 действий) + `logUserAction` (валидация, пустая платформа → `unknown`).
+- `packages/server/src/controllers/actionLogController.ts`,
+  `routes/actions.ts` — `POST /api/v1/actions/log` (authRequired);
+  `routes/index.ts` — монтирование `/api/v1/actions`.
+- Тест `action-log.test.ts` (3): запись с платформой, 401 без авторизации,
+  400 на неизвестное действие, `unknown` при пустой платформе.
+
+### Клиент (`packages/web`)
+
+- `src/services/platform.ts` — `detectPlatform()` (`kind-browser-os`,
+  `desktop-electron`), `isStandalonePwa()`, `isMobileDevice()`.
+- `src/services/actionLogger.ts` — `logUserAction(action)` (best-effort,
+  `keepalive`); интеграция в `api.ts`: `createChat`/`createGroup`
+  (`chat_created`), `createInviteLink`/`createInviteLinkV2` (`invite_created`),
+  `login`, `register`, `sendMessage` (`message_sent`), `uploadFile`
+  (`file_upload`), `startCall` (`call_started`), `reactToMessage`
+  (`reaction_added`).
+- `src/services/permissions.ts` — `WEB_PERMISSIONS` (5 прав, расширяемый
+  список), `queryPermission`, `requestPermission` (по жесту),
+  `ensurePermission` (правило «функция → право»), `checkAllPermissions`.
+- `src/components/PwaStartupGate.tsx` — при запуске: модалка прав для
+  `prompt`/`denied` (для `denied` — инструкция «настройками сайта»,
+  закрытие на сессию вкладки); на мобильном без standalone — один раз
+  предложение установки (Android `beforeinstallprompt`, iOS — инструкция
+  «Поделиться → На экран Домой»), отказ в `localStorage`.
+- `src/App.tsx` — `<PwaStartupGate />`.
+- `callEngine.ts`, `VoiceMessageModal.tsx` — `ensurePermission('microphone'
+  /'camera')` перед `getUserMedia` (правило §35 п.4).
+
+### Документация
+
+- `docs/05-frontend-spec.md` — раздел «📱 PWA: платформа, права при запуске,
+  установка на мобильном» + правило расширения списка прав.
+- `RulesScreen.tsx` — п.7.2 (фиксация платформы в действиях);
+  `PrivacyScreen.tsx` — п.3.2 и цель обработки (аналитика безопасности по
+  платформе). Черновик на утверждение владельцу.
+
+### Проверки
+
+- `tsc --noEmit` (server, web) — exit 0.
+- `jest action-log.test.ts` — 3 passed; полный server jest —
+  **86 suites / 1111 tests passed**.
+- web vitest — **100 files / 780 tests passed** (новые: platform 4,
+  permissions 4, PwaStartupGate 5; поправлен `api.upload.test.ts` под
+  логирование).
+- `vite build` (web) — exit 0.
+- `scripts/server_routes.txt` — перегенерирован (423 маршрута).
+
+### На утверждение владельцу
+
+- Формулировки п.7.2 (`RulesScreen`) и п.3.2/4 (`PrivacyScreen`) о фиксации
+  платформы — черновик.
 
 ## Критерии готовности
 

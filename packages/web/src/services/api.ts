@@ -3,6 +3,7 @@
 // Browser automatically sends httpOnly cookies with requests
 
 import { getDeviceId } from '../utils/deviceId';
+import { logUserAction } from './actionLogger';
 import type {
   AttachmentDetailsResponse,
   ScheduledMessageDto,
@@ -174,24 +175,30 @@ export const api = {
     request<T>(endpoint, options),
 
   // Auth
-  login: (email: string, password: string) =>
-    request<{ user: any }>('/api/auth/login', {
+  login: async (email: string, password: string) => {
+    const res = await request<{ user: any }>('/api/auth/login', {
       method: 'POST',
       data: { email, password },
-    }),
+    });
+    logUserAction('login');
+    return res;
+  },
 
-  register: (data: {
+  register: async (data: {
     email: string;
     password: string;
     username: string;
     displayName?: string;
     // id-метка приглашения (тик. 1795270823)
     inviteCode?: string;
-  }) =>
-    request<{ user: any }>('/api/auth/register', {
+  }) => {
+    const res = await request<{ user: any }>('/api/auth/register', {
       method: 'POST',
       data,
-    }),
+    });
+    logUserAction('register');
+    return res;
+  },
 
   verifyEmail: (code: string) =>
     request<{ success: boolean }>('/api/auth/verify-email', {
@@ -361,11 +368,14 @@ export const api = {
       data,
     }),
 
-  createChat: (data: { type: string; name: string; description?: string }) =>
-    request<any>('/api/chats', {
+  createChat: async (data: { type: string; name: string; description?: string }) => {
+    const res = await request<any>('/api/chats', {
       method: 'POST',
       data,
-    }),
+    });
+    logUserAction('chat_created');
+    return res;
+  },
 
   getChatInfo: (chatId: string) =>
     request<any>(`/api/chats/${chatId}`),
@@ -439,19 +449,22 @@ export const api = {
       method: 'POST',
     }),
 
-  createInviteLink: (chatId: string, maxUses?: number, expiresAt?: string, addToContacts?: boolean) =>
-    request<any>(`/api/chats/${chatId}/invite`, {
+  createInviteLink: async (chatId: string, maxUses?: number, expiresAt?: string, addToContacts?: boolean) => {
+    const res = await request<any>(`/api/chats/${chatId}/invite`, {
       method: 'POST',
       data: { maxUses, expiresAt, addToContacts },
-    }),
+    });
+    logUserAction('invite_created');
+    return res;
+  },
 
   // Invite links with TTL (owner decision 23.12.2026, ticket 1798026591, answer 6):
   // 3 ttl types — permanent / timed (1–90 days) / onetime; slug-only links.
-  createInviteLinkV2: (
+  createInviteLinkV2: async (
     chatId: string,
     opts?: { ttlType?: 'permanent' | 'timed' | 'onetime'; durationDays?: number; slug?: string; addToContacts?: boolean }
-  ) =>
-    request<any>(`/api/chats/${chatId}/invite`, {
+  ) => {
+    const res = await request<any>(`/api/chats/${chatId}/invite`, {
       method: 'POST',
       data: {
         ttlType: opts?.ttlType ?? 'permanent',
@@ -459,7 +472,10 @@ export const api = {
         slug: opts?.slug,
         addToContacts: opts?.addToContacts ?? false,
       },
-    }),
+    });
+    logUserAction('invite_created');
+    return res;
+  },
 
   // Join requests (owner decision 23.12.2026, ticket 1798026591, answer 5).
   createJoinRequest: (chatId: string, comment?: string) =>
@@ -623,7 +639,7 @@ export const api = {
     return res?.messages ?? [];
   },
 
-  sendMessage: (
+  sendMessage: async (
     chatId: string,
     data: {
       type: string;
@@ -642,11 +658,14 @@ export const api = {
         data?: Record<string, unknown>;
       }>;
     }
-  ) =>
-    request<any>(`/api/chats/${chatId}/messages`, {
+  ) => {
+    const res = await request<any>(`/api/chats/${chatId}/messages`, {
       method: 'POST',
       data,
-    }),
+    });
+    logUserAction('message_sent');
+    return res;
+  },
 
   updateMessage: (messageId: string, content: string) =>
     request<any>(`/api/messages/${messageId}`, {
@@ -679,11 +698,14 @@ export const api = {
       data: { messageIds, chatIds },
     }),
 
-  reactToMessage: (messageId: string, emoji: string) =>
-    request<any>(`/api/messages/${messageId}/reactions`, {
+  reactToMessage: async (messageId: string, emoji: string) => {
+    const res = await request<any>(`/api/messages/${messageId}/reactions`, {
       method: 'POST',
       data: { emoji },
-    }),
+    });
+    logUserAction('reaction_added');
+    return res;
+  },
 
   // Тик. 1796027870 B2: снятие своей реакции (toggle). Сервер ждёт emoji
   // в query-параметре (routes/messages.ts:54, контроллер читает req.query.emoji).
@@ -749,15 +771,17 @@ export const api = {
 
   // Сервер (uploadController.uploadMessageFile) требует chatId в body —
   // без него 400 (тик. 1792124253)
-  uploadFile: (file: File, chatId: string) => {
+  uploadFile: async (file: File, chatId: string) => {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('chatId', chatId);
-    return request<any>('/api/upload/file', {
+    const res = await request<any>('/api/upload/file', {
       method: 'POST',
       body: formData,
       headers: {},
     });
+    logUserAction('file_upload');
+    return res;
   },
 
   // Stories
@@ -1240,8 +1264,11 @@ export const api = {
   },
 
   // Groups — missing methods
-  createGroup: (data: { name: string; description?: string; type: string; memberIds?: string[] }) =>
-    request<any>('/api/chats', { method: 'POST', data: { ...data, type: 'group' } }),
+  createGroup: async (data: { name: string; description?: string; type: string; memberIds?: string[] }) => {
+    const res = await request<any>('/api/chats', { method: 'POST', data: { ...data, type: 'group' } });
+    logUserAction('chat_created');
+    return res;
+  },
 
   updateGroup: (chatId: string, data: { name?: string; description?: string; avatarUrl?: string }) =>
     request<any>(`/api/chats/${chatId}`, { method: 'PUT', data }),
@@ -1407,8 +1434,11 @@ export const api = {
     request<any>('/api/users/me/onboarding', { method: 'PATCH' }),
 
   // Звонки (тик. 1792160015)
-  startCall: (calleeId: string, type: 'audio' | 'video' = 'audio') =>
-    request<any>('/api/calls', { method: 'POST', data: { calleeId, type } }),
+  startCall: async (calleeId: string, type: 'audio' | 'video' = 'audio') => {
+    const res = await request<any>('/api/calls', { method: 'POST', data: { calleeId, type } });
+    logUserAction('call_started');
+    return res;
+  },
 
   endCall: (callId: string) =>
     request<any>(`/api/calls/${callId}/end`, { method: 'POST' }),

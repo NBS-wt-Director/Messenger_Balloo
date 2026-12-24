@@ -8,6 +8,7 @@
 // (coturn на 188.73.176.34 — решение 74; учётки вписываются при деплое).
 
 import { useCallStore } from '@/store/callStore';
+import { ensurePermission } from '@/services/permissions';
 
 let pc: RTCPeerConnection | null = null;
 let currentCallId: string | null = null;
@@ -83,6 +84,9 @@ function iceServers(): RTCIceServer[] {
 // ============================================================
 
 async function getLocalStream(callType: 'audio' | 'video'): Promise<MediaStream> {
+  // Правило §35 п.4: при запуске функции, требующей права, запрашиваем его.
+  await ensurePermission('microphone');
+  if (callType === 'video') await ensurePermission('camera');
   if (callType === 'video') {
     try {
       return await navigator.mediaDevices.getUserMedia({
