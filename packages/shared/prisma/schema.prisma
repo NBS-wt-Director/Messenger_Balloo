@@ -460,6 +460,8 @@ model Chat {
   chatAdminsOf   CorporateChatAdmin[]
   chatAdminLinks CorporateChatAdmin[]         @relation("CorporateTargetChat")
   advertising    AdvertisingOrder[]
+  // Входящие PR-заявки СМИ (тик. 1798055800).
+  prRequests     MediaPrRequest[]
 
   @@index([createdAt])
   @@map("chats")
@@ -2354,4 +2356,34 @@ model BanAppeal {
   @@index([userId])
   @@index([decision])
   @@map("ban_appeals")
+}
+
+// ============================================================
+// Входящие PR-заявки СМИ (тик. 1798055800, решение владельца
+// 23.12.2026, РЕШЕНИЯ_ВЛАДЕЛЬЦА.md §31 п.9). Макет-источник:
+// mockups/balloo-su/group-settings.html, Tab 4 «СМИ» → «📨 PR-заявки».
+// ============================================================
+
+// Заявка от СМИ/журналиста в группу типа «СМИ». Отправляется публичной
+// формой без авторизации; обрабатывается owner/admin/moderator группы.
+model MediaPrRequest {
+  id             String  @id @default(cuid()) @db.VarChar(25)
+  groupId        String
+  fromName       String  @db.VarChar(120)
+  // Контакт для ответа: email или телефон.
+  fromContact    String  @db.VarChar(255)
+  subject        String  @db.VarChar(255)
+  message        String  @db.Text
+  // pending | accepted | rejected
+  status         String  @default("pending") @db.VarChar(20)
+  // Текст ответа админа (сохраняется при accept/reject).
+  responseText   String? @db.Text
+  respondedById  String? @db.VarChar(25)
+  respondedAt    BigInt?
+  createdAt      BigInt  @default(0)
+
+  chat Chat @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, status])
+  @@map("media_pr_requests")
 }

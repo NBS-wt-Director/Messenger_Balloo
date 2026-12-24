@@ -220,6 +220,7 @@ GET /api/v1/groups/:id/export
 GET /api/v1/groups/:id/export/members
 GET /api/v1/groups/:id/join-requests
 GET /api/v1/groups/:id/offices
+GET /api/v1/groups/:id/pr-requests
 GET /api/v1/groups/:id/rules/acceptances
 GET /api/v1/groups/:id/schedule
 GET /api/v1/groups/:id/settings
@@ -333,6 +334,7 @@ POST /api/downloads/upload-mobile-file
 POST /api/features
 POST /api/features/:id/comments
 POST /api/features/:id/vote
+POST /api/groups/:id/pr-request
 POST /api/hiring/categories
 POST /api/hiring/departments
 POST /api/hiring/pages
@@ -405,6 +407,8 @@ POST /api/v1/groups/:id/join-requests/:requestId/reject
 POST /api/v1/groups/:id/leave
 POST /api/v1/groups/:id/members
 POST /api/v1/groups/:id/offices
+POST /api/v1/groups/:id/pr-requests/:requestId/accept
+POST /api/v1/groups/:id/pr-requests/:requestId/reject
 POST /api/v1/groups/:id/rules/accept
 POST /api/v1/groups/:id/schedule
 POST /api/v1/groups/:id/showcase

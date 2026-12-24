@@ -164,6 +164,17 @@ function GroupSettingsScreen() {
   } | null>(null);
   const [templateBusy, setTemplateBusy] = useState(false);
 
+  // Входящие PR-заявки СМИ (тик. 1798055800, макет group-settings Tab 4).
+  const [prRequests, setPrRequests] = useState<any[]>([]);
+  const [prRequestsLoading, setPrRequestsLoading] = useState(false);
+  // Модалка ответа: accept — принять, reject — отклонить.
+  const [prResponseForm, setPrResponseForm] = useState<{
+    requestId: string;
+    action: 'accept' | 'reject';
+    subject: string;
+    text: string;
+  } | null>(null);
+
   const canManage = myRole === 'owner' || myRole === 'admin';
   // Шаблоны создают/правят owner/admin/moderator (тик. 1798055600, В-3 по аналогии).
   const canManageTemplates =
@@ -241,6 +252,24 @@ function GroupSettingsScreen() {
   useEffect(() => {
     if (activeTab === 'templates') void loadTemplates();
   }, [activeTab, loadTemplates]);
+
+  // PR-заявки СМИ (тик. 1798055800): список доступен управляющим группы.
+  const loadPrRequests = useCallback(async () => {
+    if (!chatId) return;
+    setPrRequestsLoading(true);
+    try {
+      const list = await api.listPrRequests(chatId);
+      setPrRequests(Array.isArray(list) ? list : []);
+    } catch {
+      setPrRequests([]);
+    } finally {
+      setPrRequestsLoading(false);
+    }
+  }, [chatId]);
+
+  useEffect(() => {
+    if (activeTab === 'media') void loadPrRequests();
+  }, [activeTab, loadPrRequests]);
 
   // Корпоративные настройки (тик. 1798055700): списки офисов/витрины/чатов/рекламы.
   const loadCorporate = useCallback(async () => {
@@ -401,6 +430,22 @@ function GroupSettingsScreen() {
       await loadCorporate();
     } catch (err: any) {
       alert(err.message || 'Ошибка заказа рекламы');
+    }
+  };
+
+  const handleRespondPr = async () => {
+    if (!prResponseForm || !chatId) return;
+    try {
+      await api.respondPrRequest(
+        chatId,
+        prResponseForm.requestId,
+        prResponseForm.action,
+        prResponseForm.text.trim() || undefined
+      );
+      setPrResponseForm(null);
+      await loadPrRequests();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка обработки PR-заявки');
     }
   };
 
@@ -1281,6 +1326,91 @@ function GroupSettingsScreen() {
               </p>
             </div>
 
+            {/* Входящие PR-заявки СМИ (тик. 1798055800, макет group-settings Tab 4) */}
+            <div className="card mb-6">
+              <h3 className="text-lg font-semibold mb-4">📨 PR-заявки (входящие)</h3>
+              {prRequestsLoading && <p className="text-sm text-muted">Загрузка…</p>}
+              {!prRequestsLoading && prRequests.length === 0 && (
+                <p className="text-sm text-muted">PR-заявок пока нет</p>
+              )}
+              {!prRequestsLoading &&
+                prRequests.map((r: any) => (
+                  <div
+                    key={r.id}
+                    className="card mb-2"
+                    style={{
+                      borderLeft:
+                        r.status === 'pending'
+                          ? '3px solid var(--warning)'
+                          : r.status === 'accepted'
+                            ? '3px solid var(--accent)'
+                            : '3px solid var(--danger, #ef4444)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <strong>{r.subject}</strong>
+                      <span
+                        className={
+                          r.status === 'pending'
+                            ? 'chip chip--warning'
+                            : r.status === 'accepted'
+                              ? 'chip chip--accent'
+                              : 'chip chip--outline'
+                        }
+                      >
+                        {r.status === 'pending'
+                          ? 'Ожидает'
+                          : r.status === 'accepted'
+                            ? 'Принята'
+                            : 'Отклонена'}
+                      </span>
+                    </div>
+                    <p className="text-sm text-secondary">
+                      От: {r.fromName} ({r.fromContact}) ·{' '}
+                      {new Date(Number(r.createdAt) * 1000).toLocaleDateString('ru-RU')}
+                    </p>
+                    {r.message && (
+                      <p className="text-sm text-secondary" style={{ whiteSpace: 'pre-wrap' }}>
+                        {r.message}
+                      </p>
+                    )}
+                    {r.responseText && (
+                      <p className="text-xs text-muted">Ответ: {r.responseText}</p>
+                    )}
+                    {r.status === 'pending' && canManageTemplates && (
+                      <div className="flex gap-2 mt-2">
+                        <button
+                          className="btn btn--primary btn--sm"
+                          onClick={() =>
+                            setPrResponseForm({
+                              requestId: r.id,
+                              action: 'accept',
+                              subject: r.subject,
+                              text: '',
+                            })
+                          }
+                        >
+                          Ответить
+                        </button>
+                        <button
+                          className="btn btn--tertiary btn--sm"
+                          onClick={() =>
+                            setPrResponseForm({
+                              requestId: r.id,
+                              action: 'reject',
+                              subject: r.subject,
+                              text: '',
+                            })
+                          }
+                        >
+                          Отклонить
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+            </div>
+
             <div className="card" style={{ opacity: 0.6 }}>
               <h3 className="text-lg font-semibold mb-4">Реклама</h3>
               <p className="text-sm text-muted">
@@ -1893,6 +2023,52 @@ function GroupSettingsScreen() {
               onClick={handleSaveAdvertising}
             >
               Отправить заказ
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* Модалка ответа на PR-заявку СМИ (тик. 1798055800) */}
+    {prResponseForm && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={prResponseForm.action === 'accept' ? 'Ответ на PR-заявку' : 'Отклонить PR-заявку'}
+        onClick={() => setPrResponseForm(null)}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 16,
+        }}
+      >
+        <div
+          className="card"
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: 460, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
+        >
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>
+            {prResponseForm.action === 'accept' ? '✉️ Ответ на заявку' : '🚫 Отклонить заявку'}
+          </h3>
+          <p className="text-sm text-muted mb-4">«{prResponseForm.subject}»</p>
+          <div className="form-group">
+            <label className="form-label">
+              {prResponseForm.action === 'accept' ? 'Текст ответа' : 'Причина отклонения (необязательно)'}
+            </label>
+            <textarea
+              className="form-input form-input--textarea"
+              rows={4}
+              maxLength={5000}
+              value={prResponseForm.text}
+              onChange={(e) => setPrResponseForm({ ...prResponseForm, text: e.target.value })}
+            />
+          </div>
+          <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn btn--tertiary" onClick={() => setPrResponseForm(null)}>
+              Отмена
+            </button>
+            <button className="btn btn--primary" onClick={handleRespondPr}>
+              {prResponseForm.action === 'accept' ? 'Принять и ответить' : 'Отклонить'}
             </button>
           </div>
         </div>

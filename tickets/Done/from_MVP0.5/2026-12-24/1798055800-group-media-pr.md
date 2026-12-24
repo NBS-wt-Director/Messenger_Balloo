@@ -44,11 +44,39 @@ MD: `mockups/balloo-su/group-settings.md`.
 
 ## Подзадачи
 
-- [ ] 1. Модель `MediaPrRequest` + миграция + публичный `POST /:id/pr-request`.
-- [ ] 2. Сервис + эндпоинты списка/принятия/отклонения + routes.txt.
-- [ ] 3. WS-событие `group:pr_request_received`.
-- [ ] 4. UI: блок PR-заявок во вкладке «СМИ».
-- [ ] 5. Тесты: публичная отправка (201), права на список/ответ, статусы.
+- [x] 1. Модель `MediaPrRequest` + миграция + публичный `POST /:id/pr-request`.
+- [x] 2. Сервис + эндпоинты списка/принятия/отклонения + routes.txt.
+- [x] 3. WS-событие `group:pr_request_received`.
+- [x] 4. UI: блок PR-заявок во вкладке «СМИ».
+- [x] 5. Тесты: публичная отправка (201), права на список/ответ, статусы.
+
+## Ход выполнения (24.12.2026)
+
+- `packages/shared/prisma/schema.prisma` — модель `MediaPrRequest` + relation
+  `Chat.prRequests`; миграция `20261224140000_media_pr_requests` (применена
+  `prisma migrate deploy`).
+- `packages/server/src/services/mediaPrService.ts` — публичная подача
+  (только для `groupType='media'`, валидация), список, accept/reject с
+  `responseText`; best-effort email автору при `@` в контакте.
+- `packages/server/src/controllers/mediaPrController.ts`,
+  `routes/mediaPr.ts` (публичный `POST /api/groups/:id/pr-request`,
+  лимитеры 5/час и 20/сутки), `routes/groups.ts` (список/accept/reject).
+- `packages/server/src/ws/types.ts` — `WsGroupPrRequestReceived`
+  (`group:pr_request_received`), добавлен в `WsOutgoingMessage`.
+- `packages/web/src/services/api.ts` — `listPrRequests`, `respondPrRequest`.
+- `GroupSettingsScreen.tsx` — вкладка «СМИ»: блок «📨 PR-заявки (входящие)»,
+  модалка ответа/отклонения, обновление списка.
+- `scripts/server_routes.txt` — перегенерирован (`list-server-routes.cjs`).
+- Тест `group-media-pr.test.ts` (5): 201, валидация, права, accept/reject,
+  повторный ответ 400, чужая группа 404.
+
+### Проверки
+
+- `tsc --noEmit` (server, web) — exit 0.
+- `jest src/__tests__/group-media-pr.test.ts` — 5 passed.
+- Полный прогон server jest — **84 suites / 1105 tests passed**.
+- Полный прогон web vitest — **97 files / 766 tests passed**.
+- `vite build` (web) — exit 0 (`✓ built in 8.29s`).
 
 ## Критерии готовности
 

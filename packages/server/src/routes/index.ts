@@ -39,6 +39,7 @@ import { router as teamApplicationsRouter } from './teamApplications';
 import { router as agentContextRouter } from './agentContext';
 import { router as bansRouter } from './bans';
 import { router as groupsRouter } from './groups';
+import { router as mediaPrRouter } from './mediaPr';
 
 const router = Router() as import('express').Router;
 
@@ -59,6 +60,9 @@ router.use('/api/users', usersRouter);
 router.use('/api/chats', chatsRouter);
 // Канон группового API (решение владельца 23.12.2026, тик. 1798026591, ответ 10).
 router.use('/api/v1/groups', groupsRouter);
+// Публичная PR-заявка СМИ (тик. 1798055800): без авторизации, поэтому вне
+// /api/v1/groups (там все маршруты под authRequired).
+router.use('/api/groups', mediaPrRouter);
 // Пути внутри messagesRouter уже содержат полный REST-путь (/chats/:id/messages,
 // /messages/:id), поэтому монтируем на /api, а не на /api/messages: иначе
 // получалось /api/messages/messages/:id, и клиент не попадал в маршрут.

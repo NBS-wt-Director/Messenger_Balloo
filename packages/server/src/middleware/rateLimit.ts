@@ -166,6 +166,36 @@ export const bugReportDailyLimiter: RateLimitRequestHandler = rateLimit({
 });
 
 /**
+ * Лимитер публичной PR-заявки СМИ (тик. 1798055800). Отправитель не
+ * авторизован, поэтому как у «Сообщить о баге»: 5/час и 20/сутки на IP.
+ */
+export const prRequestHourlyLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: {
+    error: 'Слишком много PR-заявок, попробуйте позже',
+    retryAfter: '1 hour',
+  },
+  keyGenerator: getClientId,
+});
+
+export const prRequestDailyLimiter: RateLimitRequestHandler = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: {
+    error: 'Дневной лимит PR-заявок исчерпан',
+    retryAfter: '24 hours',
+  },
+  keyGenerator: (req) => `day:${getClientId(req)}`,
+});
+
+/**
  * Выбор лимитера по пути и методу запроса (тик. 1795343610).
  * Экспортируется для юнит-тестов маршрутизации.
  *

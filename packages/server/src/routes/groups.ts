@@ -50,6 +50,11 @@ import {
   postAdvertising,
   getAdvertising,
 } from '../controllers/corporateController';
+import {
+  getPrRequests,
+  acceptPrRequest,
+  rejectPrRequest,
+} from '../controllers/mediaPrController';
 
 const prisma = new PrismaClient();
 const router = Router() as import('express').Router;
@@ -172,6 +177,12 @@ router.patch('/:id/employee-chat-admins', authRequired, patchEmployeeChatAdmins)
 
 router.post('/:id/advertising', authRequired, postAdvertising);
 router.get('/:id/advertising', authRequired, getAdvertising);
+
+// Входящие PR-заявки СМИ (тик. 1798055800). Публичная подача —
+// routes/mediaPr.ts (POST /api/groups/:id/pr-request, без авторизации).
+router.get('/:id/pr-requests', authRequired, getPrRequests);
+router.post('/:id/pr-requests/:requestId/accept', authRequired, acceptPrRequest);
+router.post('/:id/pr-requests/:requestId/reject', authRequired, rejectPrRequest);
 
 // Шаблоны сообщений группы (тик. 1798055600).
 router.get('/:id/templates', authRequired, listTemplates);

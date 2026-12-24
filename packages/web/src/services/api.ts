@@ -575,6 +575,21 @@ export const api = {
     data: { advertiserContact: string; message: string }
   ) => request<any>(`/api/v1/groups/${chatId}/advertising`, { method: 'POST', data }),
 
+  // Incoming PR requests from media (owner decision 23.12.2026 §31 п.9;
+  // ticket 1798055800). Public submission lives on the group public page.
+  listPrRequests: (chatId: string) =>
+    request<any[]>(`/api/v1/groups/${chatId}/pr-requests`),
+  respondPrRequest: (
+    chatId: string,
+    requestId: string,
+    action: 'accept' | 'reject',
+    responseText?: string
+  ) =>
+    request<any>(`/api/v1/groups/${chatId}/pr-requests/${requestId}/${action}`, {
+      method: 'POST',
+      data: { responseText },
+    }),
+
   leaveChat: (chatId: string) =>
     request<{ success: boolean }>(`/api/chats/${chatId}/leave`, {
       method: 'POST',
