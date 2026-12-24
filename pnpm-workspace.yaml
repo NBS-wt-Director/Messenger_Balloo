@@ -9,6 +9,10 @@ allowBuilds:
   electron-winstaller: false
   esbuild: true
   prisma: true
+  # puppeteer: postinstall скачивает Chromium (~150MB) в ~/.cache/puppeteer.
+  # На проде (Dockerfile.server) браузер ставится системным пакетом chromium и
+  # подключается через PUPPETEER_EXECUTABLE_PATH, поэтому build-скрипт отключён.
+  puppeteer: false
   # react-native-screens@3.31.x: postinstall «bob build && husky install» падает —
   # bob это devDependency самого upstream-пакета, pnpm не ставит devDeps зависимостей
   # (воспроизведено локально на чистом store: «bob: not found», ELIFECYCLE, exit 1 —

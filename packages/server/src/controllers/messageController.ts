@@ -89,6 +89,9 @@ export const sendMessage = async (req: AuthenticatedRequest, res: Response, next
     } else if (error.message.includes('Писать в этот чат могут только')) {
       // whoCanWrite (тик. 1796458062 G2/G3)
       res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не позволяет отправлять сообщения')) {
+      // Решение владельца 23.12.2026 (тик. 1798026591, ответ 3): роль «Читатель».
+      res.status(403).json({ error: 'Forbidden', message: error.message });
     } else if (error.message.includes('не найдено')) {
       res.status(404).json({ error: 'Not Found', message: error.message });
     } else if (error.message.includes('заблокировали уведомления')) {

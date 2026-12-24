@@ -38,6 +38,7 @@ import { router as notificationsRouter } from './notifications';
 import { router as teamApplicationsRouter } from './teamApplications';
 import { router as agentContextRouter } from './agentContext';
 import { router as bansRouter } from './bans';
+import { router as groupsRouter } from './groups';
 
 const router = Router() as import('express').Router;
 
@@ -56,6 +57,8 @@ router.use('/api/auth', authRouter);
 router.use('/api/users', contactGroupsRouter);
 router.use('/api/users', usersRouter);
 router.use('/api/chats', chatsRouter);
+// Канон группового API (решение владельца 23.12.2026, тик. 1798026591, ответ 10).
+router.use('/api/v1/groups', groupsRouter);
 // Пути внутри messagesRouter уже содержат полный REST-путь (/chats/:id/messages,
 // /messages/:id), поэтому монтируем на /api, а не на /api/messages: иначе
 // получалось /api/messages/messages/:id, и клиент не попадал в маршрут.

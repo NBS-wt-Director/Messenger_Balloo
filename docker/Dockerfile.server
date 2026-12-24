@@ -53,7 +53,12 @@ WORKDIR /app
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates curl libatomic1 \
+    chromium \
     && rm -rf /var/lib/apt/lists/*
+
+# PDF-экспорт чатов (тик. 1798026591, решение 32.2 от 23.12.2026): puppeteer
+# использует системный Chromium (pnpm build-скрипт отключён в pnpm-workspace.yaml).
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable && corepack prepare pnpm@11.17.0 --activate

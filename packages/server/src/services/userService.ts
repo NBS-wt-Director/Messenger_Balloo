@@ -280,6 +280,23 @@ export const getPublicProfile = async (username: string, viewerId?: string) => {
   }
 
   // --- Возвращаем публичный профиль ---
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 13): список
+  // публичных групп, в которых состоит пользователь (MVP1).
+  const publicGroupRows = await prisma.userChat.findMany({
+    where: { userId: publicProfile.userId, chat: { groupType: 'public' } },
+    select: {
+      chat: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true,
+          groupType: true,
+          _count: { select: { members: true } },
+        },
+      },
+    },
+  });
+
   return {
     id: publicProfile.userId,
     username: publicProfile.username,
@@ -289,6 +306,13 @@ export const getPublicProfile = async (username: string, viewerId?: string) => {
     isPrivate: publicProfile.isPrivate,
     // Тикет 1795560001: presence из памяти WS-сервера.
     online: roomManager.isUserOnline(publicProfile.userId),
+    publicGroups: publicGroupRows.map((row) => ({
+      id: row.chat.id,
+      name: row.chat.name ?? '',
+      avatarUrl: row.chat.avatarUrl,
+      groupType: row.chat.groupType,
+      memberCount: row.chat._count.members,
+    })),
     profile: publicProfile.user.profile
       ? {
           bio: publicProfile.user.profile.bio,

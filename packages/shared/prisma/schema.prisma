@@ -153,6 +153,8 @@ model User {
   bansReceived       UserBan[]    @relation("UserBanUser")
   warningsGiven      UserWarning[] @relation("UserWarningAdmin")
   warningsReceived   UserWarning[] @relation("UserWarningUser")
+  chatJoinRequests   ChatJoinRequest[]
+  chatRulesAcceptances ChatRulesAcceptance[]
   userChats          UserChat[]
   messages           Message[]    @relation("MessageSender")
   inviteLinks        InviteLink[]
@@ -445,6 +447,10 @@ model Chat {
   scheduledMessages ScheduledMessage[]
   reactionEmojis ChatReaction[]
   adminPermissions ChatAdminPermission[]
+  // Решения владельца 23.12.2026 (тик. 1798026591): заявки на вступление и
+  // факт ознакомления с правилами группы.
+  joinRequests   ChatJoinRequest[]
+  rulesAcceptances ChatRulesAcceptance[]
 
   @@index([createdAt])
   @@map("chats")
@@ -494,6 +500,10 @@ model ChatSettings {
   // кто может начинать звонок и кто его видит/может войти.
   whoCanStartCall   String  @default("admins") @db.VarChar(20) // admins | all
   callVisibility    String  @default("initiator_admins") @db.VarChar(20) // initiator_admins | self_only | all
+
+  // PDF-экспорт (тик. 1798026591, решение 32.2 от 23.12.2026):
+  // all — все члены группы (по умолчанию), mods — только owner/admin/moderator.
+  exportAccess      String  @default("all") @db.VarChar(20) // all | mods
 
   // Relations
   chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
@@ -1963,6 +1973,46 @@ model GroupMediaRequest {
   @@index([groupId])
   @@index([status])
   @@map("group_media_requests")
+}
+
+// Заявка на вступление в закрытую группу (решение владельца 23.12.2026,
+// ответ 5: «инвайты + заявки сходу», тик. 1798026591). Создаётся, когда
+// у группы включён requiredApprove; одобрение/отклонение — админом группы.
+model ChatJoinRequest {
+  id         String  @id @default(cuid()) @db.VarChar(25)
+  chatId     String
+  userId     String
+  status     String  @default("pending") // pending | approved | rejected
+  comment    String? @db.Text
+  reviewedBy String? @db.VarChar(25)
+  reviewedAt BigInt?
+  createdAt  BigInt  @default(0)
+  updatedAt  BigInt  @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, userId])
+  @@index([chatId, status])
+  @@index([userId])
+  @@map("chat_join_requests")
+}
+
+// Факт ознакомления участника с правилами группы (решение владельца
+// 23.12.2026, ответ 14: «факт ознакомления хранить» — кто и когда подтвердил).
+model ChatRulesAcceptance {
+  id         String  @id @default(cuid()) @db.VarChar(25)
+  chatId     String
+  userId     String
+  rulesHash  String? @db.VarChar(64)
+  acceptedAt BigInt  @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, userId])
+  @@index([chatId])
+  @@map("chat_rules_acceptances")
 }
 
 // ============================================================

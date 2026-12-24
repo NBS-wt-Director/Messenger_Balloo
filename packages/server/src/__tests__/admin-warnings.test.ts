@@ -165,11 +165,12 @@ describe('Предупреждения: дорога к бану (тик. 179760
     expect(banRows).toBe(0);
 
     // Последнее уведомление предупреждает об открытой дороге к бану.
-    const bell = await prisma.notification.findFirst({
+    // createdAt — секунды: 7 уведомлений подряд могут попасть в одну секунду,
+    // поэтому ищем среди всех, а не берём первую строку orderBy createdAt.
+    const bells = await prisma.notification.findMany({
       where: { userId: target.id, type: 'moderation' },
-      orderBy: { createdAt: 'desc' },
     });
-    expect(bell!.preview).toContain('Дорога к бану открыта');
+    expect(bells.some((b) => b.preview.includes('Дорога к бану открыта'))).toBe(true);
   });
 
   it('предупреждения не сбрасываются: смена статуса не трогает счётчик', async () => {

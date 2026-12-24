@@ -25,7 +25,7 @@ const ALLOWED_ROLES = ['user', 'moderator', 'admin'] as const;
 const USER_STATUSES = ['active', 'banned', 'suspended', 'deleted'] as const;
 const CHAT_TYPES = ['direct', 'group', 'channel'] as const;
 const GROUP_TYPES = ['ordinary', 'public', 'media', 'corporate'] as const;
-const CHAT_MEMBER_ROLES = ['owner', 'admin', 'moderator', 'writer', 'member'] as const;
+const CHAT_MEMBER_ROLES = ['owner', 'admin', 'moderator', 'author', 'writer', 'member', 'reader'] as const;
 const MESSAGE_TYPES = [
   'text',
   'image',

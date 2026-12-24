@@ -21,6 +21,14 @@ import {
   removeAdmin,
   updateAdminRole,
   exportChat,
+  exportChatMembers,
+  importChatMembers,
+  createJoinRequest,
+  listJoinRequests,
+  approveJoinRequest,
+  rejectJoinRequest,
+  acceptRules,
+  listRulesAcceptances,
 } from '../controllers/chatController';
 import {
   createScheduled,
@@ -137,9 +145,35 @@ router.delete('/:id/admins/:adminId', authRequired, removeAdmin);
 router.put('/:id/admins/:adminId/role', authRequired, updateAdminRole);
 
 // ============================================================
-// GET /api/chats/:id/export — экспорт чата
+// GET /api/chats/:id/export — экспорт чата (html | json | csv)
 // ============================================================
 router.get('/:id/export', authRequired, exportChat);
+
+// ============================================================
+// Экспорт/импорт участников (решение владельца 23.12.2026,
+// тик. 1798026591, ответ 7):
+// GET  /api/chats/:id/export/members?format=json|csv
+// POST /api/chats/:id/import/members  { format, data }
+// ============================================================
+router.get('/:id/export/members', authRequired, exportChatMembers);
+router.post('/:id/import/members', authRequired, importChatMembers);
+
+// ============================================================
+// Заявки на вступление и правила группы (решение владельца
+// 23.12.2026, тик. 1798026591, ответы 5 и 14):
+// POST /api/chats/:id/join-request
+// GET  /api/chats/:id/join-requests
+// POST /api/chats/:id/join-requests/:requestId/approve
+// POST /api/chats/:id/join-requests/:requestId/reject
+// POST /api/chats/:id/rules/accept
+// GET  /api/chats/:id/rules/acceptances
+// ============================================================
+router.post('/:id/join-request', authRequired, createJoinRequest);
+router.get('/:id/join-requests', authRequired, listJoinRequests);
+router.post('/:id/join-requests/:requestId/approve', authRequired, approveJoinRequest);
+router.post('/:id/join-requests/:requestId/reject', authRequired, rejectJoinRequest);
+router.post('/:id/rules/accept', authRequired, acceptRules);
+router.get('/:id/rules/acceptances', authRequired, listRulesAcceptances);
 
 // ============================================================
 // Отложенные сообщения (тик. 1796027870 C7)

@@ -15,8 +15,16 @@ import {
   getChatSettings as getChatSettingsService,
   updateChatSettings as updateChatSettingsService,
   getOrCreateNotesChat,
+  emitGroupEvent,
+  createJoinRequest as createJoinRequestService,
+  listJoinRequests as listJoinRequestsService,
+  approveJoinRequest as approveJoinRequestService,
+  rejectJoinRequest as rejectJoinRequestService,
+  acceptChatRules as acceptChatRulesService,
+  listRulesAcceptances as listRulesAcceptancesService,
 } from '../services/chatService';
 import { getChatAttachments as getChatAttachmentsService } from '../services/messageService';
+import { renderHtmlToPdf } from '../services/pdfExportService';
 import { ensureMutualContacts } from '../services/userService';
 import { notifyInviteAccepted } from '../services/notificationService';
 import { AuthenticatedRequest } from '../middleware/auth';
@@ -108,7 +116,36 @@ export const createChat = async (req: AuthenticatedRequest, res: Response, next:
       });
     }
 
-    res.status(201).json(data);
+    // Решение владельца 23.12.2026 (тик. 1798026591, ответ 6 и 32.1): срок
+    // ссылки-приглашения настраивается и при создании группы. Создаём ссылку
+    // сразу; ошибка создания ссылки не роняет создание группы.
+    let inviteLink: { code: string; url: string } | null = null;
+    const expiry = settings?.inviteLinkExpiry;
+    if (expiry && typeof expiry === 'string') {
+      const expiryMap: Record<string, { ttlType: string; durationDays?: number }> = {
+        permanent: { ttlType: 'permanent' },
+        forever: { ttlType: 'permanent' },
+        timed: { ttlType: 'timed', durationDays: Number(settings?.inviteLinkDurationDays) || 7 },
+        '7d': { ttlType: 'timed', durationDays: 7 },
+        '24h': { ttlType: 'timed', durationDays: 1 },
+        onetime: { ttlType: 'onetime' },
+        single: { ttlType: 'onetime' },
+      };
+      const cfg = expiryMap[expiry];
+      if (cfg) {
+        try {
+          const link = await createInviteLinkService(data.id, userId, {
+            ttlType: cfg.ttlType,
+            durationDays: cfg.durationDays,
+          });
+          inviteLink = { code: link.code, url: link.url };
+        } catch {
+          inviteLink = null;
+        }
+      }
+    }
+
+    res.status(201).json({ ...data, inviteLink });
   } catch (error: any) {
     internalError(res, error, 'chatController.createChat');
   }
@@ -214,6 +251,9 @@ export const deleteChat = async (req: AuthenticatedRequest, res: Response, next:
   } catch (error: any) {
     if (error.message.includes('Доступ запрещён')) {
       res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('Нельзя удалить')) {
+      // Решение владельца 23.12.2026 (тик. 1798026591, ответ 4).
+      res.status(400).json({ error: 'Bad Request', message: error.message });
     } else {
       internalError(res, error, 'chatController.deleteChat');
     }
@@ -317,7 +357,7 @@ export const createInviteLink = async (req: AuthenticatedRequest, res: Response,
   try {
     const userId = req.user!.id;
     const { id: chatId } = req.params;
-    const { maxUses, expiresAt, addToContacts } = req.body;
+    const { maxUses, expiresAt, addToContacts, ttlType, durationDays, slug } = req.body;
     if (!chatId) {
       res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
       return;
@@ -326,6 +366,11 @@ export const createInviteLink = async (req: AuthenticatedRequest, res: Response,
       maxUses: maxUses !== undefined ? parseInt(String(maxUses), 10) || null : null,
       expiresAt: expiresAt !== undefined ? parseInt(String(expiresAt), 10) || null : null,
       addToContacts: !!addToContacts,
+      // Решение владельца 23.12.2026 (тик. 1798026591, ответ 6):
+      // 3 типа срока (permanent | timed | onetime) и slug-ссылка.
+      ttlType: ttlType !== undefined ? String(ttlType) : undefined,
+      durationDays: durationDays !== undefined ? Number(durationDays) : undefined,
+      slug: slug !== undefined ? String(slug) : undefined,
     });
     res.status(201).json(result);
   } catch (error: any) {
@@ -333,6 +378,12 @@ export const createInviteLink = async (req: AuthenticatedRequest, res: Response,
       res.status(404).json({ error: 'Not Found', message: error.message });
     } else if (error.message.includes('Доступ запрещён')) {
       res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (
+      error.message.includes('должен быть') ||
+      error.message.includes('должен быть целым') ||
+      error.message.includes('уже существует')
+    ) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
     } else {
       internalError(res, error, 'chatController.createInviteLink');
     }
@@ -490,9 +541,14 @@ export const updateMemberRole = async (req: AuthenticatedRequest, res: Response,
 
     // writer (тик. 1796458062 G3, решение Q14): пишет всегда, даже когда
     // whoCanWrite ограничивает постинг, но не получает прав управления.
-    const validRoles = ['owner', 'admin', 'moderator', 'writer', 'member'];
+    // Решение владельца 23.12.2026 (тик. 1798026591, ответ 3): 6 ролей —
+    // owner, admin, moderator, author, member, reader (writer — наследие author).
+    const validRoles = ['owner', 'admin', 'moderator', 'author', 'writer', 'member', 'reader'];
     if (!role || !validRoles.includes(role)) {
-      res.status(400).json({ error: 'Bad Request', message: 'role должен быть: owner, admin, moderator, writer, member' });
+      res.status(400).json({
+        error: 'Bad Request',
+        message: 'role должен быть: owner, admin, moderator, author, writer, member, reader',
+      });
       return;
     }
 
@@ -537,6 +593,16 @@ export const updateMemberRole = async (req: AuthenticatedRequest, res: Response,
     // роль admin/moderator получает дефолтный набор модулей, снятие роли
     // убирает запись прав.
     await syncChatAdminRole(chatId, memberUserId, role);
+
+    // Решение владельца 23.12.2026 (тик. 1798026591, ответ 10).
+    emitGroupEvent(chatId, {
+      type: 'group:member_role_changed',
+      chatId,
+      userId: memberUserId,
+      role,
+      changedBy: userId,
+      timestamp: Date.now(),
+    });
 
     res.json({ message: `Роль участника изменена на ${role}` });
   } catch (error: any) {
@@ -657,6 +723,10 @@ export const exportChat = async (req: AuthenticatedRequest, res: Response, next:
   try {
     const userId = req.user!.id;
     const { id: chatId } = req.params;
+    // Решение владельца 23.12.2026 (тик. 1798026591, ответ 7 и уточнение 32.2):
+    // JSON/CSV + HTML по умолчанию; PDF — через puppeteer, по умолчанию всем
+    // членам группы, настройкой exportAccess='mods' — только owner/admin/moderator.
+    const format = String(req.query.format ?? 'html').toLowerCase();
 
     if (!chatId) {
       res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
@@ -692,6 +762,76 @@ export const exportChat = async (req: AuthenticatedRequest, res: Response, next:
       return;
     }
 
+    if (format === 'pdf') {
+      // Решение владельца 23.12.2026 (тик. 1798026591, уточнение 32.2):
+      // по умолчанию PDF-экспорт доступен всем членам группы; настройкой
+      // группы (exportAccess='mods') его можно ограничить модераторами.
+      const settings = await prisma.chatSettings.findUnique({
+        where: { chatId },
+        select: { exportAccess: true },
+      });
+      if ((settings?.exportAccess ?? 'all') === 'mods') {
+        const moderators = ['owner', 'admin', 'moderator'];
+        if (!moderators.includes(member.role)) {
+          res.status(403).json({
+            error: 'Forbidden',
+            message: 'PDF-экспорт доступен только owner, admin или moderator',
+          });
+          return;
+        }
+      }
+
+      const pdf = await renderHtmlToPdf(generateChatHTML(chat));
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="chat-${chatId}.pdf"`);
+      res.send(pdf);
+      return;
+    }
+
+    if (format === 'json') {
+      const payload = {
+        chat: {
+          id: chat.id,
+          name: chat.name,
+          description: chat.description,
+          type: chat.type,
+          createdAt: chat.createdAt,
+        },
+        messages: chat.messages.map((m) => ({
+          id: m.id,
+          senderId: m.senderId,
+          senderName: m.sender?.displayName || m.sender?.username || null,
+          content: m.content,
+          type: m.type,
+          createdAt: m.createdAt,
+          attachments: m.attachments.map((a) => ({ type: a.type, url: a.url, name: a.name })),
+        })),
+      };
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="chat-${chatId}.json"`);
+      res.send(JSON.stringify(payload, bigIntReplacer, 2));
+      return;
+    }
+
+    if (format === 'csv') {
+      const rows = [
+        ['id', 'senderId', 'senderName', 'content', 'type', 'createdAt', 'attachments'],
+        ...chat.messages.map((m) => [
+          m.id,
+          m.senderId,
+          m.sender?.displayName || m.sender?.username || '',
+          m.content ?? '',
+          m.type,
+          String(m.createdAt),
+          m.attachments.map((a) => a.url).join(' '),
+        ]),
+      ];
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="chat-${chatId}.csv"`);
+      res.send(rows.map((r) => r.map(csvCell).join(',')).join('\n'));
+      return;
+    }
+
     // Генерируем HTML
     const html = generateChatHTML(chat);
     const size = Buffer.byteLength(html, 'utf-8');
@@ -701,6 +841,343 @@ export const exportChat = async (req: AuthenticatedRequest, res: Response, next:
     res.send(html);
   } catch (error: any) {
     internalError(res, error, 'chatController.exportChat');
+  }
+};
+
+// ============================================================
+// Экспорт/импорт участников (решение владельца 23.12.2026,
+// тик. 1798026591, ответ 7): GET /export/members, POST /import/members.
+// ============================================================
+
+const csvCell = (value: unknown): string => {
+  const s = value === null || value === undefined ? '' : String(value);
+  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+const bigIntReplacer = (_key: string, value: unknown) =>
+  typeof value === 'bigint' ? value.toString() : value;
+
+export const exportChatMembers = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    const format = String(req.query.format ?? 'json').toLowerCase();
+
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+
+    const member = await prisma.userChat.findUnique({
+      where: { userId_chatId: { userId, chatId } },
+    });
+    if (!member) {
+      res.status(403).json({ error: 'Forbidden', message: 'Вы не являетесь участником этого чата' });
+      return;
+    }
+
+    const rows = await prisma.userChat.findMany({
+      where: { chatId },
+      include: { user: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
+      orderBy: { joinedAt: 'asc' },
+    });
+
+    const payload = rows.map((m) => ({
+      userId: m.userId,
+      username: m.user?.username ?? null,
+      displayName: m.user?.displayName ?? null,
+      role: m.role,
+      joinedAt: m.joinedAt,
+    }));
+
+    if (format === 'csv') {
+      const csv = [['userId', 'username', 'displayName', 'role', 'joinedAt'], ...payload.map((p) => [p.userId, p.username ?? '', p.displayName ?? '', p.role, String(p.joinedAt)])]
+        .map((r) => r.map(csvCell).join(','))
+        .join('\n');
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="members-${chatId}.csv"`);
+      res.send(csv);
+      return;
+    }
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="members-${chatId}.json"`);
+    res.send(JSON.stringify(payload, bigIntReplacer, 2));
+  } catch (error: any) {
+    internalError(res, error, 'chatController.exportChatMembers');
+  }
+};
+
+export const importChatMembers = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+
+    const member = await prisma.userChat.findUnique({
+      where: { userId_chatId: { userId, chatId } },
+    });
+    if (!member) {
+      res.status(403).json({ error: 'Forbidden', message: 'Вы не являетесь участником этого чата' });
+      return;
+    }
+    if (!(await hasChatPermission(chatId, userId, 'members.manage'))) {
+      res.status(403).json({ error: 'Forbidden', message: 'Импорт участников — только owner, admin или moderator' });
+      return;
+    }
+
+    // Тело: { format: 'json'|'csv', data: ... } либо raw text/csv.
+    const body = req.body;
+    const rawFormat = typeof body === 'string' ? 'csv' : String(body?.format ?? 'json').toLowerCase();
+    const rawData = typeof body === 'string' ? body : body?.data;
+
+    let items: Array<Record<string, unknown>> = [];
+
+    if (rawFormat === 'csv') {
+      const text = typeof rawData === 'string' ? rawData : String(rawData ?? '');
+      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+      if (lines.length === 0) {
+        res.status(400).json({ error: 'Bad Request', message: 'CSV пуст' });
+        return;
+      }
+      const splitLine = (line: string): string[] => {
+        const out: string[] = [];
+        let cur = '';
+        let quoted = false;
+        for (let i = 0; i < line.length; i += 1) {
+          const ch = line[i];
+          if (quoted) {
+            if (ch === '"' && line[i + 1] === '"') {
+              cur += '"';
+              i += 1;
+            } else if (ch === '"') {
+              quoted = false;
+            } else {
+              cur += ch;
+            }
+          } else if (ch === '"') {
+            quoted = true;
+          } else if (ch === ',') {
+            out.push(cur);
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur);
+        return out.map((s) => s.trim());
+      };
+      const header = splitLine(lines[0]).map((h) => h.toLowerCase());
+      items = lines.slice(1).map((line) => {
+        const cells = splitLine(line);
+        return Object.fromEntries(header.map((h, idx) => [h, cells[idx] ?? '']));
+      });
+    } else if (Array.isArray(rawData)) {
+      items = rawData as Array<Record<string, unknown>>;
+    } else {
+      res.status(400).json({ error: 'Bad Request', message: 'data должен быть массивом (json) или CSV-текстом' });
+      return;
+    }
+
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const validRoles = ['owner', 'admin', 'moderator', 'author', 'writer', 'member', 'reader'];
+    let imported = 0;
+    let skipped = 0;
+    const errors: string[] = [];
+
+    for (const item of items) {
+      const identifier = String(
+        item.userId ?? item.id ?? item.email ?? item.username ?? ''
+      ).trim();
+      const roleRaw = String(item.role ?? 'member').trim();
+      const role = validRoles.includes(roleRaw) ? roleRaw : 'member';
+
+      if (!identifier) {
+        skipped += 1;
+        continue;
+      }
+
+      const target = await prisma.user.findFirst({
+        where: {
+          OR: [
+            { id: identifier },
+            ...(item.email ? [{ email: String(item.email).trim() }] : []),
+            ...(item.username ? [{ username: String(item.username).trim() }] : []),
+          ],
+        },
+        select: { id: true },
+      });
+
+      if (!target) {
+        skipped += 1;
+        errors.push(`Пользователь не найден: ${identifier}`);
+        continue;
+      }
+
+      const existing = await prisma.userChat.findUnique({
+        where: { userId_chatId: { userId: target.id, chatId } },
+      });
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+
+      await prisma.userChat.create({
+        data: {
+          userId: target.id,
+          chatId,
+          role,
+          joinedAt: now,
+          lastRead: now,
+          unread: 0,
+          pinned: false,
+          muted: false,
+        },
+      });
+      imported += 1;
+    }
+
+    res.json({ imported, skipped, errors });
+  } catch (error: any) {
+    internalError(res, error, 'chatController.importChatMembers');
+  }
+};
+
+// ============================================================
+// Заявки на вступление (решение владельца 23.12.2026,
+// тик. 1798026591, ответ 5) и правила группы (ответ 14).
+// ============================================================
+
+export const createJoinRequest = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    const { comment } = req.body ?? {};
+
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+
+    const result = await createJoinRequestService(chatId, userId, comment !== undefined ? String(comment) : undefined);
+    res.status(201).json(result);
+  } catch (error: any) {
+    if (error.message.includes('не найден')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('уже являетесь участником')) {
+      res.status(409).json({ error: 'Conflict', message: error.message });
+    } else if (error.message.includes('заблокированы')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.createJoinRequest');
+    }
+  }
+};
+
+export const listJoinRequests = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+    res.json(await listJoinRequestsService(chatId, userId));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не участник')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.listJoinRequests');
+    }
+  }
+};
+
+export const approveJoinRequest = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId, requestId } = req.params;
+    if (!chatId || !requestId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID и requestId обязательны' });
+      return;
+    }
+    res.json(await approveJoinRequestService(chatId, requestId, userId));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не найдена') || error.message.includes('не участник')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('уже рассмотрена')) {
+      res.status(409).json({ error: 'Conflict', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.approveJoinRequest');
+    }
+  }
+};
+
+export const rejectJoinRequest = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId, requestId } = req.params;
+    const { comment } = req.body ?? {};
+    if (!chatId || !requestId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID и requestId обязательны' });
+      return;
+    }
+    res.json(await rejectJoinRequestService(chatId, requestId, userId, comment !== undefined ? String(comment) : undefined));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не найдена') || error.message.includes('не участник')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('уже рассмотрена')) {
+      res.status(409).json({ error: 'Conflict', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.rejectJoinRequest');
+    }
+  }
+};
+
+export const acceptRules = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+    res.json(await acceptChatRulesService(chatId, userId));
+  } catch (error: any) {
+    if (error.message.includes('не являетесь участником')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('нет правил')) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.acceptRules');
+    }
+  }
+};
+
+export const listRulesAcceptances = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+    res.json(await listRulesAcceptancesService(chatId, userId));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.listRulesAcceptances');
+    }
   }
 };
 

@@ -120,6 +120,13 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
     throw new Error('Вы не являетесь участником этого чата');
   }
 
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 3): 6 ролей,
+  // «Читатель» (reader) писать не может. Роль «Автор» (author) — наследник
+  // подроли writer (пишет при любом whoCanWrite).
+  if (membership.role === 'reader') {
+    throw new Error('Роль «Читатель» не позволяет отправлять сообщения');
+  }
+
   // Тик. 1797749000 п.5: мут и бан участника (ChatMute/ChatBan) блокируют
   // отправку. Ошибка несёт код (CHAT_BANNED / CHAT_MUTED) и mutedUntil —
   // контроллер и WS-обработчик переводят её в 403/WS-ошибку.
@@ -139,7 +146,11 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
     select: { whoCanWrite: true },
   });
   const whoCanWrite = chatSettingsRow?.whoCanWrite ?? 'all';
-  if (whoCanWrite !== 'all' && membership.role !== 'writer') {
+  if (
+    whoCanWrite !== 'all' &&
+    membership.role !== 'writer' &&
+    membership.role !== 'author'
+  ) {
     const writers =
       whoCanWrite === 'admin'
         ? ['owner', 'admin']

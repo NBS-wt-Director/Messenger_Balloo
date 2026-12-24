@@ -482,6 +482,14 @@ export const DEFAULT_CHAT_PERMISSIONS: Record<string, string[]> = {
     'members.moderate',
   ],
   moderator: ['reactions.manage', 'messages.moderate'],
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 3): 6 ролей.
+  // «Автор» и «Читатель» — не управленческие роли: админских прав по умолчанию
+  // нет (author пишет при любом whoCanWrite, reader писать не может — см.
+  // messageService.sendMessage). Ключи нужны, чтобы hasChatPermission не падал
+  // на неизвестной роли.
+  author: [],
+  reader: [],
+  member: [],
 };
 
 /** Есть ли у пользователя право в чате: owner — всегда; иначе — по списку. */

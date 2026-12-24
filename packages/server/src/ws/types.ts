@@ -506,6 +506,71 @@ export interface WsPong {
   timestamp: number;
 }
 
+/**
+ * Группы (решение владельца 23.12.2026, тик. 1798026591, ответ 10):
+ * события `group:*` для группы/канала. Полезная нагрузка минимальна —
+ * клиент по `chatId` перечитывает состояние или обновляет стор.
+ */
+export interface WsGroupCreated {
+  type: 'group:created';
+  chatId: string;
+  name: string;
+  createdBy: string;
+  timestamp: number;
+}
+
+export interface WsGroupUpdated {
+  type: 'group:updated';
+  chatId: string;
+  updatedBy: string;
+  timestamp: number;
+}
+
+export interface WsGroupMemberJoined {
+  type: 'group:member_joined';
+  chatId: string;
+  userId: string;
+  role: string;
+  timestamp: number;
+}
+
+export interface WsGroupMemberRoleChanged {
+  type: 'group:member_role_changed';
+  chatId: string;
+  userId: string;
+  role: string;
+  changedBy: string;
+  timestamp: number;
+}
+
+export interface WsGroupTemplateCreated {
+  type: 'group:template_created';
+  chatId: string;
+  templateId: string;
+  timestamp: number;
+}
+
+export interface WsGroupShowcaseUpdated {
+  type: 'group:showcase_updated';
+  chatId: string;
+  itemId?: string;
+  timestamp: number;
+}
+
+export interface WsGroupScheduleUpdated {
+  type: 'group:schedule_updated';
+  chatId: string;
+  timestamp: number;
+}
+
+export interface WsGroupChatAdminChanged {
+  type: 'group:chat_admin_changed';
+  chatId: string;
+  userId: string;
+  adminChatId: string;
+  timestamp: number;
+}
+
 export interface WsConnected {
   type: 'connected';
   userId: string;
@@ -541,6 +606,14 @@ export type WsOutgoingMessage =
   | WsCallMissed
   | WsCallCancelled
   | WsCallFailed
+  | WsGroupCreated
+  | WsGroupUpdated
+  | WsGroupMemberJoined
+  | WsGroupMemberRoleChanged
+  | WsGroupTemplateCreated
+  | WsGroupShowcaseUpdated
+  | WsGroupScheduleUpdated
+  | WsGroupChatAdminChanged
   | WsError
   | WsPing
   | WsPong

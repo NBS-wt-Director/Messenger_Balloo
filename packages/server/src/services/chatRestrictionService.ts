@@ -16,6 +16,7 @@ import { PrismaClient } from '@prisma/client';
 import { nowTimestamp } from '@balloo/shared';
 import { hasChatPermission } from './reactionService';
 import { notifyUser } from './notificationService';
+import { getWarningStats } from './warningService';
 
 const prisma = new PrismaClient();
 
@@ -354,6 +355,18 @@ export const banChatMember = async (input: {
 }): Promise<ChatRestrictionState> => {
   const { chatId, userId, adminId } = input;
   await assertCanRestrict(chatId, adminId, userId);
+
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 3): бан мгновенный,
+  // но выписать его можно только после 7-го предупреждения пользователя
+  // (порог WARNING_BAN_THRESHOLD = 7, warningService).
+  const warningStats = await getWarningStats(userId);
+  if (!warningStats.banRoadOpen) {
+    throw new ChatRestrictionError(
+      `Бан возможен только после 7 предупреждений (сейчас ${warningStats.total})`,
+      400,
+      'WARNING_THRESHOLD'
+    );
+  }
 
   const reason = (input.reason ?? '').trim() || null;
   const now = nowTimestamp();

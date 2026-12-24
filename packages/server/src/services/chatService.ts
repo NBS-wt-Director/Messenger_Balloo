@@ -1,9 +1,51 @@
 import { PrismaClient } from '@prisma/client';
+import { createHash } from 'crypto';
 import { ensureMutualContacts } from './userService';
 import { roomManager } from '../ws/room-manager';
 import { copyGlobalReactionsToChat, hasChatPermission } from './reactionService';
+import { serializeWsMessage, WsOutgoingMessage } from '../ws/types';
 
 const prisma = new PrismaClient();
+
+// Решения владельца 23.12.2026 по группам (тик. 1798026591):
+//   ответ 2 — лимиты участников отключены; при > 10 000 участников
+//             предупреждаем, что по закону требуется передавать данные;
+//   ответ 6 — только slug-ссылки-приглашения;
+//   ответ 14 — правила группы не длиннее 5000 символов.
+export const GROUP_MEMBER_WARNING_THRESHOLD = 10000;
+export const GROUP_MEMBER_WARNING_TEXT =
+  'В группе более 10 000 участников: по закону требуется передавать данные о группе. ' +
+  'В MVP2 передача выполняется автоматически (с верификацией через Госуслуги).';
+export const RULES_MAX_LENGTH = 5000;
+export const INVITE_TTL_TYPES = ['permanent', 'timed', 'onetime'] as const;
+export const INVITE_TIMED_MIN_DAYS = 1;
+export const INVITE_TIMED_MAX_DAYS = 90;
+const INVITE_SLUG_RE = /^[a-z0-9][a-z0-9-]{2,19}$/;
+
+/** Предупреждение о пороге 10 000 участников (ответ 2) или null. */
+export const getGroupMemberWarning = (memberCount: number): string | null =>
+  memberCount > GROUP_MEMBER_WARNING_THRESHOLD ? GROUP_MEMBER_WARNING_TEXT : null;
+
+/**
+ * Рассылка WS-события группы (ответ 10: события `group:*`).
+ * broadcastToRoom — участникам, уже подписанным на комнату чата;
+ * directUserIds — адресно (например, создателю, который ещё не в комнате).
+ */
+export const emitGroupEvent = (
+  chatId: string,
+  payload: WsOutgoingMessage,
+  directUserIds: string[] = []
+): void => {
+  try {
+    const serialized = serializeWsMessage(payload);
+    roomManager.broadcastToRoom(chatId, serialized);
+    for (const userId of directUserIds) {
+      roomManager.sendToUser(userId, serialized);
+    }
+  } catch (err) {
+    console.warn('[chats] emitGroupEvent failed:', err);
+  }
+};
 
 const generateInviteCode = (): string => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -253,6 +295,19 @@ export const createChat = async (ownerId: string, input: CreateChatInput) => {
   // при создании группы/канала; дальше чат может менять его у себя.
   await copyGlobalReactionsToChat(chat.id);
 
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 10): WS-событие группы.
+  emitGroupEvent(
+    chat.id,
+    {
+      type: 'group:created',
+      chatId: chat.id,
+      name: chat.name ?? '',
+      createdBy: ownerId,
+      timestamp: Date.now(),
+    },
+    [ownerId]
+  );
+
   return {
     id: chat.id,
     type: chat.type,
@@ -341,6 +396,9 @@ export const getChats = async ({ userId, page = 1, limit = 20, sortBy = 'lastMes
       // Тик. 1796379696 S2: правая панель (ChatInfoPanel) читает chat.description
       // из стора — без этого поля в getChats описание группы не показано никогда.
       description: chat.description ?? null,
+      // Тик. 1798026591 (решение 13): вкладка «Группы» контактов показывает
+      // обычные группы, не СМИ/каналы — клиенту нужен groupType для фильтра.
+      groupType: chat.groupType ?? null,
       avatarUrl: chat.avatarUrl,
       role: m.role,
       pinned: m.pinned,
@@ -677,6 +735,14 @@ export const updateChat = async (chatId: string, userId: string, input: UpdateCh
     data: updateData,
   });
 
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 10).
+  emitGroupEvent(chatId, {
+    type: 'group:updated',
+    chatId,
+    updatedBy: userId,
+    timestamp: Date.now(),
+  });
+
   return {
     id: chat.id,
     type: chat.type,
@@ -685,6 +751,17 @@ export const updateChat = async (chatId: string, userId: string, input: UpdateCh
     avatarUrl: chat.avatarUrl,
     updatedAt: chat.updatedAt,
   };
+};
+
+/**
+ * Авто-удаление чата при 0 участников (решение владельца 23.12.2026,
+ * тик. 1798026591, ответ 4: «при нуле пользователей автоматически»).
+ */
+const deleteChatIfEmpty = async (chatId: string): Promise<void> => {
+  const remaining = await prisma.userChat.count({ where: { chatId } });
+  if (remaining === 0) {
+    await prisma.chat.delete({ where: { id: chatId } }).catch(() => {});
+  }
 };
 
 export const deleteChat = async (chatId: string, userId: string) => {
@@ -696,6 +773,14 @@ export const deleteChat = async (chatId: string, userId: string) => {
 
   if (!canDeleteChat(role)) {
     throw new Error('Доступ запрещён: только владелец может удалить чат');
+  }
+
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 4): создатель может
+  // удалить группу, только если в ней нет других участников; при 0 участников
+  // группа удаляется автоматически (deleteChatIfEmpty).
+  const memberCount = await prisma.userChat.count({ where: { chatId } });
+  if (memberCount > 1) {
+    throw new Error('Нельзя удалить группу, пока в ней есть другие участники');
   }
 
   await prisma.chat.delete({
@@ -753,7 +838,20 @@ export const addMember = async (chatId: string, operatorId: string, memberId: st
     },
   });
 
-  return { message: 'Участник добавлен' };
+  // Решение владельца 23.12.2026 (тик. 1798026591): ответ 10 — WS-событие;
+  // ответ 2 — предупреждение при > 10 000 участников (лимит отключён).
+  emitGroupEvent(chatId, {
+    type: 'group:member_joined',
+    chatId,
+    userId: memberId,
+    role: 'member',
+    timestamp: Date.now(),
+  });
+
+  const memberCount = await prisma.userChat.count({ where: { chatId } });
+  const warning = getGroupMemberWarning(memberCount);
+
+  return warning ? { message: 'Участник добавлен', warning } : { message: 'Участник добавлен' };
 };
 
 export const removeMember = async (chatId: string, operatorId: string, memberId: string) => {
@@ -794,6 +892,9 @@ export const removeMember = async (chatId: string, operatorId: string, memberId:
     where: { userId_chatId: { userId: memberId, chatId } },
   });
 
+  // Ответ 4: при 0 участников группа удаляется автоматически.
+  await deleteChatIfEmpty(chatId);
+
   return { message: 'Участник удалён' };
 };
 
@@ -827,8 +928,15 @@ export const joinByInvite = async (chatId: string, userId: string) => {
   const now = BigInt(Math.floor(Date.now() / 1000));
 
   if (needsApproval) {
+    // Решение владельца 23.12.2026 (тик. 1798026591, ответ 5): заявка на
+    // вступление сохраняется, админ группы одобряет или отклоняет её.
+    await prisma.chatJoinRequest.upsert({
+      where: { chatId_userId: { chatId, userId } },
+      update: { status: 'pending', comment: null, reviewedBy: null, reviewedAt: null, updatedAt: now },
+      create: { chatId, userId, status: 'pending', createdAt: now, updatedAt: now },
+    });
     return {
-      message: 'Запрос на вступление отправлен. Ожидает одобрения администратора.',
+      message: 'Заявка на вступление отправлена. Ожидает одобрения администратора.',
       needsApproval: true,
     };
   }
@@ -850,7 +958,20 @@ export const joinByInvite = async (chatId: string, userId: string) => {
     },
   });
 
-  return { message: 'Вы присоединились к чату' };
+  emitGroupEvent(chatId, {
+    type: 'group:member_joined',
+    chatId,
+    userId,
+    role: 'member',
+    timestamp: Date.now(),
+  });
+
+  const memberCount = await prisma.userChat.count({ where: { chatId } });
+  const warning = getGroupMemberWarning(memberCount);
+
+  return warning
+    ? { message: 'Вы присоединились к чату', warning }
+    : { message: 'Вы присоединились к чату' };
 };
 
 interface CreateInviteLinkInput {
@@ -858,7 +979,32 @@ interface CreateInviteLinkInput {
   expiresAt?: number | null;
   /** «Добавлять приглашённых в контакты создателя» (тик. 1796646000 J2). */
   addToContacts?: boolean;
+  /** Решение владельца 23.12.2026 (тик. 1798026591, ответ 6): 3 типа срока. */
+  ttlType?: string;
+  /** Для ttlType = timed: 1–90 дней. */
+  durationDays?: number;
+  /** Slug-ссылка /join/<slug> (только slug, ответ 6). */
+  slug?: string;
 }
+
+/** Транслитерация названия в slug: латиница/цифры/дефис, 3–32 символа. */
+const toSlug = (raw: string): string => {
+  const map: Record<string, string> = {
+    а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i',
+    й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't',
+    у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '',
+    э: 'e', ю: 'yu', я: 'ya',
+  };
+  const slug = raw
+    .toLowerCase()
+    .split('')
+    .map((ch) => (map[ch] !== undefined ? map[ch] : ch))
+    .join('')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 20);
+  return slug;
+};
 
 export const createInviteLink = async (chatId: string, creatorId: string, input: CreateInviteLinkInput) => {
   const role = await getUserRoleInChat(creatorId, chatId);
@@ -882,20 +1028,84 @@ export const createInviteLink = async (chatId: string, creatorId: string, input:
     throw new Error('В личных чатах нет invite links');
   }
 
-  let code = await generateUniqueInviteCode();
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 6): 3 типа срока.
+  const ttlType = input.ttlType ?? 'permanent';
+  if (!(INVITE_TTL_TYPES as readonly string[]).includes(ttlType)) {
+    throw new Error(`ttlType должен быть: ${INVITE_TTL_TYPES.join(', ')}`);
+  }
+
+  let expiresAt: number | null = input.expiresAt ?? null;
+  let maxUses: number | null = input.maxUses ?? null;
+
+  if (ttlType === 'timed') {
+    const days = input.durationDays ?? 7;
+    if (!Number.isInteger(days) || days < INVITE_TIMED_MIN_DAYS || days > INVITE_TIMED_MAX_DAYS) {
+      throw new Error(
+        `durationDays должен быть целым числом от ${INVITE_TIMED_MIN_DAYS} до ${INVITE_TIMED_MAX_DAYS}`
+      );
+    }
+    expiresAt = nowSec + days * 86400;
+  } else if (ttlType === 'onetime') {
+    maxUses = 1;
+  } else {
+    expiresAt = null;
+    maxUses = null;
+  }
+
+  // Slug-ссылка (ответ 6: только slug-ссылки, /join/<slug>).
+  let code: string;
+  if (input.slug !== undefined && input.slug !== '') {
+    const slug = String(input.slug).trim().toLowerCase();
+    if (!INVITE_SLUG_RE.test(slug)) {
+      throw new Error('slug должен быть 3–20 символов: латиница, цифры и дефис');
+    }
+    code = slug;
+  } else if (chat.slug) {
+    code = chat.slug;
+  } else {
+    const base = toSlug(chat.name ?? '');
+    code = base.length >= 3 ? base : `group-${chat.id.toLowerCase().slice(0, 8)}`;
+  }
+
+  // Уникальность slug: вход по ссылке ищет InviteLink по коду глобально
+  // (`findFirst({ where: { code } })`), поэтому код обязан быть уникальным
+  // среди ВСЕХ чатов, а не только в пределах своего (иначе два чата с
+  // одинаковым названием получат общую ссылку). InviteLink.code — VarChar(20).
+  const findGlobal = (value: string) => prisma.inviteLink.findFirst({ where: { code: value } });
+  const explicitSlug = input.slug !== undefined && input.slug !== '';
+  if (await findGlobal(code)) {
+    if (explicitSlug) {
+      throw new Error('Такая ссылка уже существует');
+    }
+    const base = code.slice(0, 15);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const candidate = `${base}-${Math.floor(Math.random() * 9000 + 1000)}`;
+      if (!(await findGlobal(candidate))) {
+        code = candidate;
+        break;
+      }
+    }
+    if (await findGlobal(code)) {
+      // Крайний случай: 5 попыток не дали свободный суффикс — короткий код.
+      code = `g${Math.floor(Math.random() * 1e9).toString(36)}`.slice(0, 12);
+    }
+  }
 
   const inviteLink = await prisma.inviteLink.create({
     data: {
       chatId,
       creatorId,
       code,
-      maxUses: input.maxUses ?? null,
-      expiresAt: input.expiresAt ?? null,
+      maxUses,
+      expiresAt,
       usedCount: 0,
+      ttlType,
       // Тик. 1796646000 J2: флаг «в контакты» должен сохраняться и для ссылок
       // из панели чата/настроек группы, а не только для /invites.
       addToContacts: input.addToContacts ?? false,
-      createdAt: BigInt(Math.floor(Date.now() / 1000)),
+      createdAt: BigInt(nowSec),
     },
   });
 
@@ -903,10 +1113,11 @@ export const createInviteLink = async (chatId: string, creatorId: string, input:
     id: inviteLink.id,
     chatId: inviteLink.chatId,
     code: inviteLink.code,
-    url: `https://balloo.su/#/join/${inviteLink.code}`,
+    url: `https://balloo.su/join/${inviteLink.code}`,
     maxUses: inviteLink.maxUses,
     expiresAt: inviteLink.expiresAt,
     usedCount: inviteLink.usedCount,
+    ttlType: inviteLink.ttlType,
     addToContacts: inviteLink.addToContacts,
     createdAt: inviteLink.createdAt,
   };
@@ -950,6 +1161,9 @@ export const leaveChat = async (chatId: string, userId: string) => {
     where: { userId_chatId: { userId, chatId } },
   });
 
+  // Ответ 4: при 0 участников группа удаляется автоматически.
+  await deleteChatIfEmpty(chatId);
+
   return { message: 'Вы вышли из чата' };
 };
 
@@ -978,12 +1192,16 @@ export const CHAT_SETTINGS_DEFAULTS = {
   // Групповые звонки (тик. 1797603508, решения 37.2/37.3 от 19.12.2026).
   whoCanStartCall: 'admins',
   callVisibility: 'initiator_admins',
+  // PDF-экспорт (тик. 1798026591, решение 32.2 от 23.12.2026): по умолчанию —
+  // все члены группы; настройкой ограничивается модераторами.
+  exportAccess: 'all',
 };
 
 const WHO_CAN_WRITE = ['admin', 'admin_moderators', 'all'];
 const EDIT_POSTS = ['24h', 'forever', 'never'];
 const WHO_CAN_START_CALL = ['admins', 'all'];
 const CALL_VISIBILITY = ['initiator_admins', 'self_only', 'all'];
+export const EXPORT_ACCESS = ['all', 'mods'];
 
 export interface ChatSettingsPatch {
   allowMessages?: boolean;
@@ -1000,6 +1218,7 @@ export interface ChatSettingsPatch {
   enableDiscussion?: boolean;
   whoCanStartCall?: string;
   callVisibility?: string;
+  exportAccess?: string;
 }
 
 /**
@@ -1030,6 +1249,7 @@ export const getChatSettings = async (chatId: string, userId: string) => {
             enableDiscussion: row.enableDiscussion,
             whoCanStartCall: row.whoCanStartCall ?? CHAT_SETTINGS_DEFAULTS.whoCanStartCall,
             callVisibility: row.callVisibility ?? CHAT_SETTINGS_DEFAULTS.callVisibility,
+            exportAccess: row.exportAccess ?? CHAT_SETTINGS_DEFAULTS.exportAccess,
           }
         : {}),
     },
@@ -1062,6 +1282,18 @@ export const updateChatSettings = async (
   if (patch.callVisibility !== undefined && !CALL_VISIBILITY.includes(patch.callVisibility)) {
     throw new Error(`callVisibility должен быть: ${CALL_VISIBILITY.join(', ')}`);
   }
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 32.2): кто может PDF-экспорт.
+  if (patch.exportAccess !== undefined && !EXPORT_ACCESS.includes(patch.exportAccess)) {
+    throw new Error(`exportAccess должен быть: ${EXPORT_ACCESS.join(', ')}`);
+  }
+  // Решение владельца 23.12.2026 (тик. 1798026591, ответ 14): правила — до 5000.
+  if (
+    patch.rulesText !== undefined &&
+    patch.rulesText !== null &&
+    patch.rulesText.length > RULES_MAX_LENGTH
+  ) {
+    throw new Error(`rulesText должен быть не длиннее ${RULES_MAX_LENGTH} символов`);
+  }
 
   const data = {
     ...(patch.allowMessages !== undefined && { allowMessages: patch.allowMessages }),
@@ -1078,6 +1310,7 @@ export const updateChatSettings = async (
     ...(patch.enableDiscussion !== undefined && { enableDiscussion: patch.enableDiscussion }),
     ...(patch.whoCanStartCall !== undefined && { whoCanStartCall: patch.whoCanStartCall }),
     ...(patch.callVisibility !== undefined && { callVisibility: patch.callVisibility }),
+    ...(patch.exportAccess !== undefined && { exportAccess: patch.exportAccess }),
   };
 
   // У ChatSettings нет createdAt/updatedAt (в отличие от большинства моделей) —
@@ -1089,4 +1322,249 @@ export const updateChatSettings = async (
   });
 
   return getChatSettings(chatId, userId);
+};
+
+// ============================================================
+// Заявки на вступление в группу (решение владельца 23.12.2026,
+// тик. 1798026591, ответ 5: «инвайты + заявки сходу»).
+// ============================================================
+
+export const createJoinRequest = async (chatId: string, userId: string, comment?: string) => {
+  const chat = await prisma.chat.findUnique({ where: { id: chatId } });
+
+  if (!chat) {
+    throw new Error('Чат не найден');
+  }
+
+  if (chat.type === 'direct') {
+    throw new Error('В личных чатах нет заявок на вступление');
+  }
+
+  const existing = await prisma.userChat.findUnique({
+    where: { userId_chatId: { userId, chatId } },
+  });
+
+  if (existing) {
+    throw new Error('Вы уже являетесь участником этого чата');
+  }
+
+  const chatBan = await prisma.chatBan.findUnique({
+    where: { chatId_userId: { chatId, userId } },
+  });
+
+  if (chatBan) {
+    throw new Error('Вы заблокированы в этом чате');
+  }
+
+  const now = BigInt(Math.floor(Date.now() / 1000));
+
+  const request = await prisma.chatJoinRequest.upsert({
+    where: { chatId_userId: { chatId, userId } },
+    update: { status: 'pending', comment: comment ?? null, reviewedBy: null, reviewedAt: null, updatedAt: now },
+    create: { chatId, userId, status: 'pending', comment: comment ?? null, createdAt: now, updatedAt: now },
+  });
+
+  return {
+    id: request.id,
+    chatId: request.chatId,
+    userId: request.userId,
+    status: request.status,
+    comment: request.comment,
+    createdAt: request.createdAt,
+  };
+};
+
+export const listJoinRequests = async (chatId: string, operatorId: string) => {
+  const role = await getUserRoleInChat(operatorId, chatId);
+  if (!role) {
+    throw new Error('Доступ запрещён: вы не участник чата');
+  }
+  if (!(await hasChatPermission(chatId, operatorId, 'members.manage'))) {
+    throw new Error('Доступ запрещён: только owner, admin или moderator');
+  }
+
+  const rows = await prisma.chatJoinRequest.findMany({
+    where: { chatId, status: 'pending' },
+    orderBy: { createdAt: 'asc' },
+    include: {
+      user: { select: { id: true, username: true, displayName: true, avatarUrl: true } },
+    },
+  });
+
+  return rows.map((r) => ({
+    id: r.id,
+    chatId: r.chatId,
+    userId: r.userId,
+    status: r.status,
+    comment: r.comment,
+    createdAt: r.createdAt,
+    user: r.user,
+  }));
+};
+
+export const approveJoinRequest = async (chatId: string, requestId: string, operatorId: string) => {
+  const role = await getUserRoleInChat(operatorId, chatId);
+  if (!role) {
+    throw new Error('Доступ запрещён: вы не участник чата');
+  }
+  if (!(await hasChatPermission(chatId, operatorId, 'members.manage'))) {
+    throw new Error('Доступ запрещён: только owner, admin или moderator');
+  }
+
+  const request = await prisma.chatJoinRequest.findFirst({
+    where: { id: requestId, chatId },
+  });
+
+  if (!request) {
+    throw new Error('Заявка не найдена');
+  }
+  if (request.status !== 'pending') {
+    throw new Error('Заявка уже рассмотрена');
+  }
+
+  const now = BigInt(Math.floor(Date.now() / 1000));
+
+  await prisma.userChat.upsert({
+    where: { userId_chatId: { userId: request.userId, chatId } },
+    update: {},
+    create: {
+      userId: request.userId,
+      chatId,
+      role: 'member',
+      joinedAt: now,
+      lastRead: now,
+      unread: 0,
+      pinned: false,
+      muted: false,
+    },
+  });
+
+  const updated = await prisma.chatJoinRequest.update({
+    where: { id: request.id },
+    data: { status: 'approved', reviewedBy: operatorId, reviewedAt: now, updatedAt: now },
+  });
+
+  emitGroupEvent(chatId, {
+    type: 'group:member_joined',
+    chatId,
+    userId: request.userId,
+    role: 'member',
+    timestamp: Date.now(),
+  });
+
+  return {
+    id: updated.id,
+    chatId: updated.chatId,
+    userId: updated.userId,
+    status: updated.status,
+    reviewedBy: updated.reviewedBy,
+    reviewedAt: updated.reviewedAt,
+  };
+};
+
+export const rejectJoinRequest = async (
+  chatId: string,
+  requestId: string,
+  operatorId: string,
+  comment?: string
+) => {
+  const role = await getUserRoleInChat(operatorId, chatId);
+  if (!role) {
+    throw new Error('Доступ запрещён: вы не участник чата');
+  }
+  if (!(await hasChatPermission(chatId, operatorId, 'members.manage'))) {
+    throw new Error('Доступ запрещён: только owner, admin или moderator');
+  }
+
+  const request = await prisma.chatJoinRequest.findFirst({
+    where: { id: requestId, chatId },
+  });
+
+  if (!request) {
+    throw new Error('Заявка не найдена');
+  }
+  if (request.status !== 'pending') {
+    throw new Error('Заявка уже рассмотрена');
+  }
+
+  const now = BigInt(Math.floor(Date.now() / 1000));
+
+  const updated = await prisma.chatJoinRequest.update({
+    where: { id: request.id },
+    data: {
+      status: 'rejected',
+      comment: comment ?? request.comment,
+      reviewedBy: operatorId,
+      reviewedAt: now,
+      updatedAt: now,
+    },
+  });
+
+  return {
+    id: updated.id,
+    chatId: updated.chatId,
+    userId: updated.userId,
+    status: updated.status,
+    comment: updated.comment,
+    reviewedBy: updated.reviewedBy,
+    reviewedAt: updated.reviewedAt,
+  };
+};
+
+// ============================================================
+// Правила группы: факт ознакомления (решение владельца 23.12.2026,
+// тик. 1798026591, ответ 14: «факт ознакомления хранить»).
+// ============================================================
+
+export const acceptChatRules = async (chatId: string, userId: string) => {
+  const membership = await prisma.userChat.findUnique({
+    where: { userId_chatId: { userId, chatId } },
+    select: { id: true },
+  });
+
+  if (!membership) {
+    throw new Error('Вы не являетесь участником этого чата');
+  }
+
+  const settings = await prisma.chatSettings.findUnique({ where: { chatId } });
+
+  if (!settings?.rulesText) {
+    throw new Error('У группы нет правил');
+  }
+
+  const rulesHash = createHash('sha256').update(settings.rulesText).digest('hex');
+  const now = BigInt(Math.floor(Date.now() / 1000));
+
+  await prisma.chatRulesAcceptance.upsert({
+    where: { chatId_userId: { chatId, userId } },
+    update: { acceptedAt: now, rulesHash },
+    create: { chatId, userId, acceptedAt: now, rulesHash },
+  });
+
+  return { accepted: true, acceptedAt: now, rulesHash };
+};
+
+export const listRulesAcceptances = async (chatId: string, operatorId: string) => {
+  const role = await getUserRoleInChat(operatorId, chatId);
+  if (!role) {
+    throw new Error('Доступ запрещён: вы не участник чата');
+  }
+  if (!(await hasChatPermission(chatId, operatorId, 'members.manage'))) {
+    throw new Error('Доступ запрещён: только owner, admin или moderator');
+  }
+
+  const rows = await prisma.chatRulesAcceptance.findMany({
+    where: { chatId },
+    orderBy: { acceptedAt: 'desc' },
+    include: {
+      user: { select: { id: true, username: true, displayName: true, avatarUrl: true } },
+    },
+  });
+
+  return rows.map((r) => ({
+    userId: r.userId,
+    acceptedAt: r.acceptedAt,
+    rulesHash: r.rulesHash,
+    user: r.user,
+  }));
 };

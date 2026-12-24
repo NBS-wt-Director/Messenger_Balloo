@@ -55,6 +55,18 @@ const mute = (token: string, chatId: string, userId: string, body: Record<string
     .set('Authorization', `Bearer ${token}`)
     .send(body);
 
+// Решение владельца 23.12.2026 (тик. 1798026591, ответ 3): бан в чате
+// возможен только после 7-го предупреждения.
+async function issueWarnings(token: string, chatId: string, userId: string, count: number): Promise<void> {
+  for (let i = 0; i < count; i += 1) {
+    const res = await request(app)
+      .post(`/api/chats/${chatId}/members/${userId}/warning`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ reason: `предупреждение ${i + 1}` });
+    if (res.status !== 201) throw new Error(`warning failed: ${res.status} ${JSON.stringify(res.body)}`);
+  }
+}
+
 describe('Мут и бан участника чата (тик. 1797749000)', () => {
   afterAll(async () => {
     await prisma.$disconnect();
@@ -118,6 +130,16 @@ describe('Мут и бан участника чата (тик. 1797749000)', ()
     const chat = await createGroup(owner.accessToken, 'Ban flow');
     const member = await registerTestUser();
     await addMember(owner.accessToken, chat, member.id);
+
+    // До 7 предупреждений бан запрещён (решение 23.12.2026, ответ 3).
+    const earlyBan = await request(app)
+      .post(`/api/chats/${chat}/members/${member.id}/ban`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .send({ reason: 'Спам' });
+    expect(earlyBan.status).toBe(400);
+    expect(earlyBan.body.code).toBe('WARNING_THRESHOLD');
+
+    await issueWarnings(owner.accessToken, chat, member.id, 7);
 
     const ban = await request(app)
       .post(`/api/chats/${chat}/members/${member.id}/ban`)
@@ -200,10 +222,11 @@ describe('Мут и бан участника чата (тик. 1797749000)', ()
 
     const systemMsgs = await prisma.message.findMany({
       where: { chatId: chat, type: 'system' },
-      orderBy: { createdAt: 'desc' },
     });
     expect(systemMsgs.length).toBeGreaterThan(0);
-    expect(systemMsgs[0].content).toContain('ограничен');
+    // createdAt — секунды: сообщения мута и снятия попадают в одну секунду,
+    // порядок строк не определён — ищем среди всех (flaky-fix, тик. 1798026591).
+    expect(systemMsgs.some((m) => (m.content || '').includes('ограничен'))).toBe(true);
 
     await request(app)
       .post(`/api/chats/${chat}/members/${member.id}/unmute`)
@@ -211,9 +234,8 @@ describe('Мут и бан участника чата (тик. 1797749000)', ()
       .send({});
     const afterUnmute = await prisma.message.findMany({
       where: { chatId: chat, type: 'system' },
-      orderBy: { createdAt: 'desc' },
     });
-    expect(afterUnmute[0].content).toContain('снято');
+    expect(afterUnmute.some((m) => (m.content || '').includes('снято'))).toBe(true);
   });
 
   it('апелляция на чатовый бан: POST /ban-appeal → 201; повторно → 409; GET возвращает статус', async () => {
@@ -221,6 +243,8 @@ describe('Мут и бан участника чата (тик. 1797749000)', ()
     const chat = await createGroup(owner.accessToken, 'Ban appeal');
     const member = await registerTestUser();
     await addMember(owner.accessToken, chat, member.id);
+
+    await issueWarnings(owner.accessToken, chat, member.id, 7);
 
     await request(app)
       .post(`/api/chats/${chat}/members/${member.id}/ban`)
