@@ -38,3 +38,28 @@
 3. `app.`/`staging.`: добавить серверные блоки (по образцу `balloo.su` в `docker/prod/nginx/balloo-docker.conf`) + `certbot --nginx -d app.balloo.su -d staging.balloo.su`.
 
 Осталось владельцу: выполнить команды → вывод `curl -sI https://www.balloo.su` (200/301, не 000) и `dig +short www.balloo.su` → `188.73.176.34`.
+
+## Уточнение 24.12.2026 — вариант A (решение владельца)
+
+**Меняем объём: только `www`.** Read-only проверка 23–24.12.2026 показала:
+DNS `www`/`app`/`staging` уже резолвится в `188.73.176.34`, `:80` → 301; SAN
+сертификата `admin, api, app, balloo, blog, cdn, command, docs, download,
+history` — **нет `www` и `staging`**; `app`/`staging` проваливаются в
+`default_server` старой альфы (`301 → alpha.balloo.su → 502`), блоков для них в
+хостовом nginx нет. `staging` — домен-призрак: реального staging-окружения нет,
+env-изоляция (тик. `1796992103`: `.env.beta`, БД `balloo_staging`, bucket
+`balloo-media-beta`) не начата; поднимать staging на `.env.production` нельзя
+(прод-БД + реальные письма).
+
+Новые шаги владельца (подробно — `СДЕЛАТЬ_ВЛАДЕЛЬЦУ.md`, R4):
+
+1. `sudo certbot certificates` — проверить, знает ли certbot текущий сертификат.
+2. `sudo certbot --nginx --expand -d balloo.su -d www.balloo.su` — добавить `www`
+   к существующему SAN.
+3. `sudo nginx -t && sudo systemctl reload nginx`.
+4. `staging` **не поднимать**; `staging` (и, по желанию, `app`) убрать из
+   `server_name` хостового nginx; `app`/`staging` — в отложенное до `1796992103`.
+5. Проверка: `curl -sI https://www.balloo.su` → 200/301 (не 000); `www` в SAN;
+   `dig +short www.balloo.su` → `188.73.176.34`.
+
+Критерий закрытия P-5 теперь: «`www` отвечает 200/301 с валидным сертификатом».
