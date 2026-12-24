@@ -22,6 +22,11 @@ import {
   rejectJoinRequest as rejectJoinRequestService,
   acceptChatRules as acceptChatRulesService,
   listRulesAcceptances as listRulesAcceptancesService,
+  listChatTemplates as listChatTemplatesService,
+  createChatTemplate as createChatTemplateService,
+  updateChatTemplate as updateChatTemplateService,
+  deleteChatTemplate as deleteChatTemplateService,
+  useChatTemplate as useChatTemplateService,
 } from '../services/chatService';
 import { getChatAttachments as getChatAttachmentsService } from '../services/messageService';
 import { renderHtmlToPdf } from '../services/pdfExportService';
@@ -1177,6 +1182,109 @@ export const listRulesAcceptances = async (req: AuthenticatedRequest, res: Respo
       res.status(403).json({ error: 'Forbidden', message: error.message });
     } else {
       internalError(res, error, 'chatController.listRulesAcceptances');
+    }
+  }
+};
+
+// Шаблоны сообщений группы (тик. 1798055600, решение владельца §31 п.9).
+export const listTemplates = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+    res.json(await listChatTemplatesService(chatId, userId));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.listTemplates');
+    }
+  }
+};
+
+export const createTemplate = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId } = req.params;
+    const { title, category, content } = req.body ?? {};
+    if (!chatId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID обязателен' });
+      return;
+    }
+    res.status(201).json(await createChatTemplateService(chatId, userId, { title, category, content }));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('обязател') || error.message.includes('длиннее')) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.createTemplate');
+    }
+  }
+};
+
+export const updateTemplate = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId, templateId } = req.params;
+    const { title, category, content } = req.body ?? {};
+    if (!chatId || !templateId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID и templateId обязательны' });
+      return;
+    }
+    res.json(await updateChatTemplateService(chatId, templateId, userId, { title, category, content }));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не найден')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('обязател') || error.message.includes('длиннее')) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.updateTemplate');
+    }
+  }
+};
+
+export const deleteTemplate = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId, templateId } = req.params;
+    if (!chatId || !templateId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID и templateId обязательны' });
+      return;
+    }
+    res.json(await deleteChatTemplateService(chatId, templateId, userId));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не найден')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.deleteTemplate');
+    }
+  }
+};
+
+export const useTemplate = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: chatId, templateId } = req.params;
+    if (!chatId || !templateId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Chat ID и templateId обязательны' });
+      return;
+    }
+    res.json(await useChatTemplateService(chatId, templateId, userId));
+  } catch (error: any) {
+    if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не найден')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else {
+      internalError(res, error, 'chatController.useTemplate');
     }
   }
 };

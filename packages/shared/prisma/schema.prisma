@@ -451,6 +451,8 @@ model Chat {
   // факт ознакомления с правилами группы.
   joinRequests   ChatJoinRequest[]
   rulesAcceptances ChatRulesAcceptance[]
+  // Шаблоны сообщений группы (тик. 1798055600).
+  templates      ChatTemplate[]
 
   @@index([createdAt])
   @@map("chats")
@@ -2013,6 +2015,28 @@ model ChatRulesAcceptance {
   @@unique([chatId, userId])
   @@index([chatId])
   @@map("chat_rules_acceptances")
+}
+
+// Шаблоны сообщений группы (решение владельца 23.12.2026, ответ 9;
+// тик. 1798055600): быстрые стандартные сообщения (приветствие/правила/инфо),
+// счётчик использований для статистики «Использовано (7д)».
+model ChatTemplate {
+  id          String  @id @default(cuid()) @db.VarChar(25)
+  chatId      String
+  title       String  @db.VarChar(120)
+  // greeting | rules | info | custom
+  category    String  @default("custom") @db.VarChar(20)
+  content     String  @db.Text
+  usageCount  Int     @default(0)
+  createdBy   String? @db.VarChar(25)
+  createdAt   BigInt  @default(0)
+  updatedAt   BigInt  @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId])
+  @@index([chatId, category])
+  @@map("chat_templates")
 }
 
 // ============================================================

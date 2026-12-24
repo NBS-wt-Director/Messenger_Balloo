@@ -1568,3 +1568,191 @@ export const listRulesAcceptances = async (chatId: string, operatorId: string) =
     user: r.user,
   }));
 };
+
+// ============================================================
+// Шаблоны сообщений группы (решение владельца 23.12.2026, ответ 9;
+// тик. 1798055600). Макет-источник: mockups/balloo-su/group-settings.html,
+// Tab 3 «Шаблоны сообщений» (список + статистика + CRUD-модалки).
+// ============================================================
+
+export const TEMPLATE_CATEGORIES = ['greeting', 'rules', 'info', 'custom'] as const;
+export const TEMPLATE_MAX_TITLE = 120;
+export const TEMPLATE_MAX_CONTENT = 4000;
+
+const serializeTemplate = (t: {
+  id: string;
+  chatId: string;
+  title: string;
+  category: string;
+  content: string;
+  usageCount: number;
+  createdBy: string | null;
+  createdAt: bigint;
+  updatedAt: bigint;
+}) => ({
+  id: t.id,
+  chatId: t.chatId,
+  title: t.title,
+  category: t.category,
+  content: t.content,
+  usageCount: t.usageCount,
+  createdBy: t.createdBy,
+  createdAt: t.createdAt,
+  updatedAt: t.updatedAt,
+});
+
+/** Права на шаблоны: owner/admin/moderator (явное право тоже считается). */
+const assertCanManageTemplates = async (chatId: string, userId: string): Promise<void> => {
+  const role = await getUserRoleInChat(userId, chatId);
+  if (!role) {
+    throw new Error('Доступ запрещён: вы не участник чата');
+  }
+  const isModRole = role === 'owner' || role === 'admin' || role === 'moderator';
+  if (!isModRole && !(await hasChatPermission(chatId, userId, 'settings.manage'))) {
+    throw new Error('Доступ запрещён: только owner, admin или moderator');
+  }
+};
+
+const assertTemplateInput = (title: unknown, content: unknown): { title: string; content: string } => {
+  const t = String(title ?? '').trim();
+  const c = String(content ?? '');
+  if (!t) {
+    throw new Error('Название шаблона обязательно');
+  }
+  if (t.length > TEMPLATE_MAX_TITLE) {
+    throw new Error(`Название шаблона не длиннее ${TEMPLATE_MAX_TITLE} символов`);
+  }
+  if (!c.trim()) {
+    throw new Error('Текст шаблона обязателен');
+  }
+  if (c.length > TEMPLATE_MAX_CONTENT) {
+    throw new Error(`Текст шаблона не длиннее ${TEMPLATE_MAX_CONTENT} символов`);
+  }
+  return { title: t, content: c };
+};
+
+const normalizeTemplateCategory = (category: unknown): string => {
+  const c = String(category ?? 'custom');
+  return (TEMPLATE_CATEGORIES as readonly string[]).includes(c) ? c : 'custom';
+};
+
+export const listChatTemplates = async (chatId: string, userId: string) => {
+  const role = await getUserRoleInChat(userId, chatId);
+  if (!role) {
+    throw new Error('Доступ запрещён: вы не участник чата');
+  }
+
+  const rows = await prisma.chatTemplate.findMany({
+    where: { chatId },
+    orderBy: [{ category: 'asc' }, { createdAt: 'asc' }],
+  });
+
+  return rows.map(serializeTemplate);
+};
+
+export const createChatTemplate = async (
+  chatId: string,
+  userId: string,
+  input: { title?: unknown; category?: unknown; content?: unknown }
+) => {
+  await assertCanManageTemplates(chatId, userId);
+
+  const { title, content } = assertTemplateInput(input.title, input.content);
+  const now = BigInt(Math.floor(Date.now() / 1000));
+
+  const created = await prisma.chatTemplate.create({
+    data: {
+      chatId,
+      title,
+      category: normalizeTemplateCategory(input.category),
+      content,
+      createdBy: userId,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+
+  emitGroupEvent(chatId, {
+    type: 'group:template_created',
+    chatId,
+    templateId: created.id,
+    timestamp: Date.now(),
+  });
+
+  return serializeTemplate(created);
+};
+
+export const updateChatTemplate = async (
+  chatId: string,
+  templateId: string,
+  userId: string,
+  input: { title?: unknown; category?: unknown; content?: unknown }
+) => {
+  await assertCanManageTemplates(chatId, userId);
+
+  const existing = await prisma.chatTemplate.findFirst({ where: { id: templateId, chatId } });
+  if (!existing) {
+    throw new Error('Шаблон не найден');
+  }
+
+  const data: Record<string, unknown> = { updatedAt: BigInt(Math.floor(Date.now() / 1000)) };
+  if (input.title !== undefined || input.content !== undefined) {
+    const checked = assertTemplateInput(input.title ?? existing.title, input.content ?? existing.content);
+    data.title = checked.title;
+    data.content = checked.content;
+  }
+  if (input.category !== undefined) {
+    data.category = normalizeTemplateCategory(input.category);
+  }
+
+  const updated = await prisma.chatTemplate.update({ where: { id: existing.id }, data });
+
+  emitGroupEvent(chatId, {
+    type: 'group:template_updated',
+    chatId,
+    templateId: updated.id,
+    timestamp: Date.now(),
+  });
+
+  return serializeTemplate(updated);
+};
+
+export const deleteChatTemplate = async (chatId: string, templateId: string, userId: string) => {
+  await assertCanManageTemplates(chatId, userId);
+
+  const existing = await prisma.chatTemplate.findFirst({ where: { id: templateId, chatId } });
+  if (!existing) {
+    throw new Error('Шаблон не найден');
+  }
+
+  await prisma.chatTemplate.delete({ where: { id: existing.id } });
+
+  emitGroupEvent(chatId, {
+    type: 'group:template_deleted',
+    chatId,
+    templateId: existing.id,
+    timestamp: Date.now(),
+  });
+
+  return { deleted: true, id: existing.id };
+};
+
+/** Инкремент счётчика при отправке сообщения по шаблону (статистика «7д»). */
+export const useChatTemplate = async (chatId: string, templateId: string, userId: string) => {
+  const role = await getUserRoleInChat(userId, chatId);
+  if (!role) {
+    throw new Error('Доступ запрещён: вы не участник чата');
+  }
+
+  const existing = await prisma.chatTemplate.findFirst({ where: { id: templateId, chatId } });
+  if (!existing) {
+    throw new Error('Шаблон не найден');
+  }
+
+  const updated = await prisma.chatTemplate.update({
+    where: { id: existing.id },
+    data: { usageCount: existing.usageCount + 1 },
+  });
+
+  return serializeTemplate(updated);
+};

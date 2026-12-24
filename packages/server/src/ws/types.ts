@@ -550,6 +550,20 @@ export interface WsGroupTemplateCreated {
   timestamp: number;
 }
 
+export interface WsGroupTemplateUpdated {
+  type: 'group:template_updated';
+  chatId: string;
+  templateId: string;
+  timestamp: number;
+}
+
+export interface WsGroupTemplateDeleted {
+  type: 'group:template_deleted';
+  chatId: string;
+  templateId: string;
+  timestamp: number;
+}
+
 export interface WsGroupShowcaseUpdated {
   type: 'group:showcase_updated';
   chatId: string;
@@ -611,6 +625,8 @@ export type WsOutgoingMessage =
   | WsGroupMemberJoined
   | WsGroupMemberRoleChanged
   | WsGroupTemplateCreated
+  | WsGroupTemplateUpdated
+  | WsGroupTemplateDeleted
   | WsGroupShowcaseUpdated
   | WsGroupScheduleUpdated
   | WsGroupChatAdminChanged

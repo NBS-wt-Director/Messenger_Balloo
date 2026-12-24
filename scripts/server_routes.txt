@@ -13,6 +13,7 @@ DELETE /api/chats/:id/admins/:adminId
 DELETE /api/chats/:id/members/:userId
 DELETE /api/chats/:id/reactions/:reactionId
 DELETE /api/chats/:id/scheduled/:scheduledId
+DELETE /api/chats/:id/templates/:templateId
 DELETE /api/devices/:id
 DELETE /api/devices/browser-push
 DELETE /api/features/:id
@@ -42,6 +43,7 @@ DELETE /api/users/contacts/:userId
 DELETE /api/users/me
 DELETE /api/v1/groups/:id
 DELETE /api/v1/groups/:id/members/:userId
+DELETE /api/v1/groups/:id/templates/:templateId
 GET /
 GET /agent-context
 GET /api/accounts
@@ -117,6 +119,7 @@ GET /api/chats/:id/restrictions
 GET /api/chats/:id/rules/acceptances
 GET /api/chats/:id/scheduled
 GET /api/chats/:id/settings
+GET /api/chats/:id/templates
 GET /api/chats/bans/me
 GET /api/chats/notes
 GET /api/devices
@@ -213,6 +216,7 @@ GET /api/v1/groups/:id/export/members
 GET /api/v1/groups/:id/join-requests
 GET /api/v1/groups/:id/rules/acceptances
 GET /api/v1/groups/:id/settings
+GET /api/v1/groups/:id/templates
 GET /api/v1/groups/public
 GET /docs
 GET /health
@@ -222,12 +226,14 @@ PATCH /api/admin/bug-reports/:id
 PATCH /api/admin/users/:id/role
 PATCH /api/chats/:id/mute
 PATCH /api/chats/:id/settings
+PATCH /api/chats/:id/templates/:templateId
 PATCH /api/devices/:id
 PATCH /api/onboarding/me
 PATCH /api/users/contact-groups/:id
 PATCH /api/users/me/onboarding
 PATCH /api/v1/groups/:id
 PATCH /api/v1/groups/:id/settings
+PATCH /api/v1/groups/:id/templates/:templateId
 POST /api/accounts/switch
 POST /api/admin/announcements
 POST /api/admin/chats/:chatId/support-notice
@@ -299,6 +305,8 @@ POST /api/chats/:id/members/:userId/warning
 POST /api/chats/:id/reactions
 POST /api/chats/:id/rules/accept
 POST /api/chats/:id/scheduled
+POST /api/chats/:id/templates
+POST /api/chats/:id/templates/:templateId/use
 POST /api/chats/invite/:code
 POST /api/client-errors
 POST /api/devices/browser-push
@@ -384,6 +392,8 @@ POST /api/v1/groups/:id/join-requests/:requestId/reject
 POST /api/v1/groups/:id/leave
 POST /api/v1/groups/:id/members
 POST /api/v1/groups/:id/rules/accept
+POST /api/v1/groups/:id/templates
+POST /api/v1/groups/:id/templates/:templateId/use
 PUT /api/admin/groups/media-requests/:id
 PUT /api/admin/permissions/:userId
 PUT /api/blog/channels/:id

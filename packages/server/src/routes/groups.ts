@@ -29,6 +29,11 @@ import {
   rejectJoinRequest,
   acceptRules,
   listRulesAcceptances,
+  listTemplates,
+  createTemplate,
+  updateTemplate,
+  deleteTemplate,
+  useTemplate,
 } from '../controllers/chatController';
 
 const prisma = new PrismaClient();
@@ -128,6 +133,13 @@ router.post('/:id/join-requests/:requestId/reject', authRequired, rejectJoinRequ
 // Правила и факт ознакомления (ответ 14).
 router.post('/:id/rules/accept', authRequired, acceptRules);
 router.get('/:id/rules/acceptances', authRequired, listRulesAcceptances);
+
+// Шаблоны сообщений группы (тик. 1798055600).
+router.get('/:id/templates', authRequired, listTemplates);
+router.post('/:id/templates', authRequired, createTemplate);
+router.patch('/:id/templates/:templateId', authRequired, updateTemplate);
+router.delete('/:id/templates/:templateId', authRequired, deleteTemplate);
+router.post('/:id/templates/:templateId/use', authRequired, useTemplate);
 
 // Вложения, экспорт/импорт.
 router.get('/:id/attachments', authRequired, getChatAttachments);

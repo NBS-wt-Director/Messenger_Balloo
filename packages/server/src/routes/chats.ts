@@ -29,6 +29,11 @@ import {
   rejectJoinRequest,
   acceptRules,
   listRulesAcceptances,
+  listTemplates,
+  createTemplate,
+  updateTemplate,
+  deleteTemplate,
+  useTemplate,
 } from '../controllers/chatController';
 import {
   createScheduled,
@@ -174,6 +179,20 @@ router.post('/:id/join-requests/:requestId/approve', authRequired, approveJoinRe
 router.post('/:id/join-requests/:requestId/reject', authRequired, rejectJoinRequest);
 router.post('/:id/rules/accept', authRequired, acceptRules);
 router.get('/:id/rules/acceptances', authRequired, listRulesAcceptances);
+
+// ============================================================
+// Шаблоны сообщений группы (тик. 1798055600, решение владельца §31 п.9):
+// GET    /api/chats/:id/templates
+// POST   /api/chats/:id/templates
+// PATCH  /api/chats/:id/templates/:templateId
+// DELETE /api/chats/:id/templates/:templateId
+// POST   /api/chats/:id/templates/:templateId/use
+// ============================================================
+router.get('/:id/templates', authRequired, listTemplates);
+router.post('/:id/templates', authRequired, createTemplate);
+router.patch('/:id/templates/:templateId', authRequired, updateTemplate);
+router.delete('/:id/templates/:templateId', authRequired, deleteTemplate);
+router.post('/:id/templates/:templateId/use', authRequired, useTemplate);
 
 // ============================================================
 // Отложенные сообщения (тик. 1796027870 C7)
