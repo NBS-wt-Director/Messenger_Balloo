@@ -267,18 +267,29 @@ model PinnedMessage {
 
 ## Схема: Groups
 
+> **Синонимы моделей** (решение владельца 23.12.2026, тик. 1798026591): в реальной Prisma-схеме
+> (`packages/shared/prisma/schema.prisma`) `Group` → `Chat` (`type = "group"`, `groupType`),
+> `GroupMember` → `UserChat`, `GroupRole` → `UserChat.role`.
+> Фактические `groupType` в MVP1: `ordinary | public | media | corporate` — **4 типа**;
+> `topic` («Тема») — **MVP2** (в схеме помечать «v2»).
+> Лимиты участников **отключены** (`memberLimit` nullable и не проверяется); при превышении
+> **10 000** участников — предупреждение о законной обязанности передавать данные (в MVP2
+> Balloo передаёт их сам, верификация через Госуслуги).
+
 ```prisma
 model Group {
   id            String   @id @default(cuid())
   name          String
   description   String?
   avatarUrl     String?
-  type          String   // "private" | "public" | "topic" | "media" | "corporate"
-  rulesText     String?
+  coverUrl      String?  // обложка — все платформы (решение 23.12.2026, тик. 1798026591)
+  slug          String?  @unique // slug-ссылка: https://balloo.su/join/<slug> (решение 23.12.2026, тик. 1798026591)
+  type          String   // MVP1: "ordinary" | "public" | "media" | "corporate"; "topic" — v2 (решение 23.12.2026, тик. 1798026591)
+  rulesText     String?  @db.VarChar(5000) // максимум 5000 символов (решение 23.12.2026, тик. 1798026591)
   rulesRequired Boolean  @default(false) // обязательное ознакомление
   historyVisible String  @default("all") // "all" | "limited" | "from_join"
   historyLimit  Int?     // если limited
-  memberLimit   Int      @default(1000)
+  memberLimit   Int?     // лимиты отключены; null = без лимита (решение 23.12.2026, тик. 1798026591)
   inviteExpiry  BigInt?  // срок действия ссылки (настраивается автором)
   isVerified    Boolean  @default(false) // для СМИ — подтверждение документами
   createdAt     BigInt   @default(0)
@@ -288,6 +299,12 @@ model Group {
   members       GroupMember[]
   roles         GroupRole[]
   polls         Poll[]
+  joinRequests  ChatJoinRequest[]
+  rulesAcceptances ChatRulesAcceptance[]
+  templates     ChatTemplate[]
+  offices       CorporateOffice[]
+  showcase      ShowcaseItem[]
+  corporateChats CorporateChat[]
 }
 
 model GroupMember {
@@ -301,19 +318,118 @@ model GroupMember {
   @@unique([groupId, userId])
 }
 
+// 6 ролей (решение владельца 23.12.2026, тик. 1798026591):
+// owner (создатель) | admin | moderator | author | member (по умолчанию) | reader
 model GroupRole {
   id          String  @id @default(cuid())
   groupId     String
   userId      String
-  role        String  // "super_admin" | "mod" | "author" | "user"
+  role        String  // "owner" | "admin" | "moderator" | "author" | "member" | "reader"
   canDeleteMessages Boolean @default(false)
   canPinMessages    Boolean @default(false)
   canInviteUsers    Boolean @default(false)
   canEditGroupInfo  Boolean @default(false)
+  canAssignRoles    Boolean @default(false) // назначение ролей — нужно (решение 23.12.2026)
+  canBan            Boolean @default(false) // бан — только после 7-го предупреждения
   group       Group   @relation(fields: [groupId], references: [id])
   user        User    @relation(fields: [userId], references: [id])
 
   @@unique([groupId, userId])
+}
+
+// Заявка на вступление в закрытую группу — MVP1 (решение 23.12.2026, тик. 1798026591)
+model ChatJoinRequest {
+  id        String   @id @default(cuid())
+  chatId    String
+  userId    String
+  message   String?  // комментарий к заявке
+  status    String   @default("pending") // "pending" | "approved" | "rejected"
+  reviewedBy String? // → User (админ/модератор)
+  createdAt BigInt   @default(0)
+  reviewedAt BigInt?
+
+  chat      Group    @relation(fields: [chatId], references: [id])
+
+  @@unique([chatId, userId])
+}
+
+// Факт ознакомления с правилами группы — MVP1 (решение 23.12.2026, тик. 1798026591)
+model ChatRulesAcceptance {
+  id        String   @id @default(cuid())
+  chatId    String
+  userId    String
+  acceptedAt BigInt  @default(0) // когда подтвердил
+  rulesVersion String? // версия/хэш текста правил на момент подтверждения
+
+  chat      Group    @relation(fields: [chatId], references: [id])
+
+  @@unique([chatId, userId])
+}
+
+// Шаблоны сообщений группы — MVP1 (решение 23.12.2026, тик. 1798026591)
+model ChatTemplate {
+  id        String   @id @default(cuid())
+  chatId    String
+  title     String
+  body      String
+  buttons   Json?    // [{label, action}]
+  createdBy String?  // → User
+  createdAt BigInt   @default(0)
+  updatedAt BigInt   @default(0)
+
+  chat      Group    @relation(fields: [chatId], references: [id])
+}
+
+// Корпоративные настройки: офисы — MVP1 (решение 23.12.2026, тик. 1798026591)
+model CorporateOffice {
+  id        String   @id @default(cuid())
+  chatId    String
+  title     String
+  address   String?
+  geo       Json?    // {lat, lng}
+  phone     String?
+  createdAt BigInt   @default(0)
+
+  chat      Group    @relation(fields: [chatId], references: [id])
+}
+
+// Корпоративная витрина товаров — MVP1 (решение 23.12.2026, тик. 1798026591)
+model ShowcaseItem {
+  id        String   @id @default(cuid())
+  chatId    String
+  title     String
+  description String?
+  price     Int?
+  mediaUrl  String?  // MinIO
+  isActive  Boolean  @default(true)
+  createdAt BigInt   @default(0)
+
+  chat      Group    @relation(fields: [chatId], references: [id])
+}
+
+// Корпоративные чаты (клиенты / сотрудники) — MVP1 (решение 23.12.2026, тик. 1798026591)
+model CorporateChat {
+  id        String   @id @default(cuid())
+  chatId    String   // родительская корпоративная группа
+  name      String
+  kind      String   // "clients" | "employees" | "ads"
+  isPublic  Boolean  @default(false)
+  createdAt BigInt   @default(0)
+
+  chat      Group    @relation(fields: [chatId], references: [id])
+}
+
+// PR-заявки СМИ — MVP1; для подтверждения СМИ-статуса переиспользуется GroupMediaRequest
+// (решение 23.12.2026, тик. 1798026591)
+model PrRequest {
+  id        String   @id @default(cuid())
+  chatId    String
+  submittedById String
+  topic     String
+  body      String
+  status    String   @default("pending") // "pending" | "approved" | "rejected"
+  createdAt BigInt   @default(0)
+  reviewedAt BigInt?
 }
 ```
 
@@ -1681,7 +1797,7 @@ model BlogPersonalChannel {
 3. Удаление аккаунта — `isDeleted = true`, анонимизация через 90 дней.
 4. `isHidden` для сообщений — скрытие админом группы (видна пиктограмма "скрыто").
 5. Реакции — до 5 разных эмодзи на сообщение (`@@unique` на `[messageId, userId, emoji]`).
-6. Лимиты групп: private/public/topic — 1000; corporate — 20000; media — 10000000.
+6. Лимиты групп: **отключены** (решение владельца 23.12.2026, тик. 1798026591); при превышении 10 000 участников — предупреждение о законной обязанности передавать данные.
 7. Бэкапы: ежедневно в MinIO, хранение 3 дня.
 8. Логи: 7 дней общие, 10 дней ошибки.
 

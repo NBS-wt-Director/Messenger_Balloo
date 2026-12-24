@@ -117,7 +117,7 @@
 - `POST /api/chats/:id/voice` — отправка голосового
 - `POST /api/chats/:id/files` — загрузка вложения
 - `POST /api/chats/:id/messages/:id/forward` — пересылка
-- `GET /api/chats/:id/export` — экспорт в PDF
+- `GET /api/chats/:id/export` — экспорт (`?format=json|csv|html|pdf`; PDF — puppeteer, по умолчанию всем членам группы, `exportAccess='mods'` — админ/модератор)
 
 ## WebSocket
 - `chat:message` — новое сообщение

@@ -30,7 +30,7 @@
 - `PollEditor` — форма создания опроса/квиза/списка (5 типов)
 
 ## API
-- `POST /chats/:id/polls` — создать интерактив (type, question, options, settings)
+- `POST /api/v1/groups/:id/polls` — создать интерактив (type, question, options, settings); канон группового API — `/api/v1/groups/*` (решение владельца 23.12.2026, тик. 1798026591)
 - Поддерживаемые type: poll | quiz | active_list | passive_list | personali
 
 ## Адаптивность

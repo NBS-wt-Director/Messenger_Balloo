@@ -134,13 +134,16 @@
           </div>
         </div>
 
-        <!-- Settings (no link expiration) -->
+        <!-- Settings (invite link expiration added per owner decision 23.12.2026, ticket 1798026591) -->
         <div class="card mb-3">
           <h3 class="card__title mb-2" style="font-size:14px;">Настройки приватности</h3>
           <div class="list__item" style="border:none;padding:8px 0;"><span class="flex-1" style="font-size:13px;">Ознакомление с правилами</span><label class="switch"><input type="checkbox"><span class="switch__slider"></span></label></div>
           <div class="list__item" style="border:none;padding:8px 0;"><span class="flex-1" style="font-size:13px;">История для новых</span><select class="form-select" style="width:auto;font-size:12px;"><option>Вся</option><option>Последние 100</option><option>С момента</option></select></div>
           <div class="list__item" style="border:none;padding:8px 0;"><span class="flex-1" style="font-size:13px;">Разрешить вложения</span><label class="switch"><input type="checkbox" checked><span class="switch__slider"></span></label></div>
-          <div class="text-xs text-muted mt-2">📌 Ссылки-приглашения: <a href="../balloo-su/settings.html" style="color:var(--accent);">Настройки → Приглашения</a></div>
+          <!-- Invite link expiration: permanent / timed (1-90 days) / one-time -->
+          <div class="list__item" style="border:none;padding:8px 0;"><span class="flex-1" style="font-size:13px;">Срок действия ссылки-приглашения</span><select class="form-select" id="invite-link-expiry" style="width:auto;font-size:12px;" onchange="onInviteExpiryChange()"><option value="permanent" selected>♾ Бессрочный</option><option value="timed">⏳ Срочный (1–90 дней)</option><option value="onetime">1️⃣ Единоразовый</option></select></div>
+          <div class="list__item" id="invite-link-days-row" style="border:none;padding:8px 0;display:none;"><span class="flex-1" style="font-size:13px;">Срок, дней</span><input type="number" class="form-input" id="invite-link-days" min="1" max="90" value="7" style="width:72px;font-size:12px;padding:4px 8px;"></div>
+          <div class="text-xs text-muted mt-2">📌 Только slug-ссылка (https://balloo.su/join/&lt;slug&gt;). Срок также настраивается в <a href="../balloo-su/settings.html" style="color:var(--accent);">настройках группы</a> и <a href="../balloo-su/invites.html" style="color:var(--accent);">«Приглашениях»</a> (решение владельца 23.12.2026, тик. 1798026591)</div>
         </div>
 
         <button class="btn btn--secondary btn--block btn--sm mb-2" onclick="window.location.href='../balloo-su/invites.html'">📨 Пригласить участников</button>
@@ -218,6 +221,12 @@ function onGroupTypeChange() {
     corpNote.style.display = 'none';
     typeSpecific.style.display = 'none';
   }
+}
+
+// Invite link expiration: show days input only for "timed" (1-90 days)
+function onInviteExpiryChange() {
+  const val = document.getElementById('invite-link-expiry').value;
+  document.getElementById('invite-link-days-row').style.display = val === 'timed' ? 'flex' : 'none';
 }
 
 // Init random avatar

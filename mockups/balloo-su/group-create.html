@@ -109,7 +109,7 @@
     </div>
   </div>
 
-  <!-- Settings (no link expiration) -->
+  <!-- Settings (link expiration configurable at creation: permanent / timed 1-90 / onetime) -->
   <div class="card mb-4">
     <h3 class="card__title mb-3">Настройки приватности</h3>
     <div class="list__item" style="border:none;"><span class="flex-1">Обязательное ознакомление с правилами</span><label class="switch"><input type="checkbox" id="rules-required-toggle" onchange="document.getElementById('rules-field').style.display=this.checked?'block':'none'"><span class="switch__slider"></span></label></div>
@@ -121,7 +121,10 @@
     </div>
     <div class="list__item" style="border:none;"><span class="flex-1">История для новых участников</span><select class="form-select" style="width:auto;"><option>Вся история</option><option>Последние 100</option><option>С момента вступления</option></select></div>
     <div class="list__item" style="border:none;"><span class="flex-1">Разрешить вложения</span><label class="switch"><input type="checkbox" checked><span class="switch__slider"></span></label></div>
-    <div class="text-xs text-muted mt-2">📌 Ссылки-приглашения настраиваются из раздела <a href="settings.html" style="color:var(--accent);">Настройки → Приглашения</a></div>
+    <!-- Срок ссылки-приглашения при создании (решение 32.1, 23.12.2026, тик. 1798026591) -->
+    <div class="list__item" style="border:none;"><span class="flex-1">Срок действия ссылки-приглашения</span><select class="form-select" style="width:auto;font-size:12px;" id="invite-link-expiry"><option value="permanent" selected>♾ Бессрочный</option><option value="timed">⏳ Срочный (1–90 дней)</option><option value="onetime">1️⃣ Единоразовый</option></select></div>
+    <div class="list__item" style="border:none;display:none;"><span class="flex-1">Срок, дней</span><input type="number" class="form-input" min="1" max="90" value="7" style="width:72px;font-size:12px;padding:4px 8px;"></div>
+    <div class="text-xs text-muted mt-2">📌 Только slug-ссылка (<code>https://balloo.su/join/&lt;slug&gt;</code>). Срок также настраивается в <a href="settings.html" style="color:var(--accent);">настройках группы</a> и <a href="invites.html" style="color:var(--accent);">«Приглашениях»</a> (решение владельца 23.12.2026, тик. 1798026591)</div>
   </div>
 
   <!-- СМИ: правовые документы (решение 1.1.18, появляется при типе «СМИ») -->

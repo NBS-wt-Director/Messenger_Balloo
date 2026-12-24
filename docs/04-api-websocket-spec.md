@@ -134,6 +134,9 @@
 
 ### Chats (`/api/v1/chats`)
 
+> **Канон групповых операций — `/api/v1/groups/*`** (решение владельца 23.12.2026, тик. 1798026591).
+> `/api/chats/*` остаётся для чатов/личных переписок и настроек чата (mute, archive, draft и т.п.).
+
 | Method | Path | Описание |
 |--------|------|----------|
 | GET | `/chats` | Список чатов (пагинация, infinite scroll) |
@@ -155,7 +158,7 @@
 | GET | `/chats/:id/search` | Поиск по чату (только текст — v2: фото, файлы, ссылки) |
 | POST | `/chats/:id/draft` | Сохранить черновик |
 | GET | `/chats/:id/draft` | Получить черновик |
-| POST | `/chats/:id/export` | Экспорт чата в PDF |
+| GET | `/chats/:id/export` | Экспорт чата: `?format=json\|csv\|html\|pdf` (PDF — puppeteer; по умолчанию всем членам группы, `exportAccess='mods'` — только owner/admin/moderator) |
 | POST | `/chats/:id/report` | Пожаловаться на сообщение |
 
 ### Attachments (`/api/v1/attachments`)
@@ -170,23 +173,44 @@
 
 ### Groups (`/api/v1/groups`)
 
+> Канон группового API (решение владельца 23.12.2026, тик. 1798026591).
+
 | Method | Path | Описание |
 |--------|------|----------|
 | GET | `/groups` | Список групп пользователя |
-| POST | `/groups` | Создать группу (private/public/topic/corporate) |
+| GET | `/groups/public` | Поиск/список публичных групп (MVP1; решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups` | Создать группу (MVP1: ordinary/public/media/corporate; «topic» — v2) |
 | POST | `/groups/media` | Создать СМИ-группу (обязательно: `certNumber`, `certIssuedAt`, `certIssuer`, `certMediaName`, `certFounder`, `certInn?`, `certOgrn?` + файл свидетельства в `documents[]`; решение 1.1.18) |
 | GET | `/groups/:id` | Информация о группе |
 | PATCH | `/groups/:id` | Редактировать группу |
-| DELETE | `/groups/:id` | Удалить (только пустую) |
-| POST | `/groups/:id/join` | Вступить в группу |
+| DELETE | `/groups/:id` | Удалить группу — **только создатель**; при 0 участников — автоудаление; если участников > 1 — запрещено (решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups/:id/join` | Вступить в группу (для закрытой — создаёт заявку) |
 | POST | `/groups/:id/leave` | Покинуть группу |
+| GET | `/groups/:id/join-requests` | Заявки на вступление (админ/модератор) — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups/:id/join-requests` | Подать заявку на вступление в закрытую группу — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups/:id/join-requests/:reqId/approve` | Одобрить заявку — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups/:id/join-requests/:reqId/reject` | Отклонить заявку — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
 | GET | `/groups/:id/members` | Список участников |
-| POST | `/groups/:id/invite` | Пригласить по ссылке |
-| POST | `/groups/:id/roles/:userId` | Назначить роль |
-| DELETE | `/groups/:id/messages/:msgId` | Удалить сообщение (админ/автор) |
+| POST | `/groups/:id/invite` | Пригласить по ссылке (только slug: `https://balloo.su/join/<slug>`; 3 типа срока: permanent / timed 1–90 дней / once) (решение владельца 23.12.2026, тик. 1798026591) |
+| GET | `/groups/:id/invites` | Список ссылок-приглашений группы (решение владельца 23.12.2026, тик. 1798026591) |
+| DELETE | `/groups/:id/invites/:inviteId` | Отозвать ссылку-приглашение (решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups/:id/roles/:userId` | Назначить роль (6 ролей: owner/admin/moderator/author/member/reader) (решение владельца 23.12.2026, тик. 1798026591) |
+| DELETE | `/groups/:id/messages/:msgId` | Удалить сообщение (автор сообщения + любые админы группы) |
 | PATCH | `/groups/:id/messages/:msgId/hide` | Скрыть сообщение (админ) |
+| POST | `/groups/:id/members/:userId/ban` | Бан участника — только после 7-го предупреждения (решение владельца 23.12.2026, тик. 1798026591) |
 | POST | `/groups/:id/polls` | Создать опрос/квиз/список/персонали |
-| GET | `/groups/:id/export` | Экспорт участников/истории (только админ, PDF) |
+| GET | `/groups/:id/rules` | Правила группы (максимум 5000 символов) (решение владельца 23.12.2026, тик. 1798026591) |
+| PUT | `/groups/:id/rules` | Обновить правила (максимум 5000 символов) (решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups/:id/rules/accept` | Подтвердить ознакомление с правилами (сохраняется `ChatRulesAcceptance`: кто и когда) (решение владельца 23.12.2026, тик. 1798026591) |
+| GET | `/groups/:id/rules/acceptances` | Кто и когда подтвердил ознакомление (админ/модератор) (решение владельца 23.12.2026, тик. 1798026591) |
+| GET | `/groups/:id/export` | Экспорт чата/участников в JSON/CSV/HTML/PDF (PDF — puppeteer; по умолчанию всем членам группы, `exportAccess='mods'` — только админ/модератор) (решение владельца 23.12.2026, тик. 1798026591, уточнение 32.2) |
+| POST | `/groups/:id/import/members` | Импорт участников (JSON/CSV, с ролью по умолчанию) (решение владельца 23.12.2026, тик. 1798026591) |
+| GET/POST/PUT/DELETE | `/groups/:id/templates` | Шаблоны сообщений группы — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
+| GET/POST/PUT/DELETE | `/groups/:id/offices` | Корпоративные офисы — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
+| GET/POST/PUT/DELETE | `/groups/:id/showcase` | Витрина товаров — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
+| GET/POST/PUT/DELETE | `/groups/:id/corporate-chats` | Чаты клиентов/сотрудников и реклама — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups/:id/pr-requests` | PR-заявка СМИ — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
+| POST | `/groups/:id/localization-requests` | Заявка на локализацию («Инагент») — MVP1 (решение владельца 23.12.2026, тик. 1798026591) |
 
 ### Polls (`/api/v1/polls`)
 
@@ -326,6 +350,14 @@ ws://balloo.su/ws?token=<JWT>
 | `story.created` | `{storyId, userId, type, expiresAt}` | Новый сторис от контакта/подписки |
 | `status.update` | `{nodeId, status, latencyMs}` | Изменение статуса узла сервиса (real-time дашборд) |
 | `2fa.required` | `{userId, methods: ["email"]}` | Требуется 2FA-код (email) для завершения действия |
+| `group:created` | `{chatId, group}` | Группа создана (решение владельца 23.12.2026, тик. 1798026591) |
+| `group:updated` | `{chatId, changes}` | Группа обновлена (решение владельца 23.12.2026, тик. 1798026591) |
+| `group:member_joined` | `{chatId, userId}` | Участник вступил в группу (решение владельца 23.12.2026, тик. 1798026591) |
+| `group:member_role_changed` | `{chatId, userId, role}` | Роль участника изменена (решение владельца 23.12.2026, тик. 1798026591) |
+| `group:template_created` | `{chatId, template}` | Шаблон сообщения создан (решение владельца 23.12.2026, тик. 1798026591) |
+| `group:showcase_updated` | `{chatId, item}` | Витрина товаров обновлена (решение владельца 23.12.2026, тик. 1798026591) |
+| `group:schedule_updated` | `{chatId, schedule}` | Расписание группы обновлено (решение владельца 23.12.2026, тик. 1798026591) |
+| `group:chat_admin_changed` | `{chatId, userId, isAdmin}` | Админ корпоративного чата изменён (решение владельца 23.12.2026, тик. 1798026591) |
 
 ### Фактическая реализация (замер 21.10.2026, тикет 1792516969; дополнено 05.11.2026 — тикет 1793791062)
 
@@ -632,11 +664,13 @@ REST-отправке (web/desktop), и при WS-отправке (`message.sen
 |--------|------|----------|
 | GET | `/admin/groups` | Список групп (`?type`, `?verified`, `?q`) |
 | GET | `/admin/groups/:id` | Детали группы + участники/роли |
-| PUT | `/admin/groups/:id/limits` | Изменить лимиты участников |
+| PUT | `/admin/groups/:id/limits` | Не используется: лимиты участников отключены (решение владельца 23.12.2026, тик. 1798026591) |
 | POST | `/admin/groups/:id/verify` | Верифицировать группу |
 | DELETE | `/admin/groups/:id/verify` | Снять верификацию |
 | GET | `/admin/groups/media-requests` | Очередь заявок на СМИ-статус (`?status=pending`) |
 | PUT | `/admin/groups/media-requests/:id` | Одобрить/отклонить заявку (`status`, `reviewComment`) |
+
+> `DELETE /admin/groups/:id` не используется: админ-панель группу напрямую не удаляет, удаление — только создателем (решение владельца 23.12.2026, тик. 1798026591).
 
 ### Admin — Announcements (`/api/v1/admin/announcements` — 🔑 JWT админа, 2FA email-код)
 

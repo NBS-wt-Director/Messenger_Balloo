@@ -1372,6 +1372,9 @@ _нет_
 
 **Экраны:** `1_01_18`, `1_01_19`, `1_01_35`
 
+> Канон групповых операций — `/api/v1/groups/*`; `/api/chats/*` остаётся для чатов и личных переписок
+> (решение владельца 23.12.2026, тик. 1798026591).
+
 | ID | Метод | Путь | Описание | Auth |
 |---|---|---|---|---|
 | `2_01_51` | `POST` | `/groups` | Создать группу (1_01_18) | `JWT` |
@@ -1380,10 +1383,23 @@ _нет_
 | `2_01_54` | `GET` | `/groups/{chatId}/members` | Участники группы | `JWT` |
 | `2_01_55` | `POST` | `/groups/{chatId}/members` | Добавить участников | `JWT` |
 | `2_01_56` | `DELETE` | `/groups/{chatId}/members/{userId}` | Удалить участника | `JWT` |
-| `2_01_57` | `PATCH` | `/groups/{chatId}/members/{userId}/role` | Изменить роль (admin/moderator/member) | `JWT` |
+| `2_01_57` | `PATCH` | `/groups/{chatId}/members/{userId}/role` | Изменить роль (owner/admin/moderator/author/member/reader) | `JWT` |
 | `2_01_58` | `POST` | `/groups/{chatId}/leave` | Покинуть группу/канал | `JWT` |
-| `2_01_59` | `POST` | `/groups/{chatId}/invite-link` | Сгенерировать инвайт-ссылку | `JWT` |
+| `2_01_59` | `POST` | `/groups/{chatId}/invite-link` | Сгенерировать инвайт-ссылку (slug, 3 типа срока) | `JWT` |
 | `2_01_60` | `POST` | `/invite/{code}/join` | Вступить по инвайт-ссылке | `JWT` |
+| `2_01_61` | `GET` | `/groups/{chatId}/join-requests` | Заявки на вступление (MVP1) | `JWT` |
+| `2_01_62` | `POST` | `/groups/{chatId}/join-requests` | Подать заявку на вступление (MVP1) | `JWT` |
+| `2_01_63` | `POST` | `/groups/{chatId}/join-requests/{reqId}/approve` | Одобрить заявку | `JWT` |
+| `2_01_64` | `POST` | `/groups/{chatId}/join-requests/{reqId}/reject` | Отклонить заявку | `JWT` |
+| `2_01_65` | `GET` | `/groups/{chatId}/rules` | Правила группы (макс. 5000 символов) | `JWT` |
+| `2_01_66` | `PUT` | `/groups/{chatId}/rules` | Обновить правила (макс. 5000 символов) | `JWT` |
+| `2_01_67` | `POST` | `/groups/{chatId}/rules/accept` | Подтвердить ознакомление с правилами | `JWT` |
+| `2_01_68` | `GET` | `/groups/{chatId}/export` | Экспорт чата/участников (`format=json\|csv\|html\|pdf`; PDF — puppeteer, по умолчанию всем членам группы, `exportAccess='mods'` — админ/модератор) | `JWT` |
+| `2_01_69` | `POST` | `/groups/{chatId}/import/members` | Импорт участников (JSON/CSV, роль по умолчанию) | `JWT` |
+| `2_01_70` | `GET` | `/groups/public` | Поиск/список публичных групп (MVP1) | `JWT` |
+
+> Заявки на вступление, правила + факт ознакомления, экспорт/импорт, публичные группы и 6 ролей —
+> (решение владельца 23.12.2026, тик. 1798026591).
 
 ### `POST /groups`
 
@@ -1397,11 +1413,17 @@ _нет_
 {
   "title": "String",
   "description": "String?",
+  "groupType": "String (ordinary|public|media|corporate; topic — v2)",
   "isPrivate": "Boolean",
   "isCorporate": "Boolean",
+  "cover": "String?",
+  "avatarAutoGenerate": "Boolean?",
   "memberIds": "[String]"
 }
 ```
+
+> Тип выбирается выпадающим списком; обложка и авто-генерация аватара — на всех платформах
+> (решение владельца 23.12.2026, тик. 1798026591).
 
 **Успешный ответ:**
 
@@ -1453,10 +1475,14 @@ _нет_
   "title": "String?",
   "description": "String?",
   "avatar": "String?",
+  "cover": "String?",
+  "rulesText": "String? (макс. 5000 символов)",
   "permissions": "Json?",
   "corporate": "Json?"
 }
 ```
+
+> Обложка — все платформы; правила — максимум 5000 символов (решение владельца 23.12.2026, тик. 1798026591).
 
 **Успешный ответ:**
 
@@ -1546,7 +1572,7 @@ _нет_
 
 **ID:** `2_01_57` · **Авторизация:** `JWT`
 
-Изменить роль (admin/moderator/member)
+Изменить роль (owner/admin/moderator/author/member/reader)
 
 **Тело запроса:**
 
@@ -1555,6 +1581,8 @@ _нет_
   "role": "String"
 }
 ```
+
+> 6 ролей (решение владельца 23.12.2026, тик. 1798026591).
 
 **Успешный ответ:**
 
@@ -1596,10 +1624,14 @@ _нет_
 
 ```json
 {
-  "expiresAt": "BigInt?",
-  "maxUses": "Int?"
+  "ttlType": "String (permanent|timed|once)",
+  "durationDays": "Int? (1-90, для timed)",
+  "slug": "String? (только slug-ссылка: https://balloo.su/join/<slug>)"
 }
 ```
+
+> 3 типа срока; настраивается при создании группы, в «Приглашениях» и в настройках группы;
+> числовых ID-ссылок нет (решение владельца 23.12.2026, тик. 1798026591).
 
 **Успешный ответ:**
 
@@ -2332,7 +2364,7 @@ _нет_
 | `2_02_11` | `GET` | `/admin/support/tickets` | Очередь тикетов поддержки | `Admin` |
 | `2_02_12` | `POST` | `/admin/support/tickets/{ticketId}/reply` | Ответ в тикет | `Admin` |
 | `2_02_13` | `GET` | `/admin/groups` | Модерация групп/каналов | `Admin` |
-| `2_02_14` | `DELETE` | `/admin/groups/{chatId}` | Удалить/заблокировать группу | `Admin` |
+| `2_02_14` | `DELETE` | `/admin/groups/{chatId}` | Не используется: удаление только создателем (решение 23.12.2026, тик. 1798026591) | `Admin` |
 | `2_02_15` | `GET` | `/admin/bots` | Управление ботами (список, статусы) | `Admin` |
 | `2_02_16` | `PATCH` | `/admin/bots/{botId}` | Одобрить/заблокировать бота | `Admin` |
 | `2_02_17` | `GET` | `/admin/donations` | Донаты и подписки (сводка, список) | `Admin` |
@@ -2688,25 +2720,8 @@ _нет_
 
 **ID:** `2_02_14` · **Авторизация:** `Admin`
 
-Удалить/заблокировать группу
-
-**Тело запроса:**
-
-```json
-{
-  "reason": "String"
-}
-```
-
-**Успешный ответ:**
-
-```json
-{
-  "ok": "Boolean"
-}
-```
-
-**Ошибки:** `NOT_FOUND`
+Не используется: админ-панель группу напрямую не удаляет, удаление — только создателем
+(решение владельца 23.12.2026, тик. 1798026591).
 
 ### `GET /admin/bots`
 

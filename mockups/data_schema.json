@@ -1184,13 +1184,13 @@
     {
       "id": "groups",
       "title": "Groups",
-      "table_count": 5,
+      "table_count": 13,
       "tables": [
         {
           "table": "groups",
           "model": "Group",
           "fill_type": "runtime",
-          "description": "Группы: private/public/topic/media/corporate, правила, лимиты, верификация",
+          "description": "Группы: MVP1 — ordinary/public/media/corporate (topic — v2), правила (макс. 5000 символов), slug-ссылка, верификация. Лимиты участников отключены; при > 10 000 — предупреждение о законной обязанности передавать данные (решение владельца 23.12.2026, тик. 1798026591)",
           "fields": [
             {
               "name": "id",
@@ -1201,13 +1201,14 @@
             {
               "name": "type",
               "type": "String",
-              "description": "private | public | topic | media | corporate"
+              "description": "MVP1: ordinary | public | media | corporate; topic — v2 (решение владельца 23.12.2026, тик. 1798026591)"
             },
             {
               "name": "slug",
               "type": "String",
               "unique": true,
-              "nullable": true
+              "nullable": true,
+              "description": "Slug-ссылка: https://balloo.su/join/<slug>; числовых ID-ссылок нет (решение 23.12.2026, тик. 1798026591)"
             },
             {
               "name": "title",
@@ -1224,14 +1225,22 @@
               "nullable": true
             },
             {
+              "name": "coverUrl",
+              "type": "String",
+              "nullable": true,
+              "description": "Обложка — все платформы (решение 23.12.2026, тик. 1798026591)"
+            },
+            {
               "name": "rules",
               "type": "String",
-              "nullable": true
+              "nullable": true,
+              "description": "Правила группы, максимум 5000 символов (решение 23.12.2026, тик. 1798026591)"
             },
             {
               "name": "memberLimit",
               "type": "Int",
-              "nullable": true
+              "nullable": true,
+              "description": "Лимиты отключены (null = без лимита); при > 10 000 участников — предупреждение (решение 23.12.2026, тик. 1798026591)"
             },
             {
               "name": "isVerified",
@@ -1290,7 +1299,7 @@
           "table": "group_roles",
           "model": "GroupRole",
           "fill_type": "runtime",
-          "description": "Роли в группе: super_admin/mod/author/user + права (delete, pin, invite, edit)",
+          "description": "Роли в группе: owner/admin/moderator/author/member/reader (6 ролей) + права (delete, pin, invite, edit, assign, ban). Бан — только после 7-го предупреждения (решение владельца 23.12.2026, тик. 1798026591)",
           "fields": [
             {
               "name": "id",
@@ -1319,12 +1328,12 @@
             {
               "name": "role",
               "type": "String",
-              "description": "super_admin | mod | author | user"
+              "description": "owner | admin | moderator | author | member | reader (решение 23.12.2026, тик. 1798026591)"
             },
             {
               "name": "permissions",
               "type": "Json",
-              "description": "delete, pin, invite, edit"
+              "description": "delete, pin, invite, edit, assign, ban"
             },
             {
               "name": "createdAt",
@@ -1440,6 +1449,398 @@
               "type": "String",
               "nullable": true,
               "description": "ОГРН учредителя/редакции"
+            }
+          ]
+        },
+        {
+          "table": "chat_join_requests",
+          "model": "ChatJoinRequest",
+          "fill_type": "runtime",
+          "description": "Заявки на вступление в закрытые группы — MVP1 (решение владельца 23.12.2026, тик. 1798026591): status (pending/approved/rejected), reviewedBy, reviewedAt",
+          "fields": [
+            {
+              "name": "id",
+              "type": "String",
+              "primary": true,
+              "default": "cuid()"
+            },
+            {
+              "name": "chatId",
+              "type": "String",
+              "references": {
+                "table": "groups",
+                "field": "id",
+                "relation": "Group"
+              }
+            },
+            {
+              "name": "userId",
+              "type": "String",
+              "references": {
+                "table": "users",
+                "field": "id",
+                "relation": "User"
+              }
+            },
+            {
+              "name": "message",
+              "type": "String",
+              "nullable": true,
+              "description": "Комментарий к заявке"
+            },
+            {
+              "name": "status",
+              "type": "String",
+              "default": "pending",
+              "description": "pending | approved | rejected"
+            },
+            {
+              "name": "createdAt",
+              "type": "BigInt",
+              "default": 0
+            },
+            {
+              "name": "reviewedAt",
+              "type": "BigInt",
+              "nullable": true
+            }
+          ]
+        },
+        {
+          "table": "chat_rules_acceptances",
+          "model": "ChatRulesAcceptance",
+          "fill_type": "runtime",
+          "description": "Факт ознакомления с правилами группы — MVP1 (решение владельца 23.12.2026, тик. 1798026591): кто и когда подтвердил (acceptedAt, rulesVersion)",
+          "fields": [
+            {
+              "name": "id",
+              "type": "String",
+              "primary": true,
+              "default": "cuid()"
+            },
+            {
+              "name": "chatId",
+              "type": "String",
+              "references": {
+                "table": "groups",
+                "field": "id",
+                "relation": "Group"
+              }
+            },
+            {
+              "name": "userId",
+              "type": "String",
+              "references": {
+                "table": "users",
+                "field": "id",
+                "relation": "User"
+              }
+            },
+            {
+              "name": "acceptedAt",
+              "type": "BigInt",
+              "default": 0
+            },
+            {
+              "name": "rulesVersion",
+              "type": "String",
+              "nullable": true,
+              "description": "Версия/хэш текста правил на момент подтверждения"
+            }
+          ]
+        },
+        {
+          "table": "chat_templates",
+          "model": "ChatTemplate",
+          "fill_type": "runtime",
+          "description": "Шаблоны сообщений группы — MVP1 (решение владельца 23.12.2026, тик. 1798026591)",
+          "fields": [
+            {
+              "name": "id",
+              "type": "String",
+              "primary": true,
+              "default": "cuid()"
+            },
+            {
+              "name": "chatId",
+              "type": "String",
+              "references": {
+                "table": "groups",
+                "field": "id",
+                "relation": "Group"
+              }
+            },
+            {
+              "name": "title",
+              "type": "String"
+            },
+            {
+              "name": "body",
+              "type": "String"
+            },
+            {
+              "name": "buttons",
+              "type": "Json",
+              "nullable": true,
+              "description": "[{label, action}]"
+            },
+            {
+              "name": "createdBy",
+              "type": "String",
+              "nullable": true,
+              "references": {
+                "table": "users",
+                "field": "id",
+                "relation": "User"
+              }
+            },
+            {
+              "name": "createdAt",
+              "type": "BigInt",
+              "default": 0
+            }
+          ]
+        },
+        {
+          "table": "corporate_offices",
+          "model": "CorporateOffice",
+          "fill_type": "runtime",
+          "description": "Корпоративные офисы (адреса) — MVP1 (решение владельца 23.12.2026, тик. 1798026591)",
+          "fields": [
+            {
+              "name": "id",
+              "type": "String",
+              "primary": true,
+              "default": "cuid()"
+            },
+            {
+              "name": "chatId",
+              "type": "String",
+              "references": {
+                "table": "groups",
+                "field": "id",
+                "relation": "Group"
+              }
+            },
+            {
+              "name": "title",
+              "type": "String"
+            },
+            {
+              "name": "address",
+              "type": "String",
+              "nullable": true
+            },
+            {
+              "name": "geo",
+              "type": "Json",
+              "nullable": true,
+              "description": "{lat, lng}"
+            },
+            {
+              "name": "phone",
+              "type": "String",
+              "nullable": true
+            },
+            {
+              "name": "createdAt",
+              "type": "BigInt",
+              "default": 0
+            }
+          ]
+        },
+        {
+          "table": "showcase_items",
+          "model": "ShowcaseItem",
+          "fill_type": "runtime",
+          "description": "Корпоративная витрина товаров — MVP1 (решение владельца 23.12.2026, тик. 1798026591)",
+          "fields": [
+            {
+              "name": "id",
+              "type": "String",
+              "primary": true,
+              "default": "cuid()"
+            },
+            {
+              "name": "chatId",
+              "type": "String",
+              "references": {
+                "table": "groups",
+                "field": "id",
+                "relation": "Group"
+              }
+            },
+            {
+              "name": "title",
+              "type": "String"
+            },
+            {
+              "name": "description",
+              "type": "String",
+              "nullable": true
+            },
+            {
+              "name": "price",
+              "type": "Int",
+              "nullable": true
+            },
+            {
+              "name": "mediaUrl",
+              "type": "String",
+              "nullable": true,
+              "description": "MinIO"
+            },
+            {
+              "name": "isActive",
+              "type": "Boolean",
+              "default": true
+            },
+            {
+              "name": "createdAt",
+              "type": "BigInt",
+              "default": 0
+            }
+          ]
+        },
+        {
+          "table": "corporate_chats",
+          "model": "CorporateChat",
+          "fill_type": "runtime",
+          "description": "Корпоративные чаты (клиенты/сотрудники) и реклама — MVP1 (решение владельца 23.12.2026, тик. 1798026591)",
+          "fields": [
+            {
+              "name": "id",
+              "type": "String",
+              "primary": true,
+              "default": "cuid()"
+            },
+            {
+              "name": "chatId",
+              "type": "String",
+              "references": {
+                "table": "groups",
+                "field": "id",
+                "relation": "Group"
+              },
+              "description": "Родительская корпоративная группа"
+            },
+            {
+              "name": "name",
+              "type": "String"
+            },
+            {
+              "name": "kind",
+              "type": "String",
+              "description": "clients | employees | ads"
+            },
+            {
+              "name": "isPublic",
+              "type": "Boolean",
+              "default": false
+            },
+            {
+              "name": "createdAt",
+              "type": "BigInt",
+              "default": 0
+            }
+          ]
+        },
+        {
+          "table": "pr_requests",
+          "model": "PrRequest",
+          "fill_type": "runtime",
+          "description": "PR-заявки СМИ — MVP1 (решение владельца 23.12.2026, тик. 1798026591); для СМИ-статуса переиспользуется group_media_requests",
+          "fields": [
+            {
+              "name": "id",
+              "type": "String",
+              "primary": true,
+              "default": "cuid()"
+            },
+            {
+              "name": "chatId",
+              "type": "String",
+              "references": {
+                "table": "groups",
+                "field": "id",
+                "relation": "Group"
+              }
+            },
+            {
+              "name": "submittedById",
+              "type": "String",
+              "references": {
+                "table": "users",
+                "field": "id",
+                "relation": "User"
+              }
+            },
+            {
+              "name": "topic",
+              "type": "String"
+            },
+            {
+              "name": "body",
+              "type": "String"
+            },
+            {
+              "name": "status",
+              "type": "String",
+              "default": "pending",
+              "description": "pending | approved | rejected"
+            },
+            {
+              "name": "createdAt",
+              "type": "BigInt",
+              "default": 0
+            }
+          ]
+        },
+        {
+          "table": "localization_requests",
+          "model": "LocalizationRequest",
+          "fill_type": "runtime",
+          "description": "Заявки на локализацию («Инагент») — MVP1 (решение владельца 23.12.2026, тик. 1798026591)",
+          "fields": [
+            {
+              "name": "id",
+              "type": "String",
+              "primary": true,
+              "default": "cuid()"
+            },
+            {
+              "name": "chatId",
+              "type": "String",
+              "references": {
+                "table": "groups",
+                "field": "id",
+                "relation": "Group"
+              }
+            },
+            {
+              "name": "submittedById",
+              "type": "String",
+              "references": {
+                "table": "users",
+                "field": "id",
+                "relation": "User"
+              }
+            },
+            {
+              "name": "locale",
+              "type": "String",
+              "description": "Целевой язык"
+            },
+            {
+              "name": "status",
+              "type": "String",
+              "default": "pending",
+              "description": "pending | approved | rejected"
+            },
+            {
+              "name": "createdAt",
+              "type": "BigInt",
+              "default": 0
             }
           ]
         },
