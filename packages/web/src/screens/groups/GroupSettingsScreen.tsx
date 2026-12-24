@@ -51,6 +51,14 @@ interface GroupChatSettings {
   exportAccess: string;
 }
 
+// Категории шаблонов сообщений (тик. 1798055600, макет group-settings Tab 3).
+const TEMPLATE_CATEGORY_LABELS: Record<string, string> = {
+  greeting: 'Приветствие',
+  rules: 'Правила',
+  info: 'Инфо',
+  custom: 'Своя',
+};
+
 const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
   { id: 'general', label: 'Основное', icon: '⚙️' },
   { id: 'members', label: 'Участники', icon: '👥' },
@@ -115,7 +123,22 @@ function GroupSettingsScreen() {
   const [importData, setImportData] = useState('');
   const [importBusy, setImportBusy] = useState(false);
 
+  // Шаблоны сообщений (тик. 1798055600, решение владельца §31 п.9).
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  // Форма шаблона: null — закрыта, id === null — создание.
+  const [templateForm, setTemplateForm] = useState<{
+    id: string | null;
+    title: string;
+    category: string;
+    content: string;
+  } | null>(null);
+  const [templateBusy, setTemplateBusy] = useState(false);
+
   const canManage = myRole === 'owner' || myRole === 'admin';
+  // Шаблоны создают/правят owner/admin/moderator (тик. 1798055600, В-3 по аналогии).
+  const canManageTemplates =
+    myRole === 'owner' || myRole === 'admin' || myRole === 'moderator';
 
   const load = useCallback(async () => {
     if (!chatId) return;
@@ -171,6 +194,61 @@ function GroupSettingsScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Шаблоны (тик. 1798055600): список доступен любому участнику группы.
+  const loadTemplates = useCallback(async () => {
+    if (!chatId) return;
+    setTemplatesLoading(true);
+    try {
+      const list = await api.listTemplates(chatId);
+      setTemplates(Array.isArray(list) ? list : []);
+    } catch {
+      setTemplates([]);
+    } finally {
+      setTemplatesLoading(false);
+    }
+  }, [chatId]);
+
+  useEffect(() => {
+    if (activeTab === 'templates') void loadTemplates();
+  }, [activeTab, loadTemplates]);
+
+  const handleSaveTemplate = async () => {
+    if (!templateForm || !chatId) return;
+    setTemplateBusy(true);
+    try {
+      if (templateForm.id) {
+        await api.updateTemplate(chatId, templateForm.id, {
+          title: templateForm.title,
+          category: templateForm.category,
+          content: templateForm.content,
+        });
+      } else {
+        await api.createTemplate(chatId, {
+          title: templateForm.title,
+          category: templateForm.category,
+          content: templateForm.content,
+        });
+      }
+      setTemplateForm(null);
+      await loadTemplates();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка сохранения шаблона');
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (templateId: string) => {
+    if (!chatId) return;
+    if (!confirm('Удалить шаблон?')) return;
+    try {
+      await api.deleteTemplate(chatId, templateId);
+      await loadTemplates();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка удаления шаблона');
+    }
+  };
 
   const filteredMembers = members.filter(
     (m) =>
@@ -898,30 +976,99 @@ function GroupSettingsScreen() {
           </div>
         )}
 
-        {/* --- Templates --- */}
+        {/* --- Templates (тик. 1798055600) --- */}
         {activeTab === 'templates' && (
           <div>
             <div className="flex items-center justify-between mb-6">
               <h1 className="text-2xl font-bold">Шаблоны сообщений</h1>
-              <button className="btn btn--primary btn--sm">➕ Создать шаблон</button>
+              {canManageTemplates && (
+                <button
+                  className="btn btn--primary btn--sm"
+                  onClick={() =>
+                    setTemplateForm({ id: null, title: '', category: 'custom', content: '' })
+                  }
+                >
+                  ➕ Создать шаблон
+                </button>
+              )}
             </div>
 
-            {/* Sub-tabs */}
-            <div className="sub-tabs mb-6">
-              <button className="sub-tabs__item sub-tabs__item--active">Текст</button>
-              <button className="sub-tabs__item">Вложение</button>
-              <button className="sub-tabs__item">Интерактив</button>
-            </div>
-
-            <div className="card">
-              <div className="text-center py-8 text-muted">
-                <p className="text-lg mb-2">📝</p>
-                <p>Шаблоны сообщений пока не созданы</p>
-                <p className="text-sm mt-2">
-                  Используйте шаблоны для быстрых ответов и стандартных сообщений
-                </p>
+            {/* Статистика (макет: Всего / Использовано / Категории) */}
+            <div className="flex gap-3 mb-4" style={{ flexWrap: 'wrap' }}>
+              <div className="card flex-1" style={{ minWidth: 100 }}>
+                <div className="text-xs text-muted">Всего</div>
+                <div style={{ fontSize: 20, fontWeight: 800 }}>{templates.length}</div>
+              </div>
+              <div className="card flex-1" style={{ minWidth: 100 }}>
+                <div className="text-xs text-muted">Использовано</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)' }}>
+                  {templates.reduce((sum, t) => sum + (Number(t.usageCount) || 0), 0)}
+                </div>
+              </div>
+              <div className="card flex-1" style={{ minWidth: 100 }}>
+                <div className="text-xs text-muted">Категории</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--info)' }}>
+                  {new Set(templates.map((t) => t.category)).size}
+                </div>
               </div>
             </div>
+
+            {templatesLoading ? (
+              <div className="card text-center py-8 text-muted">Загрузка…</div>
+            ) : templates.length === 0 ? (
+              <div className="card">
+                <div className="text-center py-8 text-muted">
+                  <p className="text-lg mb-2">📝</p>
+                  <p>Шаблоны сообщений пока не созданы</p>
+                  <p className="text-sm mt-2">
+                    Используйте шаблоны для быстрых ответов и стандартных сообщений
+                  </p>
+                </div>
+              </div>
+            ) : (
+              templates.map((t) => (
+                <div
+                  key={t.id}
+                  className="card mb-2"
+                  style={canManageTemplates ? { cursor: 'pointer' } : undefined}
+                  onClick={
+                    canManageTemplates
+                      ? () =>
+                          setTemplateForm({
+                            id: t.id,
+                            title: t.title,
+                            category: t.category,
+                            content: t.content,
+                          })
+                      : undefined
+                  }
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <strong>{t.title}</strong>
+                    <span className="chip chip--info">{TEMPLATE_CATEGORY_LABELS[t.category] ?? t.category}</span>
+                  </div>
+                  <p className="text-sm text-secondary" style={{ whiteSpace: 'pre-wrap' }}>
+                    {t.content}
+                  </p>
+                  <div className="flex gap-2 mt-2 items-center">
+                    <span className="text-xs text-muted">
+                      Использовано: {Number(t.usageCount) || 0}
+                    </span>
+                    {canManageTemplates && (
+                      <button
+                        className="btn btn--tertiary btn--sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleDeleteTemplate(t.id);
+                        }}
+                      >
+                        🗑️ Удалить
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
 
@@ -1160,6 +1307,83 @@ function GroupSettingsScreen() {
           >
             Понятно
           </button>
+        </div>
+      </div>
+    )}
+
+    {/* Модалка шаблона (тик. 1798055600, макет group-settings: modal-new-template) */}
+    {templateForm && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={templateForm.id ? 'Редактировать шаблон' : 'Новый шаблон'}
+        onClick={() => setTemplateForm(null)}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 16,
+        }}
+      >
+        <div
+          className="card"
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: 480, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
+        >
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>
+            {templateForm.id ? '✏️ Редактировать шаблон' : '💬 Новый шаблон'}
+          </h3>
+
+          <div className="form-group">
+            <label className="form-label">Название</label>
+            <input
+              className="form-input"
+              maxLength={120}
+              value={templateForm.title}
+              onChange={(e) => setTemplateForm({ ...templateForm, title: e.target.value })}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Категория</label>
+            <select
+              className="form-input"
+              value={templateForm.category}
+              onChange={(e) => setTemplateForm({ ...templateForm, category: e.target.value })}
+            >
+              {Object.entries(TEMPLATE_CATEGORY_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Текст шаблона</label>
+            <textarea
+              className="form-input form-input--textarea"
+              rows={6}
+              maxLength={4000}
+              value={templateForm.content}
+              onChange={(e) => setTemplateForm({ ...templateForm, content: e.target.value })}
+            />
+            <div className="text-xs text-muted" style={{ textAlign: 'right' }}>
+              {templateForm.content.length} / 4000
+            </div>
+          </div>
+
+          <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn btn--tertiary" onClick={() => setTemplateForm(null)}>
+              Отмена
+            </button>
+            <button
+              className="btn btn--primary"
+              disabled={templateBusy || !templateForm.title.trim() || !templateForm.content.trim()}
+              onClick={handleSaveTemplate}
+            >
+              {templateBusy ? 'Сохранение…' : templateForm.id ? 'Сохранить' : 'Создать'}
+            </button>
+          </div>
         </div>
       </div>
     )}

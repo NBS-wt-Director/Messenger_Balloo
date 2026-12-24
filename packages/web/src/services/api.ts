@@ -497,6 +497,23 @@ export const api = {
   getPublicGroups: (q?: string) =>
     request<any[]>(`/api/v1/groups/public${q ? `?q=${encodeURIComponent(q)}` : ''}`),
 
+  // Message templates (owner decision 23.12.2026, ticket 1798055600):
+  // CRUD in group settings + usage counter for the "last 7 days" statistic.
+  listTemplates: (chatId: string) =>
+    request<any[]>(`/api/v1/groups/${chatId}/templates`),
+  createTemplate: (chatId: string, data: { title: string; category?: string; content: string }) =>
+    request<any>(`/api/v1/groups/${chatId}/templates`, { method: 'POST', data }),
+  updateTemplate: (
+    chatId: string,
+    templateId: string,
+    data: { title?: string; category?: string; content?: string }
+  ) =>
+    request<any>(`/api/v1/groups/${chatId}/templates/${templateId}`, { method: 'PATCH', data }),
+  deleteTemplate: (chatId: string, templateId: string) =>
+    request<any>(`/api/v1/groups/${chatId}/templates/${templateId}`, { method: 'DELETE' }),
+  useTemplate: (chatId: string, templateId: string) =>
+    request<any>(`/api/v1/groups/${chatId}/templates/${templateId}/use`, { method: 'POST' }),
+
   leaveChat: (chatId: string) =>
     request<{ success: boolean }>(`/api/chats/${chatId}/leave`, {
       method: 'POST',
