@@ -592,6 +592,12 @@ export interface WsGroupPrRequestReceived {
   timestamp: number;
 }
 
+export interface WsGroupLocalizationUpdated {
+  type: 'group:localization_updated';
+  chatId: string;
+  timestamp: number;
+}
+
 export interface WsConnected {
   type: 'connected';
   userId: string;
@@ -638,6 +644,7 @@ export type WsOutgoingMessage =
   | WsGroupScheduleUpdated
   | WsGroupChatAdminChanged
   | WsGroupPrRequestReceived
+  | WsGroupLocalizationUpdated
   | WsError
   | WsPing
   | WsPong

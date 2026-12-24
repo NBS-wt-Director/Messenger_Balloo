@@ -219,6 +219,7 @@ GET /api/v1/groups/:id/attachments
 GET /api/v1/groups/:id/export
 GET /api/v1/groups/:id/export/members
 GET /api/v1/groups/:id/join-requests
+GET /api/v1/groups/:id/localizations
 GET /api/v1/groups/:id/offices
 GET /api/v1/groups/:id/pr-requests
 GET /api/v1/groups/:id/rules/acceptances
@@ -334,6 +335,7 @@ POST /api/downloads/upload-mobile-file
 POST /api/features
 POST /api/features/:id/comments
 POST /api/features/:id/vote
+POST /api/groups/:id/localization-requests
 POST /api/groups/:id/pr-request
 POST /api/hiring/categories
 POST /api/hiring/departments
@@ -436,4 +438,5 @@ PUT /api/notifications/prefs
 PUT /api/payments/admin/config
 PUT /api/users/me
 PUT /api/users/me/notifications
+PUT /api/v1/groups/:id/localizations
 PUT /api/v1/groups/:id/members/:userId/role

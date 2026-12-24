@@ -462,6 +462,9 @@ model Chat {
   advertising    AdvertisingOrder[]
   // Входящие PR-заявки СМИ (тик. 1798055800).
   prRequests     MediaPrRequest[]
+  // «Инагент»: отметки стран и заявки на локализацию (тик. 1798055900).
+  localizations        ChatLocalization[]
+  localizationRequests LocalizationRequest[]
 
   @@index([createdAt])
   @@map("chats")
@@ -2386,4 +2389,45 @@ model MediaPrRequest {
 
   @@index([groupId, status])
   @@map("media_pr_requests")
+}
+
+// ============================================================
+// «Инагент»: локализация группы (тик. 1798055900, решение
+// владельца 23.12.2026, РЕШЕНИЯ_ВЛАДЕЛЬЦА.md §31 п.9). Макет-источник:
+// mockups/balloo-su/group-settings.html, Tab 4 «СМИ» → «🌍 Локализация —
+// Инагент» (чекбоксы стран).
+// ============================================================
+
+// Отметка страны, где группа зарегистрирована как «иноагент».
+model ChatLocalization {
+  id             String  @id @default(cuid()) @db.VarChar(25)
+  chatId         String
+  // ru | ua | lt | pl | lv | ee
+  country        String  @db.VarChar(8)
+  isForeignAgent Boolean @default(true)
+  createdAt      BigInt  @default(0)
+  updatedAt      BigInt  @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, country])
+  @@map("chat_localizations")
+}
+
+// Заявка на локализацию контента (публичная, без авторизации).
+model LocalizationRequest {
+  id        String  @id @default(cuid()) @db.VarChar(25)
+  chatId    String
+  // ru | ua | lt | pl | lv | ee
+  country   String  @db.VarChar(8)
+  contact   String  @db.VarChar(255)
+  message   String  @db.Text
+  // pending | accepted | rejected
+  status    String  @default("pending") @db.VarChar(20)
+  createdAt BigInt  @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, status])
+  @@map("localization_requests")
 }

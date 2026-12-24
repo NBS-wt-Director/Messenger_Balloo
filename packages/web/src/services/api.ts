@@ -590,6 +590,15 @@ export const api = {
       data: { responseText },
     }),
 
+  // «Инагент»: локализация группы (owner decision 23.12.2026 §31 п.9;
+  // ticket 1798055900). Публичная заявка — POST /api/groups/:id/localization-requests.
+  listLocalizations: (chatId: string) =>
+    request<any[]>(`/api/v1/groups/${chatId}/localizations`),
+  updateLocalizations: (
+    chatId: string,
+    countries: { country: string; isForeignAgent: boolean }[]
+  ) => request<any>(`/api/v1/groups/${chatId}/localizations`, { method: 'PUT', data: { countries } }),
+
   leaveChat: (chatId: string) =>
     request<{ success: boolean }>(`/api/chats/${chatId}/leave`, {
       method: 'POST',

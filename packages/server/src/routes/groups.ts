@@ -55,6 +55,10 @@ import {
   acceptPrRequest,
   rejectPrRequest,
 } from '../controllers/mediaPrController';
+import {
+  getLocalizations,
+  putLocalizations,
+} from '../controllers/localizationController';
 
 const prisma = new PrismaClient();
 const router = Router() as import('express').Router;
@@ -179,10 +183,15 @@ router.post('/:id/advertising', authRequired, postAdvertising);
 router.get('/:id/advertising', authRequired, getAdvertising);
 
 // Входящие PR-заявки СМИ (тик. 1798055800). Публичная подача —
-// routes/mediaPr.ts (POST /api/groups/:id/pr-request, без авторизации).
+// routes/publicGroups.ts (POST /api/groups/:id/pr-request, без авторизации).
 router.get('/:id/pr-requests', authRequired, getPrRequests);
 router.post('/:id/pr-requests/:requestId/accept', authRequired, acceptPrRequest);
 router.post('/:id/pr-requests/:requestId/reject', authRequired, rejectPrRequest);
+
+// «Инагент»: отметки стран (тик. 1798055900). Публичная заявка на
+// локализацию — routes/publicGroups.ts (POST /api/groups/:id/localization-requests).
+router.get('/:id/localizations', authRequired, getLocalizations);
+router.put('/:id/localizations', authRequired, putLocalizations);
 
 // Шаблоны сообщений группы (тик. 1798055600).
 router.get('/:id/templates', authRequired, listTemplates);

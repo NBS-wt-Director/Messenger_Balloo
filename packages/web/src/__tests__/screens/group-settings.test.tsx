@@ -34,6 +34,10 @@ const h = vi.hoisted(() => ({
   updateMemberRole: vi.fn(),
   deleteGroup: vi.fn(),
   getContacts: vi.fn(),
+  // Тик. 1798055900 — «Инагент»: локализация группы.
+  listLocalizations: vi.fn(),
+  updateLocalizations: vi.fn(),
+  listPrRequests: vi.fn(),
 }));
 
 vi.mock('@/services/api', () => ({
@@ -49,6 +53,9 @@ vi.mock('@/services/api', () => ({
     updateMemberRole: (...a: any[]) => h.updateMemberRole(...a),
     deleteGroup: (...a: any[]) => h.deleteGroup(...a),
     getContacts: (...a: any[]) => h.getContacts(...a),
+    listLocalizations: (...a: any[]) => h.listLocalizations(...a),
+    updateLocalizations: (...a: any[]) => h.updateLocalizations(...a),
+    listPrRequests: (...a: any[]) => h.listPrRequests(...a),
   },
 }));
 
@@ -98,6 +105,9 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     h.getContacts.mockResolvedValue([
       { id: 'u9', username: 'sergey', displayName: 'Сергей', avatarUrl: null },
     ]);
+    h.listLocalizations.mockResolvedValue([{ country: 'ru', isForeignAgent: true }]);
+    h.updateLocalizations.mockResolvedValue([]);
+    h.listPrRequests.mockResolvedValue([]);
   });
 
   it('рендерит участников из GET /api/chats/:id (не мок «иван/анна/сергей»)', async () => {
@@ -174,6 +184,46 @@ describe('GroupSettingsScreen: реальные данные вместо мок
       'input[placeholder="Ссылка ещё не создана"], input[readonly]',
     ) as HTMLInputElement;
     expect(input.value).toBe('https://balloo.su/#/join/xyz789');
+  });
+
+  it('«Инагент»: чекбоксы стран и сохранение PUT (тик. 1798055900)', async () => {
+    const { container } = renderScreen();
+    await waitFor(() => expect(h.getChatInfo).toHaveBeenCalled());
+    // Вкладка «СМИ» — 6-я в TABS.
+    fireEvent.click(container.querySelector('.settings-nav__item:nth-child(6)')!);
+    await waitFor(() => expect(h.listLocalizations).toHaveBeenCalledWith('c1'));
+    await waitFor(() => expect(container.textContent).toContain('🌍 Локализация — Инагент'));
+
+    // Отметка «Россия» загружена с сервера.
+    const ruCheckbox = Array.from(container.querySelectorAll('input[type="checkbox"]')).find((c) => {
+      const label = c.closest('label');
+      return label?.textContent?.includes('Россия');
+    }) as HTMLInputElement | undefined;
+    expect(ruCheckbox).toBeTruthy();
+    expect(ruCheckbox!.checked).toBe(true);
+
+    // Снять «Россия», поставить «Литва», сохранить.
+    fireEvent.click(ruCheckbox!);
+    expect(ruCheckbox!.checked).toBe(false);
+    const ltCheckbox = Array.from(container.querySelectorAll('input[type="checkbox"]')).find((c) => {
+      const label = c.closest('label');
+      return label?.textContent?.includes('Литва');
+    }) as HTMLInputElement | undefined;
+    expect(ltCheckbox).toBeTruthy();
+    fireEvent.click(ltCheckbox!);
+
+    const saveBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Сохранить'),
+    )!;
+    fireEvent.click(saveBtn);
+    await waitFor(() => expect(h.updateLocalizations).toHaveBeenCalled());
+    const payload = h.updateLocalizations.mock.calls[0][1];
+    expect(payload).toEqual(
+      expect.arrayContaining([
+        { country: 'ru', isForeignAgent: false },
+        { country: 'lt', isForeignAgent: true },
+      ]),
+    );
   });
 
   it('галочка «в контакты» передаётся в createInviteLink (J2)', async () => {

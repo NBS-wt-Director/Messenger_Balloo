@@ -59,6 +59,17 @@ const TEMPLATE_CATEGORY_LABELS: Record<string, string> = {
   custom: 'Своя',
 };
 
+// Страны для блока «🌍 Локализация — Инагент» (тик. 1798055900, макет
+// group-settings Tab 4 — чекбоксы).
+const LOCALIZATION_COUNTRIES: { code: string; flag: string; label: string }[] = [
+  { code: 'ru', flag: '🇷🇺', label: 'Россия' },
+  { code: 'ua', flag: '🇺🇦', label: 'Украина' },
+  { code: 'lt', flag: '🇱🇹', label: 'Литва' },
+  { code: 'pl', flag: '🇵🇱', label: 'Польша' },
+  { code: 'lv', flag: '🇱🇻', label: 'Латвия' },
+  { code: 'ee', flag: '🇪🇪', label: 'Эстония' },
+];
+
 const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
   { id: 'general', label: 'Основное', icon: '⚙️' },
   { id: 'members', label: 'Участники', icon: '👥' },
@@ -175,6 +186,10 @@ function GroupSettingsScreen() {
     text: string;
   } | null>(null);
 
+  // «Инагент»: отметки стран (тик. 1798055900).
+  const [localizationCountries, setLocalizationCountries] = useState<Record<string, boolean>>({});
+  const [localizationSaving, setLocalizationSaving] = useState(false);
+
   const canManage = myRole === 'owner' || myRole === 'admin';
   // Шаблоны создают/правят owner/admin/moderator (тик. 1798055600, В-3 по аналогии).
   const canManageTemplates =
@@ -267,9 +282,28 @@ function GroupSettingsScreen() {
     }
   }, [chatId]);
 
+  // «Инагент»: загрузка отметок стран при открытии вкладки «СМИ».
+  const loadLocalizations = useCallback(async () => {
+    if (!chatId) return;
+    try {
+      const list = await api.listLocalizations(chatId);
+      const map: Record<string, boolean> = {};
+      for (const c of LOCALIZATION_COUNTRIES) map[c.code] = false;
+      for (const item of Array.isArray(list) ? list : []) {
+        if (item.country in map) map[item.country] = !!item.isForeignAgent;
+      }
+      setLocalizationCountries(map);
+    } catch {
+      // 403 (рядовой участник) — блок остаётся неактивным
+    }
+  }, [chatId]);
+
   useEffect(() => {
-    if (activeTab === 'media') void loadPrRequests();
-  }, [activeTab, loadPrRequests]);
+    if (activeTab === 'media') {
+      void loadPrRequests();
+      void loadLocalizations();
+    }
+  }, [activeTab, loadPrRequests, loadLocalizations]);
 
   // Корпоративные настройки (тик. 1798055700): списки офисов/витрины/чатов/рекламы.
   const loadCorporate = useCallback(async () => {
@@ -430,6 +464,24 @@ function GroupSettingsScreen() {
       await loadCorporate();
     } catch (err: any) {
       alert(err.message || 'Ошибка заказа рекламы');
+    }
+  };
+
+  const handleSaveLocalizations = async () => {
+    if (!chatId) return;
+    setLocalizationSaving(true);
+    try {
+      await api.updateLocalizations(
+        chatId,
+        LOCALIZATION_COUNTRIES.map((c) => ({
+          country: c.code,
+          isForeignAgent: !!localizationCountries[c.code],
+        }))
+      );
+    } catch (err: any) {
+      alert(err.message || 'Ошибка сохранения отметок');
+    } finally {
+      setLocalizationSaving(false);
     }
   };
 
@@ -1409,6 +1461,41 @@ function GroupSettingsScreen() {
                     )}
                   </div>
                 ))}
+            </div>
+
+            {/* «Инагент»: локализация (тик. 1798055900, макет group-settings Tab 4) */}
+            <div className="card mb-6">
+              <h3 className="text-lg font-semibold mb-4">🌍 Локализация — Инагент</h3>
+              <p className="text-sm text-secondary mb-3">
+                Отметьте страны, где группа зарегистрирована как иноагент:
+              </p>
+              <div className="flex gap-2 flex-wrap mb-4">
+                {LOCALIZATION_COUNTRIES.map((c) => (
+                  <label key={c.code} className="form-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={!!localizationCountries[c.code]}
+                      disabled={!canManageTemplates}
+                      onChange={(e) =>
+                        setLocalizationCountries({
+                          ...localizationCountries,
+                          [c.code]: e.target.checked,
+                        })
+                      }
+                    />{' '}
+                    {c.flag} {c.label}
+                  </label>
+                ))}
+              </div>
+              {canManageTemplates && (
+                <button
+                  className="btn btn--primary btn--sm"
+                  disabled={localizationSaving}
+                  onClick={handleSaveLocalizations}
+                >
+                  {localizationSaving ? 'Сохранение…' : 'Сохранить'}
+                </button>
+              )}
             </div>
 
             <div className="card" style={{ opacity: 0.6 }}>
