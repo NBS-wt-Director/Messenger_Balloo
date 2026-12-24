@@ -8,7 +8,7 @@ import { useChatStore, type MessageWithSender, type MessageAttachment } from '@/
 import { useAuthStore } from '@/store/authStore';
 import { seedPresenceFromRest } from '@/store/presenceStore';
 import { MessageList } from '@/components/chat/MessageList';
-import { MessageInput } from '@/components/chat/MessageInput';
+import { MessageInput, type MessageTemplate } from '@/components/chat/MessageInput';
 import { AttachmentDetailsModal } from '@/components/chat/AttachmentDetailsModal';
 import { ScheduledMessagesModal } from '@/components/chat/ScheduledMessagesModal';
 import { AttachmentPanel } from '@/components/chat/AttachmentPanel';
@@ -613,6 +613,40 @@ export const ChatViewScreen: React.FC = () => {
     [chatId, replyTo, addMessage, stopTyping]
   );
 
+  // ── Тик. 1798055600: шаблоны сообщений группы (кнопка 📝 в панели ввода) ──
+  // Список грузится при открытии чата; выбор шаблона подставляет текст в поле
+  // (делает MessageInput) и увеличивает usageCount на сервере.
+  const [groupTemplates, setGroupTemplates] = useState<MessageTemplate[]>([]);
+
+  const loadGroupTemplates = useCallback(async () => {
+    if (!chatId || activeChat?.type !== 'group') {
+      setGroupTemplates([]);
+      return;
+    }
+    try {
+      const list = await api.listTemplates(chatId);
+      setGroupTemplates(Array.isArray(list) ? list : []);
+    } catch {
+      setGroupTemplates([]);
+    }
+  }, [chatId, activeChat?.type]);
+
+  useEffect(() => {
+    void loadGroupTemplates();
+  }, [loadGroupTemplates]);
+
+  const handleTemplateUse = useCallback(
+    (tpl: MessageTemplate) => {
+      if (!chatId) return;
+      // Счётчик — не критичный путь: ошибка не должна мешать отправке.
+      void api.useTemplate(chatId, tpl.id).catch(() => undefined);
+      setGroupTemplates((prev) =>
+        prev.map((t) => (t.id === tpl.id ? { ...t, usageCount: (t.usageCount ?? 0) + 1 } : t))
+      );
+    },
+    [chatId]
+  );
+
   // Перезагрузка сообщений чата — после отправки вложений из панели
   // (тик. 1792124253): сервер нормализует attachments, берём канонический список.
   const refreshMessages = useCallback(async () => {
@@ -1059,6 +1093,8 @@ export const ChatViewScreen: React.FC = () => {
                 // Тик. 1797314243 (баг 4): верхняя полукнопка правой колонки —
                 // описание чата (группы/канала) или профиль собеседника (п2п).
                 chatType={activeChat?.type}
+                templates={groupTemplates}
+                onTemplateUse={handleTemplateUse}
                 onChatInfoClick={() => setShowInfo(true)}
               />
             </div>

@@ -1,7 +1,7 @@
 # Тикет 1798055600 — Шаблоны сообщений группы (MVP1)
 
 **Создан:** 24.12.2026 (выделен из подзадачи 12 тикета `1798026591`)
-**Статус:** `[~]` — сервер + вкладка «Шаблоны» выполнены 24.12.2026; остаётся п.5 (кнопка выбора шаблона при отправке — требует правки макета панели ввода)
+**Статус:** `[x]` — выполнено 24.12.2026 полностью (сервер + вкладка «Шаблоны» + кнопка 📝 в панели ввода, ячейка 14)
 **Источник:** решение владельца 23.12.2026 (`РЕШЕНИЯ_ВЛАДЕЛЬЦА.md` §31, п.9): «Шаблоны… — всё реализуем в настройках и в использовании; создаём API и таблицы (MVP1)».
 
 ## Цель
@@ -61,10 +61,14 @@ MD: `mockups/balloo-su/group-settings.md` (API-секция templates),
   `WsGroupTemplateUpdated`/`WsGroupTemplateDeleted` (+ в union), рассылка из сервиса.
 - [x] 4. UI: вкладка «Шаблоны» в GroupSettingsScreen (список, CRUD-модалки,
   статистика «Всего / Использовано / Категории» по макету Tab 3).
-- [ ] 5. UI: выбор шаблона при отправке сообщения в группе — **заблокировано макетом**:
-  панель ввода строго размечена (сетка 4×4 на десктопе, решение владельца 14.12.2026,
-  тик. `1797273800`/`1797603550`), кнопки «Шаблоны» в макетах чата нет. Нужна правка
-  макета (макеты — источник правды) → вопрос владельцу.
+- [x] 5. UI: выбор шаблона при отправке сообщения в группе — **сделано 24.12.2026**
+  (решение владельца §34.1/§34.2): кнопка 📝 занимает свободную ячейку **14** (конец
+  очереди по правилу §34.1); одинарный клик — всплывающее окно со списком шаблонов,
+  двойной — быстрый выпадающий список; выбор подставляет текст в поле и вызывает
+  `POST …/templates/:id/use`; кнопка активна только в группе (вне группы — «скоро»).
+  Макеты обновлены: `mockups/balloo-su/chats.html`, `mockups/desktop/chat.html`,
+  `mockups/mobile/chat.html` + MD-описания `mockups/desktop/chat.md`, `mockups/mobile/chat.md`.
+  Правило §34.1 внесено в `AGENTS.md` (таблица «Решения владельца», п.9).
 - [x] 6. Тесты: CRUD, права (не-админ → 403, модератор → 201), usageCount, валидация,
   межгрупповая изоляция (404) — `src/__tests__/group-templates.test.ts`, 5 тестов.
 
@@ -91,3 +95,20 @@ MD: `mockups/balloo-su/group-settings.md` (API-секция templates),
   **96 files / 759 tests passed**; `vite build` → exit 0.
 - `scripts/server_routes.txt` перегенерирован тестом `dump-routes` (новые маршруты
   `templates`).
+
+### П.5 — кнопка «Шаблоны» в панели ввода (24.12.2026)
+
+- `packages/web/src/components/chat/MessageInput.tsx`: `INPUT_PAD_CELLS` — ячейка 14
+  `templates`; пропсы `templates`/`onTemplateUse`; одинарный клик (таймер 250 мс) →
+  окно `template-panel--window`, двойной → `template-panel--quick`; выбор подставляет
+  текст в поле, закрывает панель, вызывает `onTemplateUse`.
+- `packages/web/src/screens/chat/ChatViewScreen.tsx`: загрузка
+  `api.listTemplates(chatId)` для группы, `handleTemplateUse` → `api.useTemplate` +
+  локальный инкремент счётчика.
+- i18n (`packages/shared/src/i18n/translations.ts`): `input.templates`,
+  `input.templatesQuick`, `templates.title`, `templates.quickTitle`, `templates.empty`.
+- Тесты: `packages/web/src/__tests__/components/MessageInputTemplates.test.tsx` — 7 тестов
+  (ячейка 14, только группа, одинарный/двойной клик, закрытие, подстановка текста,
+  пустое состояние, порядок очереди свободных ячеек).
+- Доказательства: `tsc --noEmit` (web, shared) exit 0; `vitest run` →
+  **97 files / 766 tests passed**; `vite build` → exit 0.

@@ -235,6 +235,12 @@
         <span class="phone-input-area__btn" onclick="openAttachmentsPanel()" title="Прикрепленные вложения этого чата">📎</span>
         <span class="phone-input-area__btn" onclick="toggleEmojiPanel()" title="Эмодзи">😊</span>
         <span class="phone-input-area__btn" onclick="openPollEditor()" title="Интерактив">📊</span>
+        <!-- Шаблоны сообщений (тик. 1798055600, правило 24.12.2026 §34.1/§34.2):
+             свободную ячейку занимаем без вопросов; одинарный клик — окно со
+             списком шаблонов, двойной — быстрый выпадающий список. -->
+        <span class="phone-input-area__btn" data-testid="templates-btn" title="Шаблоны сообщений (двойной клик — быстрый список)"
+              onclick="showToast('Шаблоны сообщений — список шаблонов группы', 'info')"
+              ondblclick="showToast('Шаблоны: быстрый выпадающий список', 'info')">📝</span>
         <span class="phone-input-area__btn phone-input-area__btn--send" onclick="sendMessage()" title="Отправить">➤</span>
       </div>
       <textarea class="phone-input-area__field" placeholder="Сообщение... (или / для команд)" rows="1"></textarea>

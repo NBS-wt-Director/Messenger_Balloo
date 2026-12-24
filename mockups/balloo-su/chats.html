@@ -562,6 +562,15 @@
           <!-- 7: неактивная, задел на будущие «большие возможности сообщений» -->
           <button class="input-area__btn input-area__btn--more" title="Ещё (будет доступно позже)"
                   onclick="showToast('Большие возможности сообщений — в разработке', 'warning')" disabled>⋯</button>
+          <!-- Шаблоны сообщений (тик. 1798055600, решение владельца 24.12.2026 §34.2).
+               Правило §34.1: свободную ячейку панели ввода занимаем без вопросов,
+               с конца очереди (14 → 13 → 10 → 9 → 6 → 5).
+               Одинарный клик — всплывающее окно со списком шаблонов;
+               двойной клик — быстрый выпадающий список;
+               выбор шаблона подставляет текст в поле и увеличивает usageCount. -->
+          <button class="input-area__btn" data-testid="templates-btn" data-cell="14"
+                  title="Шаблоны сообщений (двойной клик — быстрый список)"
+                  onclick="openTemplatesPopover()" ondblclick="openTemplatesQuickList()">📝</button>
           <!-- 5/6/8/9 -->
           <button class="input-area__btn input-area__btn--send" onclick="sendMessage()" title="Отправить">➤</button>
         </div>
@@ -1075,6 +1084,16 @@ function openScheduledPanel() {
 
 function closeScheduledPanel() {
   document.getElementById('scheduled-messages-panel').classList.remove('slide-panel--visible');
+}
+
+/* Шаблоны сообщений (тик. 1798055600, решение 24.12.2026 §34.2):
+   одинарный клик — всплывающее окно со списком, двойной — быстрый список. */
+function openTemplatesPopover() {
+  showToast('Шаблоны сообщений: список (GET /api/v1/groups/:id/templates)', 'info');
+}
+
+function openTemplatesQuickList() {
+  showToast('Шаблоны: быстрый выпадающий список — выбор подставляет текст в поле', 'info');
 }
 
 /* A1.8 Закрытие редактора опросов */

@@ -191,6 +191,12 @@ export type TranslationKey =
   // --- Сетка ввода 4×4 (тик. 1797273800) ---
   | 'input.soon'
   | 'input.placeholder'
+  // --- Шаблоны сообщений группы (тик. 1798055600, §34.2) ---
+  | 'input.templates'
+  | 'input.templatesQuick'
+  | 'templates.title'
+  | 'templates.quickTitle'
+  | 'templates.empty'
   // --- Полукнопки правой колонки панели ввода (тик. 1797314243) ---
   | 'input.chatInfo'
   | 'input.peerProfile'
@@ -1282,6 +1288,28 @@ export const translations: Translations = {
   'input.soon': {
     ru: 'Скоро',
     en: 'Coming soon',
+  },
+  // Шаблоны сообщений группы (тик. 1798055600, решение владельца 24.12.2026 §34.2):
+  // кнопка 📝 в свободной ячейке 14 панели ввода.
+  'input.templates': {
+    ru: 'Шаблоны сообщений',
+    en: 'Message templates',
+  },
+  'input.templatesQuick': {
+    ru: 'Шаблоны сообщений (двойной клик — быстрый список)',
+    en: 'Message templates (double click — quick list)',
+  },
+  'templates.title': {
+    ru: 'Шаблоны сообщений',
+    en: 'Message templates',
+  },
+  'templates.quickTitle': {
+    ru: 'Быстрый выбор шаблона',
+    en: 'Quick template picker',
+  },
+  'templates.empty': {
+    ru: 'Шаблонов пока нет',
+    en: 'No templates yet',
   },
   // Полукнопки правой колонки панели ввода (тик. 1797314243, баг 4):
   // над кнопкой отправки — описание чата (группы) / профиль собеседника (п2п),

@@ -90,6 +90,23 @@ export interface MessageInputProps {
   onChatInfoClick?: () => void;
   /** Тип активного чата — от него зависит подпись верхней полукнопки. */
   chatType?: 'direct' | 'group' | 'channel';
+  /**
+   * Шаблоны сообщений группы (тик. 1798055600, решение владельца 24.12.2026
+   * §34.2): кнопка 📝 занимает свободную ячейку 14 панели ввода.
+   * Одинарный клик — всплывающее окно со списком, двойной — быстрый список.
+   */
+  templates?: MessageTemplate[];
+  /** Выбор шаблона: родитель увеличивает usageCount (POST …/use). */
+  onTemplateUse?: (template: MessageTemplate) => void;
+}
+
+/** Шаблон сообщения группы (ответ GET /api/v1/groups/:id/templates). */
+export interface MessageTemplate {
+  id: string;
+  title: string;
+  category: string;
+  content: string;
+  usageCount?: number;
 }
 
 /**
@@ -99,7 +116,15 @@ export interface MessageInputProps {
  * Порядок для мобильного слайдера: «скоро»-заглушки слева, активные кнопки —
  * к правому краю (решение владельца: «что уже есть - к правому краю»).
  */
-type PadAction = 'scheduled' | 'soon' | 'voice' | 'attach' | 'video' | 'emoji' | 'more';
+type PadAction =
+  | 'scheduled'
+  | 'soon'
+  | 'voice'
+  | 'attach'
+  | 'video'
+  | 'emoji'
+  | 'more'
+  | 'templates';
 
 interface PadCellDef {
   action: PadAction;
@@ -112,7 +137,9 @@ export const INPUT_PAD_CELLS: PadCellDef[] = [
   { action: 'soon', cell: 9 },
   { action: 'soon', cell: 10 },
   { action: 'soon', cell: 13 },
-  { action: 'soon', cell: 14 },
+  // Тик. 1798055600, решение владельца 24.12.2026 §34.1/§34.2: кнопка 📝
+  // занимает свободную ячейку с конца очереди (14 → 13 → 10 → 9 → 6 → 5).
+  { action: 'templates', cell: 14 },
   { action: 'more', cell: 2 },
   { action: 'scheduled', cell: 1 },
   { action: 'video', cell: 7 },
@@ -164,6 +191,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   scheduledCount = 0,
   onChatInfoClick,
   chatType,
+  templates = [],
+  onTemplateUse,
 }) => {
   const { t } = useI18n();
   const [content, setContent] = useState('');
@@ -172,6 +201,61 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const padRef = useRef<HTMLDivElement>(null);
+
+  // Шаблоны сообщений (тик. 1798055600, §34.2): 'window' — всплывающее окно
+  // со списком, 'quick' — быстрый выпадающий список. Кнопка активна только
+  // в группе (шаблоны — сущность группы).
+  const [templatePanel, setTemplatePanel] = useState<'window' | 'quick' | null>(null);
+  const templateClickTimer = useRef<number | null>(null);
+  const templatesEnabled = chatType === 'group';
+
+  const openTemplates = useCallback(
+    (mode: 'window' | 'quick') => {
+      if (!templatesEnabled) return;
+      if (templateClickTimer.current) {
+        window.clearTimeout(templateClickTimer.current);
+        templateClickTimer.current = null;
+      }
+      setTemplatePanel((prev) => (prev === mode ? null : mode));
+    },
+    [templatesEnabled]
+  );
+
+  // Одинарный клик откладывается, чтобы двойной не открывал окно первым.
+  const handleTemplatesClick = useCallback(() => {
+    if (!templatesEnabled) return;
+    if (templateClickTimer.current) return;
+    templateClickTimer.current = window.setTimeout(() => {
+      templateClickTimer.current = null;
+      setTemplatePanel((prev) => (prev === 'window' ? null : 'window'));
+    }, 250);
+  }, [templatesEnabled]);
+
+  const handleTemplatesDoubleClick = useCallback(() => {
+    if (!templatesEnabled) return;
+    if (templateClickTimer.current) {
+      window.clearTimeout(templateClickTimer.current);
+      templateClickTimer.current = null;
+    }
+    setTemplatePanel((prev) => (prev === 'quick' ? null : 'quick'));
+  }, [templatesEnabled]);
+
+  useEffect(
+    () => () => {
+      if (templateClickTimer.current) window.clearTimeout(templateClickTimer.current);
+    },
+    []
+  );
+
+  const pickTemplate = useCallback(
+    (tpl: MessageTemplate) => {
+      setContent(tpl.content);
+      setTemplatePanel(null);
+      onTemplateUse?.(tpl);
+      textareaRef.current?.focus();
+    },
+    [onTemplateUse]
+  );
 
   // Полоса кнопок (тик. 1797273800, 1797314243): затухание у того края,
   // за которым ещё есть кнопки. Прокрутка появляется, когда 12 кнопок не
@@ -237,6 +321,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
       if (areaRef.current && !areaRef.current.contains(e.target as Node)) {
         setShowEmoji(false);
         setShowSlashHint(false);
+        setTemplatePanel(null);
       }
     };
     document.addEventListener('mousedown', handleClick);
@@ -332,6 +417,73 @@ export const MessageInput: React.FC<MessageInputProps> = ({
           </div>
         ))}
       </div>
+
+      {/* Шаблоны сообщений (тик. 1798055600, §34.2): одинарный клик — окно,
+          двойной — быстрый выпадающий список. */}
+      {templatePanel && (
+        <div
+          className={`template-panel template-panel--${templatePanel}`}
+          data-testid="templates-panel"
+          role="listbox"
+          aria-label={templatePanel === 'quick' ? t('templates.quickTitle') : t('templates.title')}
+          style={{
+            position: 'absolute',
+            bottom: '100%',
+            left: 0,
+            right: 0,
+            maxHeight: templatePanel === 'quick' ? 220 : 360,
+            overflowY: 'auto',
+            background: 'var(--bg-secondary)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 12,
+            padding: templatePanel === 'quick' ? 6 : 12,
+            marginBottom: 8,
+            zIndex: 30,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+          }}
+        >
+          <div
+            className="text-sm text-muted"
+            style={{ padding: templatePanel === 'quick' ? '4px 8px' : '0 0 8px' }}
+          >
+            {templatePanel === 'quick' ? t('templates.quickTitle') : t('templates.title')}
+          </div>
+          {templates.length === 0 ? (
+            <div className="text-sm text-muted" style={{ padding: 8 }}>
+              {t('templates.empty')}
+            </div>
+          ) : (
+            templates.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                role="option"
+                aria-selected={false}
+                data-testid={`template-option-${tpl.id}`}
+                onClick={() => pickTemplate(tpl)}
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  textAlign: 'left',
+                  background: 'transparent',
+                  border: 'none',
+                  borderRadius: 8,
+                  padding: templatePanel === 'quick' ? '6px 8px' : 10,
+                  cursor: 'pointer',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <div style={{ fontWeight: 600 }}>{tpl.title}</div>
+                {templatePanel === 'window' && (
+                  <div className="text-sm text-secondary" style={{ whiteSpace: 'pre-wrap' }}>
+                    {tpl.content}
+                  </div>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      )}
 
       {/* Тик. 1797314243 (баг 4): кнопки — полосой сверху, поле ввода — снизу.
           Справа колонка: полукнопка (описание чата / профиль) → отправка 40×40
@@ -436,6 +588,41 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     disabled
                   >
                     ⋯
+                  </button>
+                );
+              case 'templates':
+                // Шаблоны сообщений группы (тик. 1798055600, §34.2). вне группы
+                // кнопка остаётся «скоро»-заглушкой (шаблоны — сущность группы).
+                if (!templatesEnabled) {
+                  return (
+                    <button
+                      key={cell}
+                      className="input-area__btn input-area__btn--soon"
+                      style={style}
+                      data-testid={`soon-btn-${cell}`}
+                      data-cell={cell}
+                      title={t('input.soon')}
+                      disabled
+                      aria-disabled="true"
+                    >
+                      ⋯
+                    </button>
+                  );
+                }
+                return (
+                  <button
+                    key={cell}
+                    className="input-area__btn input-area__btn--templates"
+                    style={style}
+                    data-testid="templates-btn"
+                    data-cell={cell}
+                    title={t('input.templatesQuick')}
+                    aria-haspopup="listbox"
+                    aria-expanded={templatePanel !== null}
+                    onClick={handleTemplatesClick}
+                    onDoubleClick={handleTemplatesDoubleClick}
+                  >
+                    📝
                   </button>
                 );
               default:
