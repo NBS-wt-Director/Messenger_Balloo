@@ -24,12 +24,12 @@ COPY packages/server/package.json packages/server/
 # Install all deps — pnpm store AND prisma engines persist across builds
 # (prisma's postinstall downloads ~50MB of engines; cache mount skips re-download)
 RUN --mount=type=cache,id=pnpm-server,target=/root/.local/share/pnpm/store,sharing=shared \
-    --mount=type=cache,id=prisma-engines,target=/root/.cache/prisma,sharing=shared \
+    --mount=type=cache,id=prisma-engines-v2,target=/root/.cache/prisma,sharing=shared \
     pnpm install --frozen-lockfile || pnpm install
 
 # Copy Prisma schema SEPARATELY — prisma generate is cached unless schema changes
 COPY packages/shared/prisma/ packages/shared/prisma/
-RUN --mount=type=cache,id=prisma-engines,target=/root/.cache/prisma,sharing=shared \
+RUN --mount=type=cache,id=prisma-engines-v2,target=/root/.cache/prisma,sharing=shared \
     cd packages/shared && npx prisma generate
 
 # Copy full source (invalidates only tsc layers, not prisma generate)
@@ -70,7 +70,7 @@ COPY packages/server/package.json packages/server/
 
 # Install prod deps — store is warm from builder (cache mount shared)
 RUN --mount=type=cache,id=pnpm-server,target=/root/.local/share/pnpm/store,sharing=shared \
-    --mount=type=cache,id=prisma-engines,target=/root/.cache/prisma,sharing=shared \
+    --mount=type=cache,id=prisma-engines-v2,target=/root/.cache/prisma,sharing=shared \
     CI=true pnpm install --prod --frozen-lockfile || CI=true pnpm install --prod
 
 # Copy built artifacts LAST — only invalidates the final small layers
@@ -88,7 +88,7 @@ COPY docs/agent-context.md docs/agent-context.md
 # pnpm install --prod does NOT install devDependencies, so the local prisma CLI
 # is absent and npx downloads it — npx cache + engines cache make that free.
 RUN --mount=type=cache,id=npx-prod,target=/root/.npm/_npx,sharing=shared \
-    --mount=type=cache,id=prisma-engines,target=/root/.cache/prisma,sharing=shared \
+    --mount=type=cache,id=prisma-engines-v2,target=/root/.cache/prisma,sharing=shared \
     cd packages/shared && npx prisma@5.18.0 generate
 
 # Prisma CLI for `prisma migrate deploy` in the entrypoint. Version pinned to

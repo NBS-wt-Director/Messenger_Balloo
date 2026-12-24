@@ -42,12 +42,12 @@ COPY packages/web-download/package.json packages/web-download/
 
 # Install all deps — pnpm store AND prisma engines persist across builds
 RUN --mount=type=cache,id=pnpm-web,target=/root/.local/share/pnpm/store,sharing=shared \
-    --mount=type=cache,id=prisma-engines,target=/root/.cache/prisma,sharing=shared \
+    --mount=type=cache,id=prisma-engines-v2,target=/root/.cache/prisma,sharing=shared \
     pnpm install --frozen-lockfile || pnpm install
 
 # Copy Prisma schema SEPARATELY — prisma generate is cached unless schema changes
 COPY packages/shared/prisma/ packages/shared/prisma/
-RUN --mount=type=cache,id=prisma-engines,target=/root/.cache/prisma,sharing=shared \
+RUN --mount=type=cache,id=prisma-engines-v2,target=/root/.cache/prisma,sharing=shared \
     cd packages/shared && npx prisma generate
 
 # Copy full source (invalidates only build layers, not prisma generate)
