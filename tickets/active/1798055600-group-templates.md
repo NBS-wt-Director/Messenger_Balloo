@@ -1,7 +1,7 @@
 # Тикет 1798055600 — Шаблоны сообщений группы (MVP1)
 
 **Создан:** 24.12.2026 (выделен из подзадачи 12 тикета `1798026591`)
-**Статус:** `[ ]`
+**Статус:** `[~]` — сервер + вкладка «Шаблоны» выполнены 24.12.2026; остаётся п.5 (кнопка выбора шаблона при отправке — требует правки макета панели ввода)
 **Источник:** решение владельца 23.12.2026 (`РЕШЕНИЯ_ВЛАДЕЛЬЦА.md` §31, п.9): «Шаблоны… — всё реализуем в настройках и в использовании; создаём API и таблицы (MVP1)».
 
 ## Цель
@@ -49,14 +49,45 @@ MD: `mockups/balloo-su/group-settings.md` (API-секция templates),
 
 ## Подзадачи
 
-- [ ] 1. Модель `ChatTemplate` + миграция (аддитивная) + `pnpm db:migrate`.
-- [ ] 2. Сервис + эндпоинты `/api/v1/groups/:id/templates*` + `scripts/server_routes.txt`.
-- [ ] 3. WS-события `group:template_*` (`ws/types.ts` + рассылка).
-- [ ] 4. UI: вкладка «Шаблоны» в GroupSettingsScreen (список, CRUD-модалки).
-- [ ] 5. UI: выбор шаблона при отправке сообщения в группе.
-- [ ] 6. Тесты: CRUD, права (не-админ → 403), usageCount.
+- [x] 1. Модель `ChatTemplate` + миграция (аддитивная) + `pnpm db:migrate`.
+  Миграция `20261224120000_chat_templates` применена (`_prisma_migrations`, таблица
+  `chat_templates` проверена через `\d`).
+- [x] 2. Сервис + эндпоинты `/api/v1/groups/:id/templates*` + `scripts/server_routes.txt`.
+  Сервис — `chatService.ts` (`listChatTemplates`/`createChatTemplate`/`updateChatTemplate`/
+  `deleteChatTemplate`/`useChatTemplate`); контроллеры — `chatController.ts`; пути
+  продублированы на `/api/chats/:id/templates*`. `server_routes.txt` перегенерирован
+  тестом `dump-routes`.
+- [x] 3. WS-события `group:template_*` (`ws/types.ts` + рассылка): добавлены
+  `WsGroupTemplateUpdated`/`WsGroupTemplateDeleted` (+ в union), рассылка из сервиса.
+- [x] 4. UI: вкладка «Шаблоны» в GroupSettingsScreen (список, CRUD-модалки,
+  статистика «Всего / Использовано / Категории» по макету Tab 3).
+- [ ] 5. UI: выбор шаблона при отправке сообщения в группе — **заблокировано макетом**:
+  панель ввода строго размечена (сетка 4×4 на десктопе, решение владельца 14.12.2026,
+  тик. `1797273800`/`1797603550`), кнопки «Шаблоны» в макетах чата нет. Нужна правка
+  макета (макеты — источник правды) → вопрос владельцу.
+- [x] 6. Тесты: CRUD, права (не-админ → 403, модератор → 201), usageCount, валидация,
+  межгрупповая изоляция (404) — `src/__tests__/group-templates.test.ts`, 5 тестов.
 
 ## Критерии готовности
 
 - `tsc --noEmit` exit 0; тесты 0 failed; миграция применена.
 - UI: создание шаблона в настройках → он виден в списке и при отправке.
+
+## Результат (24.12.2026)
+
+Выполнено: пп. 1–4, 6 (сервер + вкладка «Шаблоны»). П.5 — заблокирован макетом
+панели ввода (см. выше).
+
+Доказательства:
+
+- `pnpm db:migrate` → `20261224120000_chat_templates` применена; `\d chat_templates` —
+  таблица с колонками/индексами/FK на `chats(id)` (вывод в сессии 24.12.2026).
+- `pnpm --filter @balloo/server exec tsc --noEmit` → exit 0.
+- `pnpm --filter @balloo/server exec jest --runInBand src/__tests__/group-templates.test.ts`
+  → **5 passed, 0 failed**.
+- Полный прогон `pnpm --filter @balloo/server exec jest --runInBand` →
+  **82 suites / 1094 tests passed, 0 failed**.
+- `pnpm --filter @balloo/web exec tsc --noEmit` → exit 0; `vitest run` →
+  **96 files / 759 tests passed**; `vite build` → exit 0.
+- `scripts/server_routes.txt` перегенерирован тестом `dump-routes` (новые маршруты
+  `templates`).
