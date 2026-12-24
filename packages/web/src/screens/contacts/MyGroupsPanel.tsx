@@ -2,9 +2,11 @@
 // (тик. 1797663651 B-2). Макет: mockups/balloo-su/contacts.md —
 // «Вкладка «Группы» — обычные группы (private), не СМИ и не каналы».
 //
-// Данные: GET /api/chats (api.getChats) → chats с type === 'group', то есть
-// группы, в которых пользователь состоит. Клик → переход в чат группы
-// (/chat/:chatId). Каналы (type === 'channel') и лички исключаются.
+// Решение владельца 23.12.2026 (тик. 1798026591, ответ 13): вкладка показывает
+// обычные группы, НЕ СМИ и НЕ каналы. Сервер GET /api/chats отдаёт поле
+// groupType ('ordinary' | 'public' | 'media' | 'corporate' | null), поэтому
+// фильтр: type === 'group' && groupType !== 'media' (null = обычная группа).
+// Каналы (type === 'channel') и лички отсекаются по type.
 
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -17,6 +19,7 @@ interface MyGroup {
   avatarUrl?: string | null;
   memberCount: number;
   unreadCount?: number;
+  groupType?: string | null;
 }
 
 function getInitials(name: string): string {
@@ -41,7 +44,9 @@ export function MyGroupsPanel() {
       const chats = Array.isArray(data?.chats) ? data.chats : [];
       setGroups(
         chats
-          .filter((c: any) => c?.type === 'group')
+          // Решение 13: обычные группы; СМИ (groupType='media') не показываем,
+          // groupType=null/'ordinary' — обычная группа, показываем.
+          .filter((c: any) => c?.type === 'group' && c?.groupType !== 'media')
           .map((c: any) => ({
             id: c.id,
             name: c.name || 'Без названия',
@@ -49,6 +54,7 @@ export function MyGroupsPanel() {
             avatarUrl: c.avatarUrl ?? null,
             memberCount: Number(c.memberCount ?? 0),
             unreadCount: Number(c.unreadCount ?? c.unread ?? 0),
+            groupType: c.groupType ?? null,
           })),
       );
       setError(null);

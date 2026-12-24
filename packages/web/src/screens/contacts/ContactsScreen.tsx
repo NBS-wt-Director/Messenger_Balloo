@@ -346,11 +346,12 @@ export default function ContactsScreen() {
 
       {/* Тик. 1797663651 B-2: «Мои группы» — реальные группы, в которых состоит
            пользователь (GET /api/chats, type=group), с переходом в группу.
-           Раньше вкладка была заглушкой «в разработке». */}
+           Решение владельца 23.12.2026 (тик. 1798026591, ответ 13): вкладка
+           показывает обычные группы — не СМИ и не каналы. */}
       {activeTab === 'groups' && (
         <>
           <p className="page-subtitle" style={{ marginBottom: '0.75rem' }}>
-            Группы, в которых вы состоите
+            Обычные группы, в которых вы состоите (СМИ и каналы не показываются)
           </p>
           <MyGroupsPanel />
           <h2 className="card__title" style={{ marginTop: '1.5rem', marginBottom: '0.75rem' }}>

@@ -23,8 +23,10 @@ type SettingsTab =
   | 'export'
   | 'danger';
 
-// writer — подроль из решения Q14 (тик. 1796458062 G3)
-type MemberRole = 'owner' | 'admin' | 'moderator' | 'writer' | 'member';
+// writer — legacy-подроль из решения Q14 (тик. 1796458062 G3).
+// Решение владельца 23.12.2026 (тик. 1798026591, ответ 3): 6 ролей —
+// owner/admin/moderator/author/member/reader (writer = legacy author).
+type MemberRole = 'owner' | 'admin' | 'moderator' | 'author' | 'writer' | 'member' | 'reader';
 
 interface GroupMember {
   id: string;
@@ -44,6 +46,9 @@ interface GroupChatSettings {
   // Групповые звонки (тик. 1797603508, решения 37.2/37.3 от 19.12.2026).
   whoCanStartCall: string;
   callVisibility: string;
+  // PDF-экспорт (тик. 1798026591, решение 32.2 от 23.12.2026):
+  // all — все члены группы (по умолчанию), mods — только owner/admin/moderator.
+  exportAccess: string;
 }
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
@@ -74,6 +79,10 @@ function GroupSettingsScreen() {
   // запись InviteLink на каждый вызов, поэтому кнопка «Создать ссылку».
   const [inviteLink, setInviteLink] = useState('');
   const [inviteLoading, setInviteLoading] = useState(false);
+  // Срок ссылки-приглашения (решение 32.1, тик. 1798026591):
+  // permanent / timed (1–90 дней) / onetime.
+  const [inviteTtlType, setInviteTtlType] = useState<'permanent' | 'timed' | 'onetime'>('permanent');
+  const [inviteDurationDays, setInviteDurationDays] = useState(7);
   // Тик. 1796646000 J2: флаг «в контакты» для ссылки из настроек группы.
   const [inviteAddToContacts, setInviteAddToContacts] = useState(true);
   const [members, setMembers] = useState<GroupMember[]>([]);
@@ -87,8 +96,24 @@ function GroupSettingsScreen() {
     allowForward: true,
     whoCanStartCall: 'admins',
     callVisibility: 'initiator_admins',
+    exportAccess: 'all',
   });
   const [settingsSaving, setSettingsSaving] = useState(false);
+
+  // Join requests (решение 5, тик. 1798026591).
+  const [joinRequests, setJoinRequests] = useState<any[]>([]);
+  const [joinRequestsLoading, setJoinRequestsLoading] = useState(false);
+
+  // Правила: текст (до 5000) + кто ознакомился (решение 14).
+  const [rulesText, setRulesText] = useState('');
+  const [requireRules, setRequireRules] = useState(false);
+  const [rulesAcceptances, setRulesAcceptances] = useState<any[] | null>(null);
+
+  // Экспорт/импорт (решения 7 и 32.2).
+  const [exportFormat, setExportFormat] = useState<'json' | 'csv' | 'html' | 'pdf'>('json');
+  const [exportBusy, setExportBusy] = useState(false);
+  const [importData, setImportData] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
 
   const canManage = myRole === 'owner' || myRole === 'admin';
 
@@ -114,12 +139,32 @@ function GroupSettingsScreen() {
         allowForward: s.settings?.allowForward ?? true,
         whoCanStartCall: s.settings?.whoCanStartCall ?? 'admins',
         callVisibility: s.settings?.callVisibility ?? 'initiator_admins',
+        exportAccess: s.settings?.exportAccess ?? 'all',
       });
       if (s.role) setMyRole(s.role);
+      // Правила и заявки — только для управляющих (иначе 403).
+      if (['owner', 'admin', 'moderator'].includes(s.role ?? '')) {
+        setRulesText(s.settings?.rulesText ?? '');
+        setRequireRules(!!s.settings?.requireRules);
+        void loadJoinRequests();
+      }
     } catch (err: any) {
       setLoadError(err.message || 'Не удалось загрузить группу');
     } finally {
       setLoading(false);
+    }
+  }, [chatId]);
+
+  const loadJoinRequests = useCallback(async () => {
+    if (!chatId) return;
+    setJoinRequestsLoading(true);
+    try {
+      const list = await api.listJoinRequests(chatId);
+      setJoinRequests(Array.isArray(list) ? list : []);
+    } catch {
+      setJoinRequests([]);
+    } finally {
+      setJoinRequestsLoading(false);
     }
   }, [chatId]);
 
@@ -154,6 +199,7 @@ function GroupSettingsScreen() {
         allowForward: res.settings?.allowForward ?? prev.allowForward,
         whoCanStartCall: res.settings?.whoCanStartCall ?? prev.whoCanStartCall,
         callVisibility: res.settings?.callVisibility ?? prev.callVisibility,
+        exportAccess: res.settings?.exportAccess ?? prev.exportAccess,
       }));
       alert('Настройки группы сохранены');
     } catch (err: any) {
@@ -197,7 +243,12 @@ function GroupSettingsScreen() {
   const handleCreateInviteLink = async () => {
     setInviteLoading(true);
     try {
-      const res = await api.createInviteLink(chatId!, undefined, undefined, inviteAddToContacts);
+      // Решение 32.1 (тик. 1798026591): 3 типа срока ссылки.
+      const res = await api.createInviteLinkV2(chatId!, {
+        ttlType: inviteTtlType,
+        durationDays: inviteTtlType === 'timed' ? inviteDurationDays : undefined,
+        addToContacts: inviteAddToContacts,
+      });
       setInviteLink(res.url);
     } catch (err: any) {
       alert(err.message || 'Не удалось создать ссылку');
@@ -218,6 +269,89 @@ function GroupSettingsScreen() {
       navigate('/chat', { replace: true });
     } catch (err: any) {
       alert(err.message || 'Ошибка удаления группы');
+    }
+  };
+
+  // Join requests (решение 5, тик. 1798026591).
+  const handleJoinRequestDecision = async (requestId: string, action: 'approve' | 'reject') => {
+    try {
+      if (action === 'approve') {
+        await api.approveJoinRequest(chatId!, requestId);
+      } else {
+        const comment = prompt('Причина отказа (необязательно):') || undefined;
+        await api.rejectJoinRequest(chatId!, requestId, comment);
+      }
+      await loadJoinRequests();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка обработки заявки');
+    }
+  };
+
+  // Правила (решение 14, тик. 1798026591): лимит 5000 символов.
+  const handleSaveRules = async () => {
+    try {
+      await api.updateChatSettings(chatId!, { requireRules, rulesText });
+      alert('Правила сохранены');
+    } catch (err: any) {
+      alert(err.message || 'Ошибка сохранения правил');
+    }
+  };
+
+  const handleShowRulesAcceptances = async () => {
+    try {
+      const list = await api.listRulesAcceptances(chatId!);
+      setRulesAcceptances(Array.isArray(list) ? list : []);
+    } catch (err: any) {
+      alert(err.message || 'Не удалось загрузить список ознакомившихся');
+    }
+  };
+
+  // Экспорт/импорт (решения 7 и 32.2, тик. 1798026591). PDF — puppeteer.
+  const handleExport = async (kind: 'chat' | 'members', format: 'json' | 'csv' | 'html' | 'pdf') => {
+    setExportBusy(true);
+    try {
+      const url =
+        kind === 'chat'
+          ? api.exportChatUrl(chatId!, format)
+          : api.exportChatMembersUrl(chatId!, format === 'pdf' ? 'json' : (format as 'json' | 'csv'));
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error((body as any).message || `Ошибка экспорта (${res.status})`);
+      }
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = `${kind === 'chat' ? 'chat' : 'members'}-${chatId}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err: any) {
+      alert(err.message || 'Ошибка экспорта');
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  const handleImportMembers = async () => {
+    if (!importData.trim()) return;
+    setImportBusy(true);
+    try {
+      // Автоопределение формата: CSV (заголовок содержит userId) или JSON.
+      const isCsv = importData.trimStart().startsWith('userId,') || importData.includes('\n') && !importData.trimStart().startsWith('[');
+      const payload = isCsv
+        ? { format: 'csv' as const, data: importData }
+        : { format: 'json' as const, data: JSON.parse(importData) };
+      const res = await api.importChatMembers(chatId!, payload);
+      alert(`Импортировано участников: ${res?.imported ?? 0}`);
+      setImportData('');
+      await load();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка импорта участников');
+    } finally {
+      setImportBusy(false);
     }
   };
 
@@ -319,6 +453,43 @@ function GroupSettingsScreen() {
 
               <div className="form-group">
                 <label className="form-label">Ссылка-приглашение</label>
+                {/* Срок ссылки (решение 32.1, тик. 1798026591): настраивается
+                    в «Приглашениях» и в настройках группы — 3 типа срока. */}
+                <div className="flex gap-2 mb-2" style={{ flexWrap: 'wrap' }}>
+                  {(
+                    [
+                      { v: 'permanent', l: '♾ Бессрочный' },
+                      { v: 'timed', l: '⏳ Срочный (1–90 дней)' },
+                      { v: 'onetime', l: '1️⃣ Единоразовый' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.v}
+                      type="button"
+                      className={`btn btn--sm ${inviteTtlType === opt.v ? 'btn--primary' : 'btn--tertiary'}`}
+                      onClick={() => setInviteTtlType(opt.v)}
+                    >
+                      {opt.l}
+                    </button>
+                  ))}
+                </div>
+                {inviteTtlType === 'timed' && (
+                  <div className="form-group mb-2">
+                    <label className="form-label">Срок, дней (1–90)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      min={1}
+                      max={90}
+                      value={inviteDurationDays}
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        if (Number.isNaN(n)) return;
+                        setInviteDurationDays(Math.min(90, Math.max(1, Math.trunc(n))));
+                      }}
+                    />
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -428,6 +599,119 @@ function GroupSettingsScreen() {
                 </select>
               </div>
 
+              {/* PDF-экспорт (решение 32.2, тик. 1798026591): по умолчанию
+                  доступен всем членам группы; mods — только owner/admin/moderator. */}
+              <div className="form-group">
+                <label className="form-label">Кто может скачивать PDF-экспорт</label>
+                <select
+                  className="form-input"
+                  value={settings.exportAccess}
+                  disabled={!canManage}
+                  onChange={(e) => setSettings({ ...settings, exportAccess: e.target.value })}
+                >
+                  <option value="all">Все участники</option>
+                  <option value="mods">Только владелец, админ и модератор</option>
+                </select>
+              </div>
+
+              {/* Правила группы (решение 14, тик. 1798026591): максимум 5000
+                  символов; факт ознакомления хранится. */}
+              <div className="form-group">
+                <label className="form-label">Правила группы (максимум 5000 символов)</label>
+                <div className="form-group form-group--flex mb-2">
+                  <div className="flex-1">
+                    <span className="text-sm">Обязательное ознакомление с правилами</span>
+                  </div>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      checked={requireRules}
+                      disabled={!canManage}
+                      onChange={(e) => setRequireRules(e.target.checked)}
+                    />
+                    <span className="switch__slider" />
+                  </label>
+                </div>
+                <textarea
+                  className="form-input form-input--textarea"
+                  rows={4}
+                  maxLength={5000}
+                  value={rulesText}
+                  disabled={!canManage}
+                  onChange={(e) => setRulesText(e.target.value)}
+                />
+                <div className="text-xs text-muted" style={{ marginTop: 4 }}>
+                  {rulesText.length}/5000 символов
+                </div>
+                {canManage && (
+                  <div className="flex gap-2 mt-2">
+                    <button className="btn btn--secondary btn--sm" onClick={handleSaveRules}>
+                      💾 Сохранить правила
+                    </button>
+                    <button className="btn btn--tertiary btn--sm" onClick={handleShowRulesAcceptances}>
+                      👁 Кто ознакомился
+                    </button>
+                  </div>
+                )}
+                {rulesAcceptances !== null && (
+                  <div className="card mt-2" style={{ padding: 12 }}>
+                    {rulesAcceptances.length === 0 ? (
+                      <p className="text-sm text-muted">Никто ещё не подтвердил ознакомление</p>
+                    ) : (
+                      rulesAcceptances.map((a: any) => (
+                        <div key={a.userId} className="text-sm" style={{ padding: '4px 0' }}>
+                          {a.user?.displayName || a.user?.username || a.userId} —{' '}
+                          {new Date(Number(a.acceptedAt ?? a.createdAt ?? 0) * 1000).toLocaleString('ru-RU')}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Заявки на вступление (решение 5, тик. 1798026591). */}
+              {canManage && (
+                <div className="form-group">
+                  <label className="form-label">Заявки на вступление</label>
+                  {joinRequestsLoading ? (
+                    <p className="text-sm text-muted">Загрузка…</p>
+                  ) : joinRequests.filter((r) => r.status === 'pending').length === 0 ? (
+                    <p className="text-sm text-muted">Новых заявок нет</p>
+                  ) : (
+                    joinRequests
+                      .filter((r) => r.status === 'pending')
+                      .map((r) => (
+                        <div key={r.id} className="card mb-2" style={{ padding: 12 }}>
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <div className="font-semibold text-sm">
+                                {r.user?.displayName || r.user?.username || r.userId}
+                              </div>
+                              {r.comment && (
+                                <div className="text-xs text-muted">«{r.comment}»</div>
+                              )}
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                className="btn btn--primary btn--sm"
+                                onClick={() => handleJoinRequestDecision(r.id, 'approve')}
+                              >
+                                ✓ Одобрить
+                              </button>
+                              <button
+                                className="btn btn--danger btn--sm"
+                                onClick={() => handleJoinRequestDecision(r.id, 'reject')}
+                              >
+                                ✕ Отклонить
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                  )}
+                </div>
+              )}
+
               <button
                 className="btn btn--primary"
                 onClick={handleSaveSettings}
@@ -529,8 +813,10 @@ function GroupSettingsScreen() {
                         <option value="owner">👑 Владелец</option>
                         <option value="admin">🔧 Администратор</option>
                         <option value="moderator">🛡️ Модератор</option>
-                        <option value="writer">📝 Писатель</option>
+                        <option value="author">✍️ Автор</option>
+                        <option value="writer">📝 Писатель (legacy)</option>
                         <option value="member">👤 Участник</option>
+                        <option value="reader">👁️ Читатель</option>
                       </select>
 
                       {member.role !== 'owner' && (
@@ -743,47 +1029,66 @@ function GroupSettingsScreen() {
           </div>
         )}
 
-        {/* --- Export --- */}
+        {/* --- Export/Import (решения 7 и 32.2, тик. 1798026591) --- */}
         {activeTab === 'export' && (
           <div>
             <h1 className="text-2xl font-bold mb-6">Экспорт / Импорт</h1>
 
             <div className="card mb-6">
-              <h3 className="text-lg font-semibold mb-4">Экспорт настроек</h3>
+              <h3 className="text-lg font-semibold mb-4">Экспорт чата</h3>
               <p className="text-sm text-muted mb-4">
-                Скачайте все настройки и данные группы в выбранном формате.
+                JSON / CSV / HTML — история сообщений; PDF — рендер через puppeteer
+                (по умолчанию доступен всем участникам; при настройке
+                «только модераторы» — 403 для остальных).
               </p>
-              {/* MVP3 (тик. 1796458062 G4): экспорт на сервере есть только как
-                  HTML-выгрузка чата, файловые форматы — в MVP3 */}
-              <div className="flex gap-3">
+              <div className="flex gap-3" style={{ flexWrap: 'wrap' }}>
+                <select
+                  className="form-input"
+                  value={exportFormat}
+                  onChange={(e) => setExportFormat(e.target.value as typeof exportFormat)}
+                  style={{ width: 140 }}
+                >
+                  <option value="json">JSON</option>
+                  <option value="csv">CSV</option>
+                  <option value="html">HTML</option>
+                  <option value="pdf">PDF</option>
+                </select>
                 <button
                   className="btn btn--secondary"
-                  onClick={() => setShowMvp3(true)}
+                  disabled={exportBusy}
+                  onClick={() => handleExport('chat', exportFormat)}
                 >
-                  📄 JSON
+                  {exportBusy ? 'Экспорт…' : '📄 Экспорт чата'}
                 </button>
                 <button
                   className="btn btn--secondary"
-                  onClick={() => setShowMvp3(true)}
+                  disabled={exportBusy}
+                  onClick={() => handleExport('members', exportFormat === 'pdf' ? 'json' : exportFormat)}
                 >
-                  📊 CSV
-                </button>
-                <button
-                  className="btn btn--secondary"
-                  onClick={() => setShowMvp3(true)}
-                >
-                  📋 PDF
+                  👥 Экспорт участников
                 </button>
               </div>
             </div>
 
             <div className="card">
-              <h3 className="text-lg font-semibold mb-4">Импорт настроек</h3>
+              <h3 className="text-lg font-semibold mb-4">Импорт участников</h3>
               <p className="text-sm text-muted mb-4">
-                Загрузите ранее экспортированный файл для восстановления настроек.
+                JSON-массив или CSV (заголовок: userId,username,displayName,role,joinedAt).
+                Роль по умолчанию — участник. Только владелец, админ и модератор.
               </p>
-              <button className="btn btn--secondary" onClick={() => setShowMvp3(true)}>
-                📤 Выбрать файл
+              <textarea
+                className="form-input form-input--textarea"
+                rows={6}
+                placeholder='[{"username":"ivan","role":"member"}]'
+                value={importData}
+                onChange={(e) => setImportData(e.target.value)}
+              />
+              <button
+                className="btn btn--primary mt-2"
+                disabled={importBusy || !importData.trim()}
+                onClick={handleImportMembers}
+              >
+                {importBusy ? 'Импорт…' : '📤 Импортировать участников'}
               </button>
             </div>
           </div>

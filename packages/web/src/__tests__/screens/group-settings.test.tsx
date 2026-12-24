@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
   updateChatSettings: vi.fn(),
   updateGroup: vi.fn(),
   createInviteLink: vi.fn(),
+  createInviteLinkV2: vi.fn(),
   addMember: vi.fn(),
   removeMember: vi.fn(),
   updateMemberRole: vi.fn(),
@@ -42,6 +43,7 @@ vi.mock('@/services/api', () => ({
     updateChatSettings: (...a: any[]) => h.updateChatSettings(...a),
     updateGroup: (...a: any[]) => h.updateGroup(...a),
     createInviteLink: (...a: any[]) => h.createInviteLink(...a),
+    createInviteLinkV2: (...a: any[]) => h.createInviteLinkV2(...a),
     addMember: (...a: any[]) => h.addMember(...a),
     removeMember: (...a: any[]) => h.removeMember(...a),
     updateMemberRole: (...a: any[]) => h.updateMemberRole(...a),
@@ -90,6 +92,7 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     });
     h.updateGroup.mockResolvedValue({});
     h.createInviteLink.mockResolvedValue({ url: 'https://balloo.su/#/join/xyz789' });
+    h.createInviteLinkV2.mockResolvedValue({ url: 'https://balloo.su/#/join/xyz789' });
     h.addMember.mockResolvedValue({});
     h.updateMemberRole.mockResolvedValue({});
     h.getContacts.mockResolvedValue([
@@ -157,8 +160,16 @@ describe('GroupSettingsScreen: реальные данные вместо мок
       b.textContent?.includes('Создать ссылку'),
     )!;
     fireEvent.click(linkBtn);
-    // Тик. 1796646000 J2: флаг «в контакты» по умолчанию true
-    await waitFor(() => expect(h.createInviteLink).toHaveBeenCalledWith('c1', undefined, undefined, true));
+    // Тик. 1796646000 J2: флаг «в контакты» по умолчанию true.
+    // Тик. 1798026591 (решение 32.1): экран использует createInviteLinkV2
+    // с 3 типами срока (по умолчанию permanent).
+    await waitFor(() =>
+      expect(h.createInviteLinkV2).toHaveBeenCalledWith('c1', {
+        ttlType: 'permanent',
+        durationDays: undefined,
+        addToContacts: true,
+      }),
+    );
     const input = container.querySelector(
       'input[placeholder="Ссылка ещё не создана"], input[readonly]',
     ) as HTMLInputElement;
@@ -183,7 +194,11 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     )!;
     fireEvent.click(linkBtn);
     await waitFor(() =>
-      expect(h.createInviteLink).toHaveBeenCalledWith('c1', undefined, undefined, false),
+      expect(h.createInviteLinkV2).toHaveBeenCalledWith('c1', {
+        ttlType: 'permanent',
+        durationDays: undefined,
+        addToContacts: false,
+      }),
     );
   });
 });

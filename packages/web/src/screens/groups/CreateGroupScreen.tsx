@@ -1,6 +1,12 @@
 // Create Group Screen — создание группового чата
 // Макет: mockups/balloo-su/group-create.html
 // Функция: 0_01_05 — Создание групп
+//
+// Решение владельца 23.12.2026 (тик. 1798026591):
+//  №8/№1 — в MVP1 ровно 4 типа групп (ordinary/public/media/corporate),
+//    выбор — выпадающий список; тип «Тема» отложен в MVP2.
+//  №6/32.1 — срок действия ссылки-приглашения настраивается при создании
+//    (permanent / timed 1–90 дней / onetime).
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -15,7 +21,9 @@ interface Contact {
   avatarUrl: string | null;
 }
 
-type GroupType = 'private' | 'public' | 'topic' | 'media' | 'corporate';
+// MVP1: 'topic' убран (MVP2). Значения совпадают с enum сервера
+// (packages/server/src/controllers/serviceController.ts GROUP_TYPES).
+type GroupType = 'ordinary' | 'public' | 'media' | 'corporate';
 
 interface GroupTypeConfig {
   id: GroupType;
@@ -29,8 +37,8 @@ interface GroupTypeConfig {
 
 const GROUP_TYPES: GroupTypeConfig[] = [
   {
-    id: 'private',
-    icon: '🔒',
+    id: 'ordinary',
+    icon: '👥',
     title: 'Обычная (закрытая)',
     description: 'Вход по приглашению',
     maxMembers: '1 000',
@@ -38,19 +46,11 @@ const GROUP_TYPES: GroupTypeConfig[] = [
   },
   {
     id: 'public',
-    icon: '🌐',
+    icon: '📢',
     title: 'Публичная (открытая)',
     description: 'Вход свободный',
     maxMembers: '1 000',
     features: ['Открытая группа'],
-  },
-  {
-    id: 'topic',
-    icon: '💡',
-    title: 'Тема (по интересам)',
-    description: 'Рекламный доход 25/75',
-    maxMembers: '1 000',
-    features: ['По интересам', 'Доход 25/75 (v2)'],
   },
   {
     id: 'media',
@@ -77,12 +77,15 @@ const HISTORY_OPTIONS = [
   { value: 'join', label: 'С момента вступления' },
 ];
 
-const LINK_EXPIRY_OPTIONS = [
-  { value: '24h', label: '24 часа' },
-  { value: '7d', label: '7 дней' },
-  { value: 'forever', label: 'Вечная' },
-  { value: 'single', label: '1 использование' },
+// Формат сервера (POST /api/chats → settings.inviteLinkExpiry):
+// permanent | timed (durationDays 1–90) | onetime — тик. 1798026591, ответ 32.1.
+const LINK_EXPIRY_OPTIONS: { value: InviteLinkExpiry; label: string }[] = [
+  { value: 'permanent', label: '♾ Бессрочный' },
+  { value: 'timed', label: '⏳ Срочный (1–90 дней)' },
+  { value: 'onetime', label: '1️⃣ Единоразовый' },
 ];
+
+type InviteLinkExpiry = 'permanent' | 'timed' | 'onetime';
 
 function CreateGroupScreen() {
   const navigate = useNavigate();
@@ -92,10 +95,11 @@ function CreateGroupScreen() {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [selectedType, setSelectedType] = useState<GroupType>('private');
+  const [selectedType, setSelectedType] = useState<GroupType>('ordinary');
   const [requireRules, setRequireRules] = useState(false);
   const [historyOption, setHistoryOption] = useState('all');
-  const [linkExpiry, setLinkExpiry] = useState('forever');
+  const [linkExpiry, setLinkExpiry] = useState<InviteLinkExpiry>('permanent');
+  const [linkDurationDays, setLinkDurationDays] = useState(7);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -222,7 +226,9 @@ function CreateGroupScreen() {
       const groupData: any = {
         name: name.trim(),
         description: description.trim(),
-        type: selectedType === 'private' ? 'group' : selectedType === 'public' ? 'group' : 'channel',
+        // Все 4 типа MVP1 — чат type='group'; вид определяется groupType
+        // (ordinary/public/media/corporate), как ждёт сервер.
+        type: 'group',
         groupType: selectedType,
         avatarUrl,
         memberIds: Array.from(selectedContactIds),
@@ -230,7 +236,9 @@ function CreateGroupScreen() {
           requireRules,
           rules: rulesText.trim(),
           historyForNewMembers: historyOption,
+          // Решение 32.1: срок ссылки-приглашения при создании группы.
           inviteLinkExpiry: linkExpiry,
+          inviteLinkDurationDays: linkExpiry === 'timed' ? linkDurationDays : undefined,
         },
       };
 
@@ -258,7 +266,12 @@ function CreateGroupScreen() {
         updatedAt: Date.now(),
       });
 
-      navigate(`/group/${created.id}/settings`, { replace: true });
+      navigate(`/group/${created.id}/settings`, {
+        replace: true,
+        // Ответ 201 содержит inviteLink { code, url } (решение 32.1) —
+        // прокидываем его в экран настроек, навигация не меняется.
+        state: created.inviteLink ? { inviteLink: created.inviteLink } : undefined,
+      });
     } catch (err: any) {
       setError(err.message || 'Ошибка создания группы');
     } finally {
@@ -360,52 +373,42 @@ function CreateGroupScreen() {
           </div>
         </div>
 
-        {/* Тип группы */}
+        {/* Тип группы — выпадающий список (решение 8/1, тик. 1798026591) */}
         <div className="card mb-6">
-          <h3 className="text-lg font-semibold mb-4">Тип группы</h3>
+          <h3 className="text-lg font-semibold mb-4">Тип группы *</h3>
           <p className="text-sm text-muted mb-4">
             Выберите тип для вашей группы. Это определяет возможности и ограничения.
           </p>
 
-          <div className="group-type-list">
-            {GROUP_TYPES.map((type) => (
-              <div
-                key={type.id}
-                className={`group-type-item ${selectedType === type.id ? 'group-type-item--active' : ''}`}
-                onClick={() => setSelectedType(type.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && setSelectedType(type.id)}
-              >
-                <div className="group-type-item__header">
-                  <span className="group-type-item__icon">{type.icon}</span>
-                  <div className="group-type-item__info">
-                    <div className="group-type-item__title">
-                      {type.title}
-                      {type.badge && (
-                        <span className="chip chip--outline" style={{ marginLeft: '8px' }}>
-                          {type.badge}
-                        </span>
-                      )}
-                    </div>
-                    <div className="group-type-item__desc">{type.description}</div>
-                  </div>
-                  {selectedType === type.id && (
-                    <span className="chip chip--accent">✓ Выбрано</span>
-                  )}
-                </div>
-                <div className="group-type-item__details">
-                  <span className="text-sm text-muted">До {type.maxMembers} участников</span>
-                  <div className="flex gap-2 mt-2 flex-wrap">
-                    {type.features.map((f) => (
-                      <span key={f} className="text-xs text-secondary bg-surface px-2 py-1 rounded">
-                        {f}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="form-group">
+            <label className="form-label">Тип группы</label>
+            <select
+              className="form-input"
+              value={selectedType}
+              onChange={(e) => setSelectedType(e.target.value as GroupType)}
+            >
+              {GROUP_TYPES.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.icon} {type.title}
+                </option>
+              ))}
+            </select>
+            {/* Описание выбранного типа */}
+            <div className="text-sm text-muted mt-2">
+              {selectedGroupType.description} · до {selectedGroupType.maxMembers} участников
+              {selectedGroupType.badge && (
+                <span className="chip chip--outline" style={{ marginLeft: '8px' }}>
+                  {selectedGroupType.badge}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-2 mt-2 flex-wrap">
+              {selectedGroupType.features.map((f) => (
+                <span key={f} className="text-xs text-secondary bg-surface px-2 py-1 rounded">
+                  {f}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -443,12 +446,14 @@ function CreateGroupScreen() {
             </select>
           </div>
 
+          {/* Срок ссылки-приглашения (решение 32.1, тик. 1798026591):
+              permanent / timed (1–90 дней) / onetime */}
           <div className="form-group">
             <label className="form-label">Срок действия ссылки-приглашения</label>
             <select
               className="form-input"
               value={linkExpiry}
-              onChange={(e) => setLinkExpiry(e.target.value)}
+              onChange={(e) => setLinkExpiry(e.target.value as InviteLinkExpiry)}
             >
               {LINK_EXPIRY_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -457,6 +462,27 @@ function CreateGroupScreen() {
               ))}
             </select>
           </div>
+
+          {linkExpiry === 'timed' && (
+            <div className="form-group">
+              <label className="form-label">Срок, дней (1–90)</label>
+              <input
+                type="number"
+                className="form-input"
+                min={1}
+                max={90}
+                value={linkDurationDays}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isNaN(n)) return;
+                  setLinkDurationDays(Math.min(90, Math.max(1, Math.trunc(n))));
+                }}
+              />
+              <span className="text-xs text-muted">
+                Ссылка-приглашение будет действовать {linkDurationDays} дн.
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Правила группы — при включённом переключателе */}

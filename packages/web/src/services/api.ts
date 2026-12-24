@@ -445,6 +445,58 @@ export const api = {
       data: { maxUses, expiresAt, addToContacts },
     }),
 
+  // Invite links with TTL (owner decision 23.12.2026, ticket 1798026591, answer 6):
+  // 3 ttl types — permanent / timed (1–90 days) / onetime; slug-only links.
+  createInviteLinkV2: (
+    chatId: string,
+    opts?: { ttlType?: 'permanent' | 'timed' | 'onetime'; durationDays?: number; slug?: string; addToContacts?: boolean }
+  ) =>
+    request<any>(`/api/chats/${chatId}/invite`, {
+      method: 'POST',
+      data: {
+        ttlType: opts?.ttlType ?? 'permanent',
+        durationDays: opts?.durationDays,
+        slug: opts?.slug,
+        addToContacts: opts?.addToContacts ?? false,
+      },
+    }),
+
+  // Join requests (owner decision 23.12.2026, ticket 1798026591, answer 5).
+  createJoinRequest: (chatId: string, comment?: string) =>
+    request<any>(`/api/chats/${chatId}/join-request`, {
+      method: 'POST',
+      data: comment ? { comment } : {},
+    }),
+  listJoinRequests: (chatId: string) =>
+    request<any[]>(`/api/chats/${chatId}/join-requests`),
+  approveJoinRequest: (chatId: string, requestId: string) =>
+    request<any>(`/api/chats/${chatId}/join-requests/${requestId}/approve`, { method: 'POST' }),
+  rejectJoinRequest: (chatId: string, requestId: string, comment?: string) =>
+    request<any>(`/api/chats/${chatId}/join-requests/${requestId}/reject`, {
+      method: 'POST',
+      data: comment ? { comment } : {},
+    }),
+
+  // Group rules (owner decision 23.12.2026, ticket 1798026591, answer 14):
+  // max 5000 chars, acceptance is stored.
+  acceptRules: (chatId: string) =>
+    request<any>(`/api/chats/${chatId}/rules/accept`, { method: 'POST' }),
+  listRulesAcceptances: (chatId: string) =>
+    request<any[]>(`/api/chats/${chatId}/rules/acceptances`),
+
+  // Export/import (owner decision 23.12.2026, ticket 1798026591, answers 7 and 32.2):
+  // chat export json|csv|html|pdf (pdf via puppeteer), members export/import.
+  exportChatUrl: (chatId: string, format: 'json' | 'csv' | 'html' | 'pdf') =>
+    `${API_BASE}/api/chats/${chatId}/export?format=${format}`,
+  exportChatMembersUrl: (chatId: string, format: 'json' | 'csv') =>
+    `${API_BASE}/api/chats/${chatId}/export/members?format=${format}`,
+  importChatMembers: (chatId: string, data: { format: 'json' | 'csv'; data: unknown }) =>
+    request<any>(`/api/chats/${chatId}/import/members`, { method: 'POST', data }),
+
+  // Public group search (owner decision 23.12.2026, ticket 1798026591, answer 13).
+  getPublicGroups: (q?: string) =>
+    request<any[]>(`/api/v1/groups/public${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+
   leaveChat: (chatId: string) =>
     request<{ success: boolean }>(`/api/chats/${chatId}/leave`, {
       method: 'POST',

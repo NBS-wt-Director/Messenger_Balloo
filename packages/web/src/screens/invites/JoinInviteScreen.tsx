@@ -73,7 +73,14 @@ export default function JoinInviteScreen() {
     setJoining(true);
     setError('');
     try {
-      await api.acceptInviteByCode(code);
+      // Решение владельца 23.12.2026 (тик. 1798026591, ответ 5): при
+      // requiredApprove сервер сохраняет заявку и отвечает needsApproval —
+      // показываем сообщение вместо перехода в чат.
+      const res: any = await api.acceptInviteByCode(code);
+      if (res?.needsApproval) {
+        setError(res.message || 'Заявка на вступление отправлена. Ожидает одобрения администратора.');
+        return;
+      }
       navigate('/chat');
     } catch (err: any) {
       setError(err.message || 'Не удалось присоединиться');
@@ -169,7 +176,18 @@ export default function JoinInviteScreen() {
             )}
 
             {error && preview && (
-              <p style={{ color: 'var(--danger)', marginTop: '12px', textAlign: 'center' }}>{error}</p>
+              <div
+                className="card"
+                style={{
+                  marginTop: '12px',
+                  padding: '12px',
+                  textAlign: 'center',
+                  color: 'var(--accent)',
+                  borderColor: 'var(--accent)',
+                }}
+              >
+                {error}
+              </div>
             )}
           </div>
         ) : null}
