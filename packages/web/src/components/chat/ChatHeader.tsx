@@ -53,6 +53,8 @@ interface ChatHeaderProps {
   onViewAttachments?: () => void;
   /** Тик. 1796458062 B3: включить режим выделения сообщений для пересылки. */
   onSelectMessages?: () => void;
+  /** Тик. 1798055407: голосовые каналы группы (экран `/group/:chatId/voice`). */
+  onVoiceChannels?: () => void;
 }
 
 function getInitials(name: string): string {
@@ -92,6 +94,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onNameClick,
   onViewAttachments,
   onSelectMessages,
+  onVoiceChannels,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -145,6 +148,10 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     { label: '📎 Прикреплённые вложения', action: onViewAttachments },
     // Тик. 1796458062 B3: режим выделения — пересылка нескольких сообщений (Q5).
     { label: '☑️ Выделить сообщения', action: onSelectMessages },
+    // Тик. 1798055407: голосовые каналы — только в группе/канале.
+    ...(chat.type === 'group' || chat.type === 'channel'
+      ? [{ label: '🔊 Голосовые каналы', action: onVoiceChannels }]
+      : []),
     { label: chat.pinned ? '📌 Открепить чат' : '📌 Закрепить чат', action: onPin },
     { label: chat.muted ? '🔇 Включить уведомления' : '🔇 Заглушить', action: onMute },
     { label: '📦 В архив', action: onArchive },

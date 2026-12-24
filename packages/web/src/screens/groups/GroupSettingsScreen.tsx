@@ -19,6 +19,7 @@ type SettingsTab =
   | 'reactions'
   | 'templates'
   | 'media'
+  | 'voice'
   | 'corporate'
   | 'export'
   | 'danger';
@@ -77,6 +78,7 @@ const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
   { id: 'reactions', label: 'Реакции', icon: '😊' },
   { id: 'templates', label: 'Шаблоны', icon: '📝' },
   { id: 'media', label: 'СМИ', icon: '📰' },
+  { id: 'voice', label: 'Голосовые', icon: '🔊' },
   { id: 'corporate', label: 'Корпоративные', icon: '🏢' },
   { id: 'export', label: 'Экспорт/импорт', icon: '💾' },
   { id: 'danger', label: 'Удалить', icon: '🗑️' },
@@ -190,6 +192,14 @@ function GroupSettingsScreen() {
   const [localizationCountries, setLocalizationCountries] = useState<Record<string, boolean>>({});
   const [localizationSaving, setLocalizationSaving] = useState(false);
 
+  // Голосовые каналы (тик. 1798055407, макет group-settings Tab «Голосовые»).
+  const [voiceChannels, setVoiceChannels] = useState<any[]>([]);
+  const [voiceLoading, setVoiceLoading] = useState(false);
+  // Переименование: id канала + черновик названия.
+  const [voiceRenameId, setVoiceRenameId] = useState<string | null>(null);
+  const [voiceRenameValue, setVoiceRenameValue] = useState('');
+  const [voiceBusy, setVoiceBusy] = useState(false);
+
   const canManage = myRole === 'owner' || myRole === 'admin';
   // Шаблоны создают/правят owner/admin/moderator (тик. 1798055600, В-3 по аналогии).
   const canManageTemplates =
@@ -267,6 +277,56 @@ function GroupSettingsScreen() {
   useEffect(() => {
     if (activeTab === 'templates') void loadTemplates();
   }, [activeTab, loadTemplates]);
+
+  // Голосовые каналы (тик. 1798055407): список доступен участнику группы,
+  // переименование/удаление — owner/admin (В-3).
+  const loadVoiceChannels = useCallback(async () => {
+    if (!chatId) return;
+    setVoiceLoading(true);
+    try {
+      const list = await api.listVoiceChannels(chatId);
+      setVoiceChannels(Array.isArray(list) ? list : []);
+    } catch {
+      setVoiceChannels([]);
+    } finally {
+      setVoiceLoading(false);
+    }
+  }, [chatId]);
+
+  useEffect(() => {
+    if (activeTab === 'voice') void loadVoiceChannels();
+  }, [activeTab, loadVoiceChannels]);
+
+  const handleRenameVoiceChannel = useCallback(
+    async (channelId: string) => {
+      if (!chatId || !voiceRenameValue.trim()) return;
+      setVoiceBusy(true);
+      try {
+        await api.renameVoiceChannel(chatId, channelId, voiceRenameValue.trim());
+        setVoiceRenameId(null);
+        setVoiceRenameValue('');
+        await loadVoiceChannels();
+      } finally {
+        setVoiceBusy(false);
+      }
+    },
+    [chatId, voiceRenameValue, loadVoiceChannels]
+  );
+
+  const handleDeleteVoiceChannel = useCallback(
+    async (channelId: string) => {
+      if (!chatId) return;
+      if (!window.confirm('Удалить голосовой канал? Участники выйдут из него.')) return;
+      setVoiceBusy(true);
+      try {
+        await api.deleteVoiceChannel(chatId, channelId);
+        await loadVoiceChannels();
+      } finally {
+        setVoiceBusy(false);
+      }
+    },
+    [chatId, loadVoiceChannels]
+  );
 
   // PR-заявки СМИ (тик. 1798055800): список доступен управляющим группы.
   const loadPrRequests = useCallback(async () => {
@@ -1354,6 +1414,117 @@ function GroupSettingsScreen() {
                       </button>
                     )}
                   </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* --- Голосовые каналы (тик. 1798055407) --- */}
+        {activeTab === 'voice' && (
+          <div>
+            <div className="flex items-center justify-between mb-6">
+              <h1 className="text-2xl font-bold">Голосовые каналы</h1>
+              <button
+                className="btn btn--secondary btn--sm"
+                disabled
+                title="Создание дополнительных каналов — v2 (в MVP1 один канал «Общий»)"
+              >
+                ➕ Создать канал · v2
+              </button>
+            </div>
+
+            <p className="text-sm text-secondary mb-4">
+              Канал «Общий» — постоянная голосовая комната группы: заходят и
+              выходят в любой момент. Лимит — min(300, размер группы). Аудио-поток
+              подключается после поднятия медиастека (mediasoup + coturn).
+            </p>
+
+            {voiceLoading ? (
+              <div className="card text-center py-8 text-muted">Загрузка…</div>
+            ) : voiceChannels.length === 0 ? (
+              <div className="card">
+                <div className="text-center py-8 text-muted">
+                  <p className="text-lg mb-2">🔊</p>
+                  <p>Канал появится при первом входе в него из чата группы</p>
+                </div>
+              </div>
+            ) : (
+              voiceChannels.map((c: any) => (
+                <div key={c.id} className="card mb-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex-1">
+                      {voiceRenameId === c.id ? (
+                        <div className="flex gap-2 items-center">
+                          <input
+                            className="input"
+                            value={voiceRenameValue}
+                            maxLength={120}
+                            onChange={(e) => setVoiceRenameValue(e.target.value)}
+                            aria-label="Название канала"
+                          />
+                          <button
+                            className="btn btn--primary btn--sm"
+                            disabled={voiceBusy || !voiceRenameValue.trim()}
+                            onClick={() => void handleRenameVoiceChannel(c.id)}
+                          >
+                            Сохранить
+                          </button>
+                          <button
+                            className="btn btn--tertiary btn--sm"
+                            onClick={() => setVoiceRenameId(null)}
+                          >
+                            Отмена
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <strong>🔊 {c.name}</strong>
+                          {c.isDefault ? (
+                            <span className="chip chip--info" style={{ marginLeft: 8 }}>
+                              По умолчанию
+                            </span>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
+                    <span className="chip">
+                      👥 {c.activeCount}/{c.limit}
+                    </span>
+                  </div>
+
+                  <div className="flex gap-2 mt-2 items-center">
+                    <span className="text-xs text-muted">
+                      В канале: {(c.members ?? []).length}
+                    </span>
+                    {canManage && (
+                      <>
+                        <button
+                          className="btn btn--tertiary btn--sm"
+                          disabled={voiceBusy}
+                          onClick={() => {
+                            setVoiceRenameId(c.id);
+                            setVoiceRenameValue(c.name ?? '');
+                          }}
+                        >
+                          ✏️ Переименовать
+                        </button>
+                        <button
+                          className="btn btn--tertiary btn--sm"
+                          disabled={voiceBusy}
+                          onClick={() => void handleDeleteVoiceChannel(c.id)}
+                        >
+                          🗑️ Удалить
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {(c.members ?? []).length > 0 && (
+                    <div className="mt-2 text-xs text-muted">
+                      {(c.members ?? []).map((m: any) => m.displayName).join(', ')}
+                    </div>
+                  )}
                 </div>
               ))
             )}

@@ -193,6 +193,9 @@ model User {
   resolvedReports     Report[]         @relation("ReportResolver")
   bots                Bot[]            @relation("BotCreator")
   auditLogs           AuditLog[]
+  // Тик. 1798055407: присутствие в голосовых каналах (В-4 — запоминаем
+  // последний выбор микрофона пользователя).
+  voicePresence       VoicePresence[]
     messageReactions    MessageReaction[]
     attachmentResponses AttachmentResponse[]
   messageReadCounts   MessageReadCount[]
@@ -467,6 +470,8 @@ model Chat {
   // «Инагент»: отметки стран и заявки на локализацию (тик. 1798055900).
   localizations        ChatLocalization[]
   localizationRequests LocalizationRequest[]
+  // Голосовые каналы группы (тик. 1798055407).
+  voiceChannels        VoiceChannel[]
 
   @@index([createdAt])
   @@map("chats")
@@ -2456,4 +2461,51 @@ model LocalizationRequest {
 
   @@index([chatId, status])
   @@map("localization_requests")
+}
+
+// ============================================================
+// Голосовые каналы группы (тик. 1798055407, решения владельца 24.12.2026
+// РЕШЕНИЯ_ВЛАДЕЛЬЦА.md §33, В-1…В-5). Канал — постоянная «голосовая комната»
+// внутри группы: заходят/выходят в любой момент без инициатора. В MVP1 один
+// канал «Общий» на группу (создание дополнительных — v2, `position` уже есть).
+// Медиа-транспорт (mediasoup + coturn) поднимается отдельно (R3, тик.
+// 1797603502); здесь — сигнализация и состояние присутствия.
+// ============================================================
+
+model VoiceChannel {
+  id        String  @id @default(cuid()) @db.VarChar(25)
+  chatId    String
+  name      String  @db.VarChar(120)
+  position  Int     @default(0)
+  isDefault Boolean @default(false)
+  createdAt BigInt  @default(0)
+  updatedAt BigInt  @default(0)
+
+  chat     Chat            @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  presence VoicePresence[]
+
+  @@index([chatId])
+  @@map("voice_channels")
+}
+
+// Присутствие пользователя в канале. Строка не удаляется при выходе — в ней
+// хранится последний выбор микрофона (В-4) и флаг «трибуны» (В-5).
+model VoicePresence {
+  id        String  @id @default(cuid()) @db.VarChar(25)
+  channelId String
+  userId    String
+  // В-4: micMuted=true — микрофон выключен (первый вход всегда выключен).
+  micMuted  Boolean @default(true)
+  // В-5: закреплённый всегда получает subscription от SFU.
+  pinned    Boolean @default(false)
+  joinedAt  BigInt  @default(0)
+  // null — пользователь в канале; иначе — время выхода.
+  leftAt    BigInt?
+
+  channel VoiceChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, userId])
+  @@index([channelId, leftAt])
+  @@map("voice_presence")
 }

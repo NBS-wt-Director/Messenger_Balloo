@@ -68,7 +68,11 @@
 - [x] 11. Сервер: экспорт/импорт — `GET /:id/export?format=json|csv|html|pdf`, `GET /:id/export/members?format=json|csv`, `POST /:id/import/members` (JSON/CSV, роль по умолчанию `member`). PDF — через **puppeteer** (решение 32.2, 23.12.2026): по умолчанию доступен всем членам группы, настройкой `exportAccess='mods'` ограничивается owner/admin/moderator (модель `ChatSettings.exportAccess`, миграция `20261223130000_group_export_pdf`).
 - [~] 12. Сервер: шаблоны сообщений, корпоративные настройки (офисы/витрина/чаты), PR-заявки СМИ, «Инагент» — модели + API. **Разбито на 4 отдельных тикета (24.12.2026):** `1798055600-group-templates.md` — ✅ **выполнен 24.12.2026** (`tickets/Done/from_MVP0.5/2026-12-24/`), `1798055700-group-corporate-settings.md` — в работе, `1798055800-group-media-pr.md`, `1798055900-group-inagent-localization.md`.
 - [x] 13. Сервер: поиск публичных групп — `GET /api/v1/groups/public?q=` (в `/api/search` публичные группы уже участвуют); публичные группы в публичном профиле — `publicGroups` в `getPublicProfile`. Вкладка «Группы» в контактах (B-2) — **сделана 24.12.2026**: `MyGroupsPanel` фильтрует `groupType !== 'media'`, сервер `GET /api/chats` отдаёт `groupType`.
-- [~] 14. Голосовые чаты (MVP1) — тикет `1798055407-voice-channels-mvp1.md` создан 24.12.2026 (проект + вопросы владельцу В-1…В-5).
+- [x] 14. Голосовые чаты (MVP1) — выполнено тикетом `1798055407-voice-channels-mvp1.md`
+      (закрыт 24.12.2026, `tickets/Done/from_MVP0.5/2026-12-24/`): модели
+      `VoiceChannel`/`VoicePresence`, 11 маршрутов `/api/v1/groups/:id/voice-channels*`,
+      WS `voice.*`, экран `/group/:chatId/voice`, макеты, тесты. Медиа-транспорт
+      mediasoup — после шага владельца R3 (coturn).
 - [x] 15. Документация: `docs/01`, `02`, `03`, `04`, `14`, MD-макеты, `api_schema.md`, `data_schema.json` — приведены к решениям (см. «Проблемы и решения»).
 - [x] 16. Проверки: `tsc --noEmit` (server) exit 0; `jest --runInBand` — **81 suite / 1087 tests passed, 0 failed**; миграция `20261223120000_group_decisions` применена в тестовой БД.
 

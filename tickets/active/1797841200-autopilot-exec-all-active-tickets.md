@@ -155,6 +155,15 @@
   Осталась браузерная приёмка владельца (`СДЕЛАТЬ_ВЛАДЕЛЬЦУ.md`, P-1 п.15,
   формулировка обновлена на сетку 4×4). Перенесён в
   `Done/from_MVP0.5/2026-12-23/`.
+- [x] 1798055407 — **закрыт 24.12.2026**: голосовые каналы группы (MVP1) —
+  модели `VoiceChannel`/`VoicePresence` + миграция `20261224170000_voice_channels`,
+  11 маршрутов `/api/v1/groups/:id/voice-channels*`, WS `voice.channel.presence`/
+  `voice.mic_state`/`voice.pinned`/`voice.kicked`, экран `/group/:chatId/voice`
+  + пункт меню чата + вкладка «Голосовые» в настройках группы, макеты
+  `voice-channel.{md,html}` (mobile/desktop) + блок в `group-settings`.
+  Проверки: server tsc 0, web tsc 0, web build 0; jest 87 suites / 1114 tests,
+  vitest 101 files / 784 tests — 0 failed. Остаток: медиа-транспорт mediasoup
+  (после R3/coturn). Перенесён в `Done/from_MVP0.5/2026-12-24/`.
 - [x] 1797841180 — **закрыт 23.12.2026 (прогон 4, ✅ цель достигнута)**: деплой
   `0ee6291` доехал. Подтверждены на проде: `1797841100` (чанк
   `AdminLayout-CLmoLTG-.js` — «Обновить сессию» 1, `refresh-session` 1),

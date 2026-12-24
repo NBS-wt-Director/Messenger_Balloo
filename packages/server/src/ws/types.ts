@@ -598,6 +598,51 @@ export interface WsGroupLocalizationUpdated {
   timestamp: number;
 }
 
+/**
+ * Голосовые каналы группы (тик. 1798055407, решения владельца 24.12.2026 —
+ * РЕШЕНИЯ_ВЛАДЕЛЬЦА.md §33, В-1…В-5). События `voice.*`: присутствие в
+ * канале, состояние микрофона, «трибуна» (pin), выгон модератором.
+ */
+export interface WsVoiceChannelPresence {
+  type: 'voice.channel.presence';
+  chatId: string;
+  channelId: string;
+  userId: string;
+  displayName?: string;
+  micMuted?: boolean;
+  activeCount?: number;
+  timestamp: number;
+}
+
+export interface WsVoiceMicState {
+  type: 'voice.mic_state';
+  chatId: string;
+  channelId: string;
+  userId: string;
+  micMuted: boolean;
+  changedBy: string;
+  timestamp: number;
+}
+
+export interface WsVoicePinned {
+  type: 'voice.pinned';
+  chatId: string;
+  channelId: string;
+  userId: string;
+  pinned: boolean;
+  changedBy: string;
+  timestamp: number;
+}
+
+export interface WsVoiceKicked {
+  type: 'voice.kicked';
+  chatId: string;
+  channelId: string;
+  userId: string;
+  changedBy: string;
+  timestamp: number;
+}
+
 export interface WsConnected {
   type: 'connected';
   userId: string;
@@ -645,6 +690,10 @@ export type WsOutgoingMessage =
   | WsGroupChatAdminChanged
   | WsGroupPrRequestReceived
   | WsGroupLocalizationUpdated
+  | WsVoiceChannelPresence
+  | WsVoiceMicState
+  | WsVoicePinned
+  | WsVoiceKicked
   | WsError
   | WsPing
   | WsPong

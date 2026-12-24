@@ -14,6 +14,7 @@ import { usePresenceStore } from '@/store/presenceStore';
 import { useFooterTickerStore } from '@balloo/ui';
 import { attachCallSocket } from '@/services/callEngine';
 import { handleCallWsEvent } from '@/services/callSignaling';
+import { handleVoiceWsEvent } from '@/services/voiceChannelService';
 
 export function PresenceProvider({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuth().isAuthenticated;
@@ -86,6 +87,11 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
             // Тик. 1797603501: кадры звонков (call.*) — в callStore/callEngine.
             if (typeof data.type === 'string' && data.type.startsWith('call.')) {
               handleCallWsEvent(data);
+            }
+
+            // Тик. 1798055407: кадры голосовых каналов (voice.*).
+            if (typeof data.type === 'string' && data.type.startsWith('voice.')) {
+              handleVoiceWsEvent(data);
             }
 
             // Уведомление → морзе-тикер подвала (тик. 1795677854).

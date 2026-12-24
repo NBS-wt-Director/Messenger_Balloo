@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile — Голосовые каналы</title>
+  <link rel="stylesheet" href="../assets/common.css">
+  <style>
+    html { overflow-y: auto; height: auto; }
+    body { overflow-y: auto; height: auto; min-height: 100vh; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; padding: 40px 24px; gap: 16px; }
+    .phone-frame { width:360px; height:780px; background:var(--bg-secondary); border:3px solid var(--border-strong); border-radius:36px; overflow:hidden; position:relative; display:flex; flex-direction:column; box-shadow:var(--shadow-glass); flex-shrink:0; }
+    .phone-frame__notch { position:absolute; top:0; left:50%; transform:translateX(-50%); width:130px; height:26px; background:var(--bg-primary); border-bottom-left-radius:18px; border-bottom-right-radius:18px; z-index:10; }
+    .phone-frame__statusbar { height:30px; padding:4px 20px 0; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--text-secondary); background:var(--bg-secondary); }
+    .phone-frame__screen { flex:1; overflow:hidden; background:var(--bg-primary); display:flex; flex-direction:column; }
+    .phone-frame__home-bar { height:5px; width:120px; margin:0 auto 8px; background:var(--text-muted); border-radius:3px; }
+    .phone-tabbar { display:flex; height:52px; background:var(--bg-secondary); border-top:1px solid var(--border-color); }
+    .phone-tabbar__item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:10px; color:var(--text-secondary); cursor:pointer; transition:color 0.15s; }
+    .phone-tabbar__item:hover { color:var(--text-primary); }
+    .phone-tabbar__item--active { color:var(--accent); }
+    .phone-tabbar__icon { font-size:20px; line-height:1; }
+    .vc-note { width:360px; max-width:100%; padding:8px 12px; border:1px dashed var(--border-strong); border-radius:8px; font-size:11px; color:var(--text-secondary); background:var(--bg-secondary); }
+    .vc-channel-card { padding:12px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-secondary); display:flex; align-items:center; gap:10px; cursor:pointer; transition:border-color 0.15s; }
+    .vc-channel-card--active { border-color:var(--accent); background:rgba(45,184,77,0.08); }
+    .vc-channel-card__icon { font-size:20px; }
+    .vc-participant { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--border-color); }
+    .vc-participant:last-child { border-bottom:none; }
+    .vc-participant--speaking .avatar { box-shadow:0 0 0 2px var(--accent); }
+    .vc-speaking-label { font-size:10px; color:var(--accent); font-weight:700; }
+    .vc-mod-row { display:flex; gap:4px; flex-wrap:wrap; margin-top:4px; }
+    .vc-mod-btn { padding:3px 6px; font-size:10px; line-height:1.2; }
+    .vc-controls { display:flex; gap:8px; padding:10px 16px 12px; border-top:1px solid var(--border-color); background:var(--bg-secondary); }
+    .vc-mic-btn { flex:1; }
+    .vc-mic-btn--muted { background:var(--danger-bg); color:var(--danger); border-color:var(--danger); }
+  </style>
+</head>
+<body>
+
+<div class="phone-frame">
+  <div class="phone-frame__notch"></div>
+  <div class="phone-frame__statusbar"><span>9:41</span><span>📶 🔋</span></div>
+  <div class="phone-frame__screen">
+    <!-- TOPBAR (обязательный) -->
+    <div class="topbar">
+      <div class="topbar__logo">
+        <div class="topbar__logo-icon">B</div>
+        <span>Balloo</span>
+        <div class="topbar__dropdown">
+          <div class="topbar__dropdown-item" onclick="window.location.href='../balloo-su/chats.html'">💬 Balloo</div>
+          <div class="topbar__dropdown-divider"></div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../admin-balloo-su/index.html'">🛡️ Admin</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../command-balloo-su/index.html'">🏢 Command</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../features-balloo-su/index.html'">💡 Features</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../history-balloo-su/index.html'">📜 History</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../download-balloo-su/index.html'">⬇️ Download</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../docs-balloo-su/index.html'">📚 API Docs</div>
+          <div class="topbar__dropdown-divider"></div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../balloo-su/contacts.html'">👤 Контакты</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../balloo-su/search.html'">🔍 Поиск</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../balloo-su/archive.html'">📦 Архив</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../balloo-su/calls.html'">📞 Звонки</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../balloo-su/invites.html'">📨 Приглашения</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../balloo-su/bots.html'">🤖 О ботах</div>
+          <div class="topbar__dropdown-item" onclick="window.location.href='../balloo-su/about-balloo.html'">ℹ️ О Balloo</div>
+        </div>
+      </div>
+      <div class="topbar__title">Голосовые каналы</div>
+      <div class="topbar__right">
+        <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact" onclick="window.location.href='../balloo-su/profile.html'">
+          <div class="avatar__inner"><span>ИИ</span></div>
+        </div>
+        <span class="topbar__lang" data-lang-toggle>🇷🇺 RU</span>
+        <span class="topbar__theme" data-theme-toggle>🌙 Тёмная</span>
+      </div>
+    </div>
+
+    <!-- Контент: Голосовые каналы -->
+    <div style="flex:1;overflow-y:auto;">
+      <div style="padding:12px 16px 8px;">
+        <h1 style="font-size:18px;font-weight:800;color:var(--text-primary);">🔊 Голосовые каналы</h1>
+        <p style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Группа «Команда разработки» · лимит канала 234 (min(300, размер группы))</p>
+      </div>
+
+      <!-- Список каналов (в MVP1 — один «Общий») -->
+      <div style="padding:0 16px 8px;">
+        <div class="vc-channel-card vc-channel-card--active" onclick="showToast('Канал «Общий» — вы в канале','info')">
+          <span class="vc-channel-card__icon">🔊</span>
+          <div style="flex:1;">
+            <div style="font-size:14px;font-weight:700;color:var(--text-primary);">Общий</div>
+            <div style="font-size:11px;color:var(--text-secondary);" id="channel-count">4 участника · вы в канале</div>
+          </div>
+          <span class="chip chip--accent">в эфире</span>
+        </div>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:6px;">Дополнительные каналы — v2</div>
+      </div>
+
+      <!-- Активный канал: участники -->
+      <div style="padding:8px 16px 4px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+          <span style="font-size:13px;font-weight:700;color:var(--text-primary);">Участники канала</span>
+          <span class="text-xs text-muted" id="participants-count">4</span>
+        </div>
+
+        <!-- Список участников -->
+        <div id="participants-list">
+          <div class="vc-participant vc-participant--speaking">
+            <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact"><div class="avatar__inner"><span>ИВ</span></div></div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:700;color:var(--text-primary);display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                Иван Воронцов
+                <span class="chip chip--warning" title="Закреплён на трибуне">📌 на трибуне</span>
+              </div>
+              <div class="vc-speaking-label">🎤 говорит · всегда получает subscription от SFU</div>
+              <!-- Модерация: owner/admin/moderator -->
+              <div class="vc-mod-row">
+                <button class="btn btn--tertiary vc-mod-btn" onclick="muteUser('Иван Воронцов')" title="Выключить микрофон участнику">🔇 Микрофон</button>
+                <button class="btn btn--tertiary vc-mod-btn" onclick="unpinUser('Иван Воронцов')" title="Снять с трибуны">📌 Снять</button>
+                <button class="btn btn--danger vc-mod-btn" onclick="kickUser('Иван Воронцов')" title="Выгнать из канала">🚪 Выгнать</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="vc-participant">
+            <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-new"><div class="avatar__inner"><span>МА</span></div></div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Мария Андреева</div>
+              <div class="text-xs text-secondary">🎤 микрофон включён</div>
+              <div class="vc-mod-row">
+                <button class="btn btn--tertiary vc-mod-btn" onclick="muteUser('Мария Андреева')" title="Выключить микрофон участнику">🔇 Микрофон</button>
+                <button class="btn btn--tertiary vc-mod-btn" onclick="pinUser('Мария Андреева')" title="Поднять на трибуну">📌 На трибуну</button>
+                <button class="btn btn--danger vc-mod-btn" onclick="kickUser('Мария Андреева')" title="Выгнать из канала">🚪 Выгнать</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="vc-participant">
+            <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact"><div class="avatar__inner"><span>АК</span></div></div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Алексей Козлов</div>
+              <div class="text-xs text-muted">🔇 микрофон выключен</div>
+              <div class="vc-mod-row">
+                <button class="btn btn--tertiary vc-mod-btn" onclick="muteUser('Алексей Козлов')" title="Выключить микрофон участнику">🔇 Микрофон</button>
+                <button class="btn btn--tertiary vc-mod-btn" onclick="pinUser('Алексей Козлов')" title="Поднять на трибуну">📌 На трибуну</button>
+                <button class="btn btn--danger vc-mod-btn" onclick="kickUser('Алексей Козлов')" title="Выгнать из канала">🚪 Выгнать</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="vc-participant">
+            <div class="avatar avatar--sm avatar--bordered avatar--status-online avatar--ctx-contact"><div class="avatar__inner"><span>ИИ</span></div></div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Вы (Иван Иванов)</div>
+              <div class="text-xs text-secondary" id="my-mic-state">🔇 микрофон выключен (первый вход)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Пустое состояние -->
+        <div id="empty-state" style="display:none;padding:24px 8px;text-align:center;">
+          <div style="font-size:32px;">🔊</div>
+          <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-top:8px;">В канале пока никого</div>
+          <div class="text-xs text-muted" style="margin-top:4px;">Войдите первым — остальные увидят вас в списке участников</div>
+        </div>
+      </div>
+
+      <div style="padding:0 16px 8px;">
+        <div class="vc-note" style="width:auto;">ℹ️ Аудио-поток после поднятия медиастека (mediasoup + coturn). До этого доступна только сигнализация (presence).</div>
+      </div>
+    </div>
+
+    <!-- Нижняя панель управления -->
+    <div class="vc-controls">
+      <button class="btn btn--secondary vc-mic-btn vc-mic-btn--muted" id="mic-btn" onclick="toggleMic()" title="Микрофон">🔇 Микрофон выкл</button>
+      <button class="btn btn--danger" onclick="leaveChannel()" title="Отключиться">📞 Отключиться</button>
+    </div>
+
+    <!-- Tabbar -->
+    <div class="phone-tabbar">
+      <div class="phone-tabbar__item" onclick="window.location.href='chat.html'">
+        <span class="phone-tabbar__icon">💬</span>Чаты
+      </div>
+      <div class="phone-tabbar__item" onclick="window.location.href='contacts.html'">
+        <span class="phone-tabbar__icon">👥</span>Контакты
+      </div>
+      <div class="phone-tabbar__item" onclick="window.location.href='stories.html'">
+        <span class="phone-tabbar__icon">📷</span>Сторис
+      </div>
+      <div class="phone-tabbar__item phone-tabbar__item--active" onclick="window.location.href='calls-history.html'">
+        <span class="phone-tabbar__icon">📞</span>Звонки
+      </div>
+      <div class="phone-tabbar__item" onclick="window.location.href='settings.html'">
+        <span class="phone-tabbar__icon">⚙</span>Настройки
+      </div>
+    </div>
+  </div>
+  <div class="phone-frame__home-bar"></div>
+</div>
+
+<button class="btn btn--tertiary btn--sm" onclick="toggleEmptyState()" id="empty-toggle">Показать пустое состояние</button>
+
+<script src="../assets/common.js"></script>
+<script>
+// Local toast helper (common.js does not provide one)
+function showToast(message, type) {
+  let container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    container.style.cssText = 'position:fixed;top:70px;right:16px;z-index:600;display:flex;flex-direction:column;gap:8px;';
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement('div');
+  toast.className = 'toast toast--' + (type || 'info');
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+let micMuted = true; // В-4: при первом входе микрофон выключен
+function toggleMic() {
+  micMuted = !micMuted;
+  const btn = document.getElementById('mic-btn');
+  btn.classList.toggle('vc-mic-btn--muted', micMuted);
+  btn.textContent = micMuted ? '🔇 Микрофон выкл' : '🎤 Микрофон вкл';
+  document.getElementById('my-mic-state').textContent = micMuted
+    ? '🔇 микрофон выключен'
+    : '🎤 микрофон включён';
+  showToast(micMuted ? 'Микрофон выключен' : 'Микрофон включён', 'info');
+}
+function leaveChannel() {
+  showToast('Вы отключились от канала «Общий»', 'success');
+}
+function muteUser(name) {
+  showToast('Микрофон участника ' + name + ' выключен (модерация)', 'info');
+}
+function pinUser(name) {
+  showToast(name + ' — на трибуне (📌 pin)', 'success');
+}
+function unpinUser(name) {
+  showToast(name + ' — снят с трибуны', 'info');
+}
+function kickUser(name) {
+  showToast(name + ' выгнан из канала (🚪 kick)', 'error');
+}
+function toggleEmptyState() {
+  const list = document.getElementById('participants-list');
+  const empty = document.getElementById('empty-state');
+  const toggle = document.getElementById('empty-toggle');
+  const isHidden = empty.style.display === 'none';
+  empty.style.display = isHidden ? 'block' : 'none';
+  list.style.display = isHidden ? 'none' : 'block';
+  toggle.textContent = isHidden ? 'Показать список участников' : 'Показать пустое состояние';
+  document.getElementById('participants-count').textContent = isHidden ? '0' : '4';
+  document.getElementById('channel-count').textContent = isHidden
+    ? '0 участников · канал пуст'
+    : '4 участника · вы в канале';
+}
+</script>
+</body>
+</html>

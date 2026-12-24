@@ -59,6 +59,19 @@ import {
   getLocalizations,
   putLocalizations,
 } from '../controllers/localizationController';
+import {
+  listVoiceChannelsCtrl,
+  createVoiceChannelCtrl,
+  renameVoiceChannelCtrl,
+  deleteVoiceChannelCtrl,
+  joinVoiceChannelCtrl,
+  leaveVoiceChannelCtrl,
+  micVoiceChannelCtrl,
+  muteVoiceUserCtrl,
+  pinVoiceUserCtrl,
+  unpinVoiceUserCtrl,
+  kickVoiceUserCtrl,
+} from '../controllers/voiceChannelController';
 
 const prisma = new PrismaClient();
 const router = Router() as import('express').Router;
@@ -199,6 +212,19 @@ router.post('/:id/templates', authRequired, createTemplate);
 router.patch('/:id/templates/:templateId', authRequired, updateTemplate);
 router.delete('/:id/templates/:templateId', authRequired, deleteTemplate);
 router.post('/:id/templates/:templateId/use', authRequired, useTemplate);
+
+// Голосовые каналы группы (тик. 1798055407, решения владельца §33 В-1…В-5).
+router.get('/:id/voice-channels', authRequired, listVoiceChannelsCtrl);
+router.post('/:id/voice-channels', authRequired, createVoiceChannelCtrl);
+router.patch('/:id/voice-channels/:channelId', authRequired, renameVoiceChannelCtrl);
+router.delete('/:id/voice-channels/:channelId', authRequired, deleteVoiceChannelCtrl);
+router.post('/:id/voice-channels/:channelId/join', authRequired, joinVoiceChannelCtrl);
+router.post('/:id/voice-channels/:channelId/leave', authRequired, leaveVoiceChannelCtrl);
+router.post('/:id/voice-channels/:channelId/mic', authRequired, micVoiceChannelCtrl);
+router.post('/:id/voice-channels/:channelId/mute/:userId', authRequired, muteVoiceUserCtrl);
+router.post('/:id/voice-channels/:channelId/pin/:userId', authRequired, pinVoiceUserCtrl);
+router.delete('/:id/voice-channels/:channelId/pin/:userId', authRequired, unpinVoiceUserCtrl);
+router.post('/:id/voice-channels/:channelId/kick/:userId', authRequired, kickVoiceUserCtrl);
 
 // Вложения, экспорт/импорт.
 router.get('/:id/attachments', authRequired, getChatAttachments);

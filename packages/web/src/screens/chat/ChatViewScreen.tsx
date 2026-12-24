@@ -990,6 +990,8 @@ export const ChatViewScreen: React.FC = () => {
               onNameClick={() => setShowInfo((v) => !v)}
               // Требование 2: скрепка в меню чата = вложения этого чата.
               onViewAttachments={() => navigate(`/chats/${activeChat.id}/attachments`)}
+              // Тик. 1798055407: голосовые каналы группы (MVP1).
+              onVoiceChannels={() => navigate(`/group/${activeChat.id}/voice`)}
               onSelectMessages={() => {
                 setSelectMode(true);
                 setSelectedIds(new Set());

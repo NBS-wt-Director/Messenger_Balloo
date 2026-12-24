@@ -530,6 +530,50 @@ export const api = {
   useTemplate: (chatId: string, templateId: string) =>
     request<any>(`/api/v1/groups/${chatId}/templates/${templateId}/use`, { method: 'POST' }),
 
+  // Voice channels (owner decision 24.12.2026 §33 В-1…В-5; ticket 1798055407):
+  // list/join/leave/mic + moderation (mute/pin/kick) and channel management
+  // (rename/delete — owner/admin; create is 501 in MVP1).
+  listVoiceChannels: (chatId: string) =>
+    request<any[]>(`/api/v1/groups/${chatId}/voice-channels`),
+  createVoiceChannel: (chatId: string, data: { name: string }) =>
+    request<any>(`/api/v1/groups/${chatId}/voice-channels`, { method: 'POST', data }),
+  renameVoiceChannel: (chatId: string, channelId: string, name: string) =>
+    request<any>(`/api/v1/groups/${chatId}/voice-channels/${channelId}`, {
+      method: 'PATCH',
+      data: { name },
+    }),
+  deleteVoiceChannel: (chatId: string, channelId: string) =>
+    request<any>(`/api/v1/groups/${chatId}/voice-channels/${channelId}`, { method: 'DELETE' }),
+  joinVoiceChannel: (chatId: string, channelId: string) =>
+    request<any>(`/api/v1/groups/${chatId}/voice-channels/${channelId}/join`, { method: 'POST' }),
+  leaveVoiceChannel: (chatId: string, channelId: string) =>
+    request<any>(`/api/v1/groups/${chatId}/voice-channels/${channelId}/leave`, { method: 'POST' }),
+  setVoiceMic: (chatId: string, channelId: string, micMuted: boolean) =>
+    request<any>(`/api/v1/groups/${chatId}/voice-channels/${channelId}/mic`, {
+      method: 'POST',
+      data: { micMuted },
+    }),
+  muteVoiceUser: (chatId: string, channelId: string, userId: string, micMuted = true) =>
+    request<any>(
+      `/api/v1/groups/${chatId}/voice-channels/${channelId}/mute/${encodeURIComponent(userId)}`,
+      { method: 'POST', data: { micMuted } }
+    ),
+  pinVoiceUser: (chatId: string, channelId: string, userId: string) =>
+    request<any>(
+      `/api/v1/groups/${chatId}/voice-channels/${channelId}/pin/${encodeURIComponent(userId)}`,
+      { method: 'POST' }
+    ),
+  unpinVoiceUser: (chatId: string, channelId: string, userId: string) =>
+    request<any>(
+      `/api/v1/groups/${chatId}/voice-channels/${channelId}/pin/${encodeURIComponent(userId)}`,
+      { method: 'DELETE' }
+    ),
+  kickVoiceUser: (chatId: string, channelId: string, userId: string) =>
+    request<any>(
+      `/api/v1/groups/${chatId}/voice-channels/${channelId}/kick/${encodeURIComponent(userId)}`,
+      { method: 'POST' }
+    ),
+
   // Corporate settings (owner decision 23.12.2026 §31 п.9; ticket 1798055700):
   // offices/schedule, showcase, client/employee chat admins, advertising.
   listOffices: (chatId: string) =>

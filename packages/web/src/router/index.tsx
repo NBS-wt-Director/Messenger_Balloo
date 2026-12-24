@@ -24,6 +24,7 @@ const ResetPasswordScreen = lazy(() => import('@/screens/auth/ResetPasswordScree
 const OnboardingScreen = lazy(() => import('@/screens/onboarding/OnboardingScreen'));
 const ActiveCallScreen = lazy(() => import('@/screens/active-call/ActiveCallScreen'));
 const GroupCallScreen = lazy(() => import('@/screens/group-call/GroupCallScreen'));
+const VoiceChannelsScreen = lazy(() => import('@/screens/voice/VoiceChannelsScreen'));
 const InvitesScreen = lazy(() => import('@/screens/invites/InvitesScreen'));
 const JoinInviteScreen = lazy(() => import('@/screens/invites/JoinInviteScreen'));
 const BotsScreen = lazy(() => import('@/screens/bots/BotsScreen'));
@@ -604,6 +605,11 @@ export const router = createHashRouter([
       {
         path: 'group/:chatId/settings',
         element: <GroupSettingsScreen />,
+      },
+      {
+        // Голосовые каналы группы (тик. 1798055407).
+        path: 'group/:chatId/voice',
+        element: <VoiceChannelsScreen />,
       },
       {
         path: 'channel/create',

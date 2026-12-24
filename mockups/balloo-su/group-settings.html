@@ -33,8 +33,9 @@
       <div class="list__item" onclick="switchGroupTab(3)">💬 Шаблоны</div>
       <div class="list__item" onclick="switchGroupTab(4)">📰 СМИ</div>
       <div class="list__item" onclick="switchGroupTab(5)">🏢 Корпоративные</div>
-      <div class="list__item" onclick="switchGroupTab(6)">📤 Экспорт</div>
-      <div class="list__item" onclick="switchGroupTab(7)">🗑 Удалить</div>
+      <div class="list__item" onclick="switchGroupTab(6)">🔊 Голосовые</div>
+      <div class="list__item" onclick="switchGroupTab(7)">📤 Экспорт</div>
+      <div class="list__item" onclick="switchGroupTab(8)">🗑 Удалить</div>
     </div>
   </div>
   <div class="content overflow-y-auto"><div class="page-container">
@@ -460,8 +461,58 @@
       </div>
     </div>
 
-    <!-- Tab 6: Экспорт/Импорт -->
+    <!-- Tab 6: Голосовые каналы (MVP1, тик. 1798055407) -->
     <div class="tab-panel" style="display:none;" id="group-tab-6">
+      <div class="card mb-4">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="card__title mb-0">🔊 Голосовые каналы</h3>
+          <span class="chip chip--info">MVP1</span>
+        </div>
+        <div class="text-sm text-secondary mb-4">Постоянные голосовые комнаты внутри группы. В MVP1 у группы один канал — «Общий». Лимит участников канала — <strong>min(300, размер группы)</strong> (234 для этой группы).</div>
+
+        <!-- Список каналов -->
+        <div class="card mb-4" style="background:var(--bg-tertiary);">
+          <div class="flex items-center gap-3 mb-3">
+            <span style="font-size:20px;">🔊</span>
+            <div class="flex-1">
+              <div class="text-sm font-bold" style="color:var(--text-primary);">Общий</div>
+              <div class="text-xs text-muted">Канал по умолчанию · 4 участника в эфире · position: 0</div>
+            </div>
+            <span class="chip chip--accent">В эфире</span>
+            <!-- Переименование/удаление — только owner/admin (В-3) -->
+            <div class="flex gap-1">
+              <button class="btn btn--tertiary btn--sm" onclick="renameVoiceChannel('Общий')" title="Переименовать (owner/admin)">✏️ Переименовать</button>
+              <button class="btn btn--danger btn--sm" onclick="deleteVoiceChannel('Общий')" title="Удалить (owner/admin)">🗑 Удалить</button>
+            </div>
+          </div>
+          <div class="text-xs text-muted">Создание и удаление каналов — владелец и админ группы. Модерация в канале (выключить микрофон, трибуна, выгнать) — владелец, админ и модератор.</div>
+        </div>
+
+        <!-- Создание дополнительных каналов — v2 -->
+        <div class="flex items-center justify-between p-3 rounded mb-2" style="border:1px dashed var(--border-strong);opacity:0.7;">
+          <div>
+            <button class="btn btn--secondary btn--sm" disabled title="Доступно в v2">➕ Создать канал</button>
+            <div class="text-xs text-muted" style="margin-top:4px;">Создание дополнительных каналов — v2</div>
+          </div>
+          <span class="chip chip--warning">v2</span>
+        </div>
+        <div class="text-xs text-muted">API: <code>POST /api/v1/groups/:id/voice-channels</code> в MVP1 возвращает 501 (создание — v2). Микрофон при входе — последний выбор пользователя (первый вход — выключен). «Трибуна» (pin) — закреплённый всегда получает subscription от SFU. Аудио-поток — после поднятия медиастека (mediasoup + coturn); до этого только сигнализация.</div>
+      </div>
+
+      <div class="card">
+        <h3 class="card__title mb-4">👥 Участники канала «Общий»</h3>
+        <div class="list__item" style="border:none;">
+          <span class="flex-1">Иван Воронцов <span class="chip chip--warning" style="margin-left:4px;">📌 на трибуне</span></span>
+          <span class="chip chip--accent">🎤 говорит</span>
+        </div>
+        <div class="list__item" style="border:none;"><span class="flex-1">Мария Андреева</span><span class="chip chip--accent">🎤 микрофон вкл</span></div>
+        <div class="list__item" style="border:none;"><span class="flex-1">Алексей Козлов</span><span class="chip">🔇 микрофон выкл</span></div>
+        <div class="list__item" style="border:none;"><span class="flex-1">Вы (Иван Иванов)</span><span class="chip">🔇 микрофон выкл</span></div>
+      </div>
+    </div>
+
+    <!-- Tab 7: Экспорт/Импорт -->
+    <div class="tab-panel" style="display:none;" id="group-tab-7">
       <div class="card mb-4">
         <h3 class="card__title mb-4">📤 Экспорт данных</h3>
         <div class="form-group mb-4"><label class="form-label">Формат экспорта</label>
@@ -485,8 +536,8 @@
       </div>
     </div>
 
-    <!-- Tab 7: Удалить группу -->
-    <div class="tab-panel" style="display:none;" id="group-tab-7">
+    <!-- Tab 8: Удалить группу -->
+    <div class="tab-panel" style="display:none;" id="group-tab-8">
       <div class="card delete-zone">
         <h3 class="card__title mb-4" style="color:var(--danger);">🗑 Удалить группу</h3>
         <div class="text-sm text-secondary mb-4">Это действие необратимо! Все сообщения, файлы и настройки будут удалены.</div>
@@ -523,7 +574,7 @@ function switchGroupTab(index) {
     p.style.display = (i === index) ? 'block' : 'none';
   });
   document.querySelectorAll('.sidebar .list__item').forEach((item, i) => {
-    if (i < 8) item.classList.toggle('list__item--active', i === index);
+    if (i < 9) item.classList.toggle('list__item--active', i === index);
   });
 }
 
@@ -541,6 +592,33 @@ function filterByRole(role) {
 
 function kickMember(name) {
   openModal('modal-kick-confirm');
+}
+
+// Local toast helper (common.js does not provide one)
+function showToast(message, type) {
+  let container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    container.style.cssText = 'position:fixed;top:70px;right:16px;z-index:600;display:flex;flex-direction:column;gap:8px;';
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement('div');
+  toast.className = 'toast toast--' + (type || 'info');
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+function renameVoiceChannel(name) {
+  // In real app: PATCH /api/v1/groups/:id/voice-channels/:chId (owner/admin)
+  showToast('Переименование канала «' + name + '» (owner/admin)', 'info');
+}
+
+function deleteVoiceChannel(name) {
+  // In real app: DELETE /api/v1/groups/:id/voice-channels/:chId (owner/admin)
+  showToast('Удаление канала «' + name + '» (owner/admin)', 'error');
 }
 
 function setDefaultRole(role) {
