@@ -514,6 +514,67 @@ export const api = {
   useTemplate: (chatId: string, templateId: string) =>
     request<any>(`/api/v1/groups/${chatId}/templates/${templateId}/use`, { method: 'POST' }),
 
+  // Corporate settings (owner decision 23.12.2026 §31 п.9; ticket 1798055700):
+  // offices/schedule, showcase, client/employee chat admins, advertising.
+  listOffices: (chatId: string) =>
+    request<any[]>(`/api/v1/groups/${chatId}/offices`),
+  createOffice: (
+    chatId: string,
+    data: {
+      name: string;
+      address: string;
+      scheduleWeekdays?: string;
+      scheduleWeekend?: string;
+    }
+  ) => request<any>(`/api/v1/groups/${chatId}/offices`, { method: 'POST', data }),
+  updateOffice: (
+    chatId: string,
+    officeId: string,
+    data: {
+      name?: string;
+      address?: string;
+      scheduleWeekdays?: string;
+      scheduleWeekend?: string;
+    }
+  ) =>
+    request<any>(`/api/v1/groups/${chatId}/offices/${officeId}`, { method: 'PATCH', data }),
+  deleteOffice: (chatId: string, officeId: string) =>
+    request<any>(`/api/v1/groups/${chatId}/offices/${officeId}`, { method: 'DELETE' }),
+
+  listShowcase: (chatId: string) =>
+    request<any[]>(`/api/v1/groups/${chatId}/showcase`),
+  createShowcaseItem: (
+    chatId: string,
+    data: { title: string; type?: 'product' | 'service'; description?: string; fileUrl?: string; isActive?: boolean }
+  ) => request<any>(`/api/v1/groups/${chatId}/showcase`, { method: 'POST', data }),
+  updateShowcaseItem: (
+    chatId: string,
+    itemId: string,
+    data: { title?: string; type?: 'product' | 'service'; description?: string; fileUrl?: string; isActive?: boolean }
+  ) => request<any>(`/api/v1/groups/${chatId}/showcase/${itemId}`, { method: 'PATCH', data }),
+  deleteShowcaseItem: (chatId: string, itemId: string) =>
+    request<any>(`/api/v1/groups/${chatId}/showcase/${itemId}`, { method: 'DELETE' }),
+
+  listAdditionalChats: (chatId: string) =>
+    request<any[]>(`/api/v1/groups/${chatId}/additional-chats`),
+  setClientChatAdmin: (
+    chatId: string,
+    data: { targetChatId: string; adminUserId: string; action?: 'add' | 'remove' }
+  ) =>
+    request<any>(`/api/v1/groups/${chatId}/client-chat-admins`, { method: 'PATCH', data }),
+  setEmployeeChatAdmin: (
+    chatId: string,
+    data: { targetChatId: string; adminUserId: string; action?: 'add' | 'remove' }
+  ) =>
+    request<any>(`/api/v1/groups/${chatId}/employee-chat-admins`, { method: 'PATCH', data }),
+
+  listAdvertising: (chatId: string) =>
+    request<any[]>(`/api/v1/groups/${chatId}/advertising`),
+  createAdvertisingOrder: (
+    chatId: string,
+    data: { advertiserContact: string; message: string }
+  ) => request<any>(`/api/v1/groups/${chatId}/advertising`, { method: 'POST', data }),
+
   leaveChat: (chatId: string) =>
     request<{ success: boolean }>(`/api/chats/${chatId}/leave`, {
       method: 'POST',

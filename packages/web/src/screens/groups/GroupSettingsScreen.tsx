@@ -123,6 +123,35 @@ function GroupSettingsScreen() {
   const [importData, setImportData] = useState('');
   const [importBusy, setImportBusy] = useState(false);
 
+  // Корпоративные настройки (тик. 1798055700, решение владельца §31 п.9).
+  const [offices, setOffices] = useState<any[]>([]);
+  const [showcase, setShowcase] = useState<any[]>([]);
+  const [chatAdmins, setChatAdmins] = useState<any[]>([]);
+  const [advertisingOrders, setAdvertisingOrders] = useState<any[]>([]);
+  const [corporateLoading, setCorporateLoading] = useState(false);
+  const [officeForm, setOfficeForm] = useState<{
+    id: string | null;
+    name: string;
+    address: string;
+    scheduleWeekdays: string;
+    scheduleWeekend: string;
+  } | null>(null);
+  const [showcaseForm, setShowcaseForm] = useState<{
+    title: string;
+    type: 'product' | 'service';
+    description: string;
+  } | null>(null);
+  const [advertisingForm, setAdvertisingForm] = useState<{
+    advertiserContact: string;
+    message: string;
+  } | null>(null);
+  const [chatAdminForm, setChatAdminForm] = useState<{
+    kind: 'client' | 'employee';
+    targetChatId: string;
+    adminUserId: string;
+  } | null>(null);
+  const [myGroupsForAdmin, setMyGroupsForAdmin] = useState<any[]>([]);
+
   // Шаблоны сообщений (тик. 1798055600, решение владельца §31 п.9).
   const [templates, setTemplates] = useState<any[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
@@ -212,6 +241,168 @@ function GroupSettingsScreen() {
   useEffect(() => {
     if (activeTab === 'templates') void loadTemplates();
   }, [activeTab, loadTemplates]);
+
+  // Корпоративные настройки (тик. 1798055700): списки офисов/витрины/чатов/рекламы.
+  const loadCorporate = useCallback(async () => {
+    if (!chatId) return;
+    setCorporateLoading(true);
+    try {
+      const [o, s, c, a] = await Promise.all([
+        api.listOffices(chatId).catch(() => []),
+        api.listShowcase(chatId).catch(() => []),
+        api.listAdditionalChats(chatId).catch(() => []),
+        api.listAdvertising(chatId).catch(() => []),
+      ]);
+      setOffices(Array.isArray(o) ? o : []);
+      setShowcase(Array.isArray(s) ? s : []);
+      setChatAdmins(Array.isArray(c) ? c : []);
+      setAdvertisingOrders(Array.isArray(a) ? a : []);
+    } finally {
+      setCorporateLoading(false);
+    }
+  }, [chatId]);
+
+  useEffect(() => {
+    if (activeTab === 'corporate') void loadCorporate();
+  }, [activeTab, loadCorporate]);
+
+  // Мои группы — для выбора целевого чата при назначении админа.
+  useEffect(() => {
+    if (activeTab !== 'corporate') return;
+    void api
+      .getChats()
+      .then((res: any) => {
+        const list = res?.chats ?? (Array.isArray(res) ? res : []);
+        setMyGroupsForAdmin(list.filter((c: any) => c.type === 'group' && c.id !== chatId));
+      })
+      .catch(() => setMyGroupsForAdmin([]));
+  }, [activeTab, chatId]);
+
+  const handleSaveOffice = async () => {
+    if (!officeForm || !chatId) return;
+    try {
+      if (officeForm.id) {
+        await api.updateOffice(chatId, officeForm.id, {
+          name: officeForm.name,
+          address: officeForm.address,
+          scheduleWeekdays: officeForm.scheduleWeekdays,
+          scheduleWeekend: officeForm.scheduleWeekend,
+        });
+      } else {
+        await api.createOffice(chatId, {
+          name: officeForm.name,
+          address: officeForm.address,
+          scheduleWeekdays: officeForm.scheduleWeekdays || undefined,
+          scheduleWeekend: officeForm.scheduleWeekend || undefined,
+        });
+      }
+      setOfficeForm(null);
+      await loadCorporate();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка сохранения офиса');
+    }
+  };
+
+  const handleDeleteOffice = async (officeId: string) => {
+    if (!chatId) return;
+    if (!confirm('Удалить офис?')) return;
+    try {
+      await api.deleteOffice(chatId, officeId);
+      await loadCorporate();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка удаления офиса');
+    }
+  };
+
+  const handleSaveShowcase = async () => {
+    if (!showcaseForm || !chatId) return;
+    try {
+      await api.createShowcaseItem(chatId, {
+        title: showcaseForm.title,
+        type: showcaseForm.type,
+        description: showcaseForm.description || undefined,
+      });
+      setShowcaseForm(null);
+      await loadCorporate();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка сохранения позиции витрины');
+    }
+  };
+
+  const handleToggleShowcase = async (item: any) => {
+    if (!chatId) return;
+    try {
+      await api.updateShowcaseItem(chatId, item.id, { isActive: !item.isActive });
+      await loadCorporate();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка обновления витрины');
+    }
+  };
+
+  const handleDeleteShowcase = async (itemId: string) => {
+    if (!chatId) return;
+    if (!confirm('Удалить позицию витрины?')) return;
+    try {
+      await api.deleteShowcaseItem(chatId, itemId);
+      await loadCorporate();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка удаления позиции витрины');
+    }
+  };
+
+  const handleSaveChatAdmin = async () => {
+    if (!chatAdminForm || !chatId) return;
+    if (!chatAdminForm.targetChatId || !chatAdminForm.adminUserId) return;
+    try {
+      const data = {
+        targetChatId: chatAdminForm.targetChatId,
+        adminUserId: chatAdminForm.adminUserId,
+        action: 'add' as const,
+      };
+      if (chatAdminForm.kind === 'client') {
+        await api.setClientChatAdmin(chatId, data);
+      } else {
+        await api.setEmployeeChatAdmin(chatId, data);
+      }
+      setChatAdminForm(null);
+      await loadCorporate();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка назначения админа');
+    }
+  };
+
+  const handleRemoveChatAdmin = async (row: any) => {
+    if (!chatId) return;
+    try {
+      const data = {
+        targetChatId: row.targetChatId,
+        adminUserId: row.adminUserId,
+        action: 'remove' as const,
+      };
+      if (row.kind === 'client') {
+        await api.setClientChatAdmin(chatId, data);
+      } else {
+        await api.setEmployeeChatAdmin(chatId, data);
+      }
+      await loadCorporate();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка снятия админа');
+    }
+  };
+
+  const handleSaveAdvertising = async () => {
+    if (!advertisingForm || !chatId) return;
+    try {
+      await api.createAdvertisingOrder(chatId, {
+        advertiserContact: advertisingForm.advertiserContact,
+        message: advertisingForm.message,
+      });
+      setAdvertisingForm(null);
+      await loadCorporate();
+    } catch (err: any) {
+      alert(err.message || 'Ошибка заказа рекламы');
+    }
+  };
 
   const handleSaveTemplate = async () => {
     if (!templateForm || !chatId) return;
@@ -1102,76 +1293,205 @@ function GroupSettingsScreen() {
           </div>
         )}
 
-        {/* --- Corporate --- */}
+        {/* --- Corporate (тик. 1798055700) --- */}
         {activeTab === 'corporate' && (
           <div>
             <h1 className="text-2xl font-bold mb-6">Корпоративные настройки</h1>
 
-            <div className="card mb-6">
-              <h3 className="text-lg font-semibold mb-4">Витрина</h3>
-              <p className="text-sm text-muted mb-4">
-                Показывайте товары и услуги вашей корпорации
-              </p>
-              {/* MVP3 (тик. 1796458062 G4): окно-заглушка вместо мёртвой кнопки */}
-              <button
-                className="btn btn--secondary btn--sm mb-4"
-                onClick={() => setShowMvp3(true)}
-              >
-                🏪 Открыть витрину
-              </button>
-            </div>
+            {corporateLoading && <div className="card text-center py-4 text-muted mb-4">Загрузка…</div>}
 
+            {/* Офисы и расписание */}
             <div className="card mb-6">
-              <h3 className="text-lg font-semibold mb-4">Расписание офисов</h3>
-              <p className="text-sm text-muted mb-4">
-                Добавьте адреса и часы работы ваших офисов
-              </p>
-              <button
-                className="btn btn--secondary btn--sm mb-4"
-                onClick={() => setShowMvp3(true)}
-              >
-                📍 Добавить офис
-              </button>
-            </div>
-
-            <div className="card mb-6">
-              <h3 className="text-lg font-semibold mb-4">Чаты</h3>
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-semibold">Чат клиентов</div>
-                    <div className="text-xs text-muted">Для поддержки клиентов</div>
-                  </div>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">📍 Адреса и расписание</h3>
+                {canManageTemplates && (
                   <button
                     className="btn btn--secondary btn--sm"
-                    onClick={() => setShowMvp3(true)}
+                    onClick={() =>
+                      setOfficeForm({
+                        id: null,
+                        name: '',
+                        address: '',
+                        scheduleWeekdays: '',
+                        scheduleWeekend: '',
+                      })
+                    }
                   >
-                    ⚙️ Настроить
+                    ➕ Добавить адрес
                   </button>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-semibold">Чат сотрудников</div>
-                    <div className="text-xs text-muted">Внутренний чат для сотрудников</div>
-                  </div>
-                  <button
-                    className="btn btn--secondary btn--sm"
-                    onClick={() => setShowMvp3(true)}
-                  >
-                    ⚙️ Настроить
-                  </button>
-                </div>
+                )}
               </div>
+              {offices.length === 0 ? (
+                <p className="text-sm text-muted">Офисы пока не добавлены</p>
+              ) : (
+                offices.map((o) => (
+                  <div key={o.id} className="card mb-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <strong>{o.name}</strong> — {o.address}
+                        <div className="text-xs text-muted">
+                          Пн–Пт: {o.scheduleWeekdays || '—'} · Сб–Вс: {o.scheduleWeekend || '—'}
+                        </div>
+                      </div>
+                      {canManageTemplates && (
+                        <div className="flex gap-1">
+                          <button
+                            className="btn btn--tertiary btn--sm"
+                            title="Редактировать"
+                            onClick={() =>
+                              setOfficeForm({
+                                id: o.id,
+                                name: o.name,
+                                address: o.address,
+                                scheduleWeekdays: o.scheduleWeekdays ?? '',
+                                scheduleWeekend: o.scheduleWeekend ?? '',
+                              })
+                            }
+                          >
+                            ✎
+                          </button>
+                          <button
+                            className="btn btn--danger btn--sm"
+                            title="Удалить"
+                            onClick={() => void handleDeleteOffice(o.id)}
+                          >
+                            🗑
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
 
-            <div className="card" style={{ opacity: 0.6 }}>
-              <h3 className="text-lg font-semibold mb-4">Реклама</h3>
-              <p className="text-sm text-muted">
-                Настройка рекламных кампаний — v2
-                <span className="chip chip--outline" style={{ marginLeft: '8px' }}>
-                  в разработке
-                </span>
-              </p>
+            {/* Витрина */}
+            <div className="card mb-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">🏪 Витрина</h3>
+                {canManageTemplates && (
+                  <button
+                    className="btn btn--primary btn--sm"
+                    onClick={() =>
+                      setShowcaseForm({ title: '', type: 'product', description: '' })
+                    }
+                  >
+                    ➕ Добавить товар
+                  </button>
+                )}
+              </div>
+              {showcase.length === 0 ? (
+                <p className="text-sm text-muted">Позиции витрины пока не добавлены</p>
+              ) : (
+                showcase.map((s) => (
+                  <div key={s.id} className="card mb-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <strong>{s.title}</strong>
+                        <span className="chip chip--info" style={{ marginLeft: 8 }}>
+                          {s.type === 'service' ? 'Услуга' : 'Товар'}
+                        </span>
+                        {s.description && (
+                          <div className="text-xs text-muted">{s.description}</div>
+                        )}
+                      </div>
+                      {canManageTemplates && (
+                        <div className="flex gap-1 items-center">
+                          <span className={`chip ${s.isActive ? 'chip--accent' : 'chip--outline'}`}>
+                            {s.isActive ? 'Активен' : 'Скрыт'}
+                          </span>
+                          <button
+                            className="btn btn--tertiary btn--sm"
+                            onClick={() => void handleToggleShowcase(s)}
+                          >
+                            {s.isActive ? 'Скрыть' : 'Показать'}
+                          </button>
+                          <button
+                            className="btn btn--danger btn--sm"
+                            onClick={() => void handleDeleteShowcase(s.id)}
+                          >
+                            🗑
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Чаты клиентов/сотрудников */}
+            <div className="card mb-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">💬 Чаты</h3>
+                {canManageTemplates && (
+                  <button
+                    className="btn btn--secondary btn--sm"
+                    onClick={() =>
+                      setChatAdminForm({
+                        kind: 'client',
+                        targetChatId: '',
+                        adminUserId: '',
+                      })
+                    }
+                  >
+                    ⚙️ Настроить
+                  </button>
+                )}
+              </div>
+              {chatAdmins.length === 0 ? (
+                <p className="text-sm text-muted">Админы чатов пока не назначены</p>
+              ) : (
+                chatAdmins.map((row) => (
+                  <div key={row.id} className="flex items-center justify-between mb-2">
+                    <div>
+                      <span className="chip chip--info" style={{ marginRight: 8 }}>
+                        {row.kind === 'employee' ? 'Сотрудники' : 'Клиенты'}
+                      </span>
+                      <strong>{row.targetChat?.name || row.targetChatId}</strong>
+                      <span className="text-sm text-muted"> — {row.adminUser?.displayName || row.adminUser?.username}</span>
+                    </div>
+                    {canManageTemplates && (
+                      <button
+                        className="btn btn--danger btn--sm"
+                        onClick={() => void handleRemoveChatAdmin(row)}
+                      >
+                        🗑
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Реклама */}
+            <div className="card">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">📣 Реклама</h3>
+                {canManage && (
+                  <button
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => setAdvertisingForm({ advertiserContact: '', message: '' })}
+                  >
+                    ➕ Заказать рекламу
+                  </button>
+                )}
+              </div>
+              {advertisingOrders.length === 0 ? (
+                <p className="text-sm text-muted">Заказов рекламы пока нет</p>
+              ) : (
+                advertisingOrders.map((a) => (
+                  <div key={a.id} className="card mb-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <strong>{a.advertiserContact}</strong>
+                        <div className="text-xs text-muted">{a.message}</div>
+                      </div>
+                      <span className="chip chip--outline">{a.status}</span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}
@@ -1307,6 +1627,274 @@ function GroupSettingsScreen() {
           >
             Понятно
           </button>
+        </div>
+      </div>
+    )}
+
+    {/* Модалки корпоративных настроек (тик. 1798055700, макет group-settings Tab 5) */}
+    {officeForm && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Адрес офиса"
+        onClick={() => setOfficeForm(null)}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 16,
+        }}
+      >
+        <div
+          className="card"
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: 460, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
+        >
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>
+            {officeForm.id ? '✏️ Редактировать офис' : '📍 Добавить адрес офиса'}
+          </h3>
+          <div className="form-group">
+            <label className="form-label">Название</label>
+            <input
+              className="form-input"
+              value={officeForm.name}
+              onChange={(e) => setOfficeForm({ ...officeForm, name: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Адрес</label>
+            <input
+              className="form-input"
+              value={officeForm.address}
+              onChange={(e) => setOfficeForm({ ...officeForm, address: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Расписание Пн–Пт</label>
+            <input
+              className="form-input"
+              placeholder="09:00-18:00"
+              value={officeForm.scheduleWeekdays}
+              onChange={(e) => setOfficeForm({ ...officeForm, scheduleWeekdays: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Расписание Сб–Вс</label>
+            <input
+              className="form-input"
+              placeholder="выходной"
+              value={officeForm.scheduleWeekend}
+              onChange={(e) => setOfficeForm({ ...officeForm, scheduleWeekend: e.target.value })}
+            />
+          </div>
+          <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn btn--tertiary" onClick={() => setOfficeForm(null)}>
+              Отмена
+            </button>
+            <button
+              className="btn btn--primary"
+              disabled={!officeForm.name.trim() || !officeForm.address.trim()}
+              onClick={handleSaveOffice}
+            >
+              {officeForm.id ? 'Сохранить' : 'Добавить'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {showcaseForm && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Товар или услуга витрины"
+        onClick={() => setShowcaseForm(null)}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 16,
+        }}
+      >
+        <div
+          className="card"
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: 460, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
+        >
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>🛒 Добавить товар / услугу</h3>
+          <div className="form-group">
+            <label className="form-label">Название</label>
+            <input
+              className="form-input"
+              value={showcaseForm.title}
+              onChange={(e) => setShowcaseForm({ ...showcaseForm, title: e.target.value })}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Тип</label>
+            <select
+              className="form-input"
+              value={showcaseForm.type}
+              onChange={(e) =>
+                setShowcaseForm({ ...showcaseForm, type: e.target.value as 'product' | 'service' })
+              }
+            >
+              <option value="product">Товар</option>
+              <option value="service">Услуга</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Описание</label>
+            <textarea
+              className="form-input form-input--textarea"
+              rows={3}
+              value={showcaseForm.description}
+              onChange={(e) => setShowcaseForm({ ...showcaseForm, description: e.target.value })}
+            />
+          </div>
+          <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn btn--tertiary" onClick={() => setShowcaseForm(null)}>
+              Отмена
+            </button>
+            <button
+              className="btn btn--primary"
+              disabled={!showcaseForm.title.trim()}
+              onClick={handleSaveShowcase}
+            >
+              Добавить
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {chatAdminForm && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Назначение админа чата"
+        onClick={() => setChatAdminForm(null)}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 16,
+        }}
+      >
+        <div
+          className="card"
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: 460, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
+        >
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>💬 Назначить админа чата</h3>
+          <div className="form-group">
+            <label className="form-label">Тип чата</label>
+            <select
+              className="form-input"
+              value={chatAdminForm.kind}
+              onChange={(e) =>
+                setChatAdminForm({ ...chatAdminForm, kind: e.target.value as 'client' | 'employee' })
+              }
+            >
+              <option value="client">Чат клиентов</option>
+              <option value="employee">Чат сотрудников</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Целевой чат</label>
+            <select
+              className="form-input"
+              value={chatAdminForm.targetChatId}
+              onChange={(e) => setChatAdminForm({ ...chatAdminForm, targetChatId: e.target.value })}
+            >
+              <option value="">— выберите группу —</option>
+              {myGroupsForAdmin.map((g: any) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Админ (участник этой группы)</label>
+            <select
+              className="form-input"
+              value={chatAdminForm.adminUserId}
+              onChange={(e) => setChatAdminForm({ ...chatAdminForm, adminUserId: e.target.value })}
+            >
+              <option value="">— выберите участника —</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.user.displayName || m.user.username}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn btn--tertiary" onClick={() => setChatAdminForm(null)}>
+              Отмена
+            </button>
+            <button
+              className="btn btn--primary"
+              disabled={!chatAdminForm.targetChatId || !chatAdminForm.adminUserId}
+              onClick={handleSaveChatAdmin}
+            >
+              Назначить
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {advertisingForm && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Заказ рекламы"
+        onClick={() => setAdvertisingForm(null)}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: 16,
+        }}
+      >
+        <div
+          className="card"
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: 460, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
+        >
+          <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>📣 Заказать рекламу</h3>
+          <div className="form-group">
+            <label className="form-label">Контакт рекламодателя</label>
+            <input
+              className="form-input"
+              placeholder="email или телефон"
+              value={advertisingForm.advertiserContact}
+              onChange={(e) =>
+                setAdvertisingForm({ ...advertisingForm, advertiserContact: e.target.value })
+              }
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Сообщение</label>
+            <textarea
+              className="form-input form-input--textarea"
+              rows={4}
+              value={advertisingForm.message}
+              onChange={(e) => setAdvertisingForm({ ...advertisingForm, message: e.target.value })}
+            />
+          </div>
+          <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn btn--tertiary" onClick={() => setAdvertisingForm(null)}>
+              Отмена
+            </button>
+            <button
+              className="btn btn--primary"
+              disabled={
+                !advertisingForm.advertiserContact.trim() || !advertisingForm.message.trim()
+              }
+              onClick={handleSaveAdvertising}
+            >
+              Отправить заказ
+            </button>
+          </div>
         </div>
       </div>
     )}

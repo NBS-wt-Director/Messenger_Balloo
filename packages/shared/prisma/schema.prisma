@@ -155,6 +155,7 @@ model User {
   warningsReceived   UserWarning[] @relation("UserWarningUser")
   chatJoinRequests   ChatJoinRequest[]
   chatRulesAcceptances ChatRulesAcceptance[]
+  corporateChatAdmins CorporateChatAdmin[]
   userChats          UserChat[]
   messages           Message[]    @relation("MessageSender")
   inviteLinks        InviteLink[]
@@ -453,6 +454,12 @@ model Chat {
   rulesAcceptances ChatRulesAcceptance[]
   // Шаблоны сообщений группы (тик. 1798055600).
   templates      ChatTemplate[]
+  // Корпоративные настройки группы (тик. 1798055700).
+  offices        CorporateOffice[]
+  showcaseItems  CorporateShowcaseItem[]
+  chatAdminsOf   CorporateChatAdmin[]
+  chatAdminLinks CorporateChatAdmin[]         @relation("CorporateTargetChat")
+  advertising    AdvertisingOrder[]
 
   @@index([createdAt])
   @@map("chats")
@@ -2037,6 +2044,83 @@ model ChatTemplate {
   @@index([chatId])
   @@index([chatId, category])
   @@map("chat_templates")
+}
+
+// ============================================================
+// Корпоративные настройки группы (решение владельца 23.12.2026, ответ 9;
+// тик. 1798055700). Макет-источник: mockups/balloo-su/group-settings.html,
+// Tab 5 «Корпоративные» (офисы/витрина/чаты/реклама).
+// ============================================================
+
+// Адрес офиса + расписание работы (Пн–Пт / Сб–Вс).
+model CorporateOffice {
+  id                String  @id @default(cuid()) @db.VarChar(25)
+  chatId            String
+  name              String  @db.VarChar(120)
+  address           String  @db.VarChar(255)
+  scheduleWeekdays  String? @db.VarChar(40) // напр. "09:00-18:00"
+  scheduleWeekend   String? @db.VarChar(40) // напр. "выходной"
+  position          Int     @default(0)
+  createdAt         BigInt  @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, position])
+  @@map("corporate_offices")
+}
+
+// Позиция витрины (товар или услуга).
+model CorporateShowcaseItem {
+  id          String  @id @default(cuid()) @db.VarChar(25)
+  chatId      String
+  title       String  @db.VarChar(120)
+  description String? @db.Text
+  // product | service
+  type        String  @default("product") @db.VarChar(20)
+  fileUrl     String? @db.VarChar(500)
+  isActive    Boolean @default(true)
+  position    Int     @default(0)
+  createdAt   BigInt  @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, position])
+  @@map("corporate_showcase_items")
+}
+
+// Назначение админов целевых чатов (чат клиентов / чат сотрудников).
+model CorporateChatAdmin {
+  id           String  @id @default(cuid()) @db.VarChar(25)
+  chatId       String
+  targetChatId String
+  // client | employee
+  kind         String  @default("client") @db.VarChar(20)
+  adminUserId  String
+  createdAt    BigInt  @default(0)
+
+  chat        Chat  @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  targetChat  Chat  @relation("CorporateTargetChat", fields: [targetChatId], references: [id], onDelete: Cascade)
+  adminUser   User  @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, targetChatId, adminUserId])
+  @@index([chatId, kind])
+  @@map("corporate_chat_admins")
+}
+
+// Заказ рекламы в группе (заказчик → платформа).
+model AdvertisingOrder {
+  id                String  @id @default(cuid()) @db.VarChar(25)
+  chatId            String
+  advertiserContact String  @db.VarChar(255)
+  message           String  @db.Text
+  // pending | accepted | rejected
+  status            String  @default("pending") @db.VarChar(20)
+  createdAt         BigInt  @default(0)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, status])
+  @@map("advertising_orders")
 }
 
 // ============================================================

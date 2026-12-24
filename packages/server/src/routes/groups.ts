@@ -35,6 +35,21 @@ import {
   deleteTemplate,
   useTemplate,
 } from '../controllers/chatController';
+import {
+  getOffices,
+  postOffice,
+  patchOffice,
+  removeOffice,
+  getShowcase,
+  postShowcaseItem,
+  patchShowcaseItem,
+  removeShowcaseItem,
+  getAdditionalChats,
+  patchClientChatAdmins,
+  patchEmployeeChatAdmins,
+  postAdvertising,
+  getAdvertising,
+} from '../controllers/corporateController';
 
 const prisma = new PrismaClient();
 const router = Router() as import('express').Router;
@@ -133,6 +148,30 @@ router.post('/:id/join-requests/:requestId/reject', authRequired, rejectJoinRequ
 // Правила и факт ознакомления (ответ 14).
 router.post('/:id/rules/accept', authRequired, acceptRules);
 router.get('/:id/rules/acceptances', authRequired, listRulesAcceptances);
+
+// Корпоративные настройки (тик. 1798055700): офисы/расписание, витрина,
+// чаты клиентов и сотрудников, заказ рекламы.
+router.get('/:id/offices', authRequired, getOffices);
+router.post('/:id/offices', authRequired, postOffice);
+router.patch('/:id/offices/:officeId', authRequired, patchOffice);
+router.delete('/:id/offices/:officeId', authRequired, removeOffice);
+
+// Алиасы из MD-макета group-settings: /schedule = те же офисы.
+router.get('/:id/schedule', authRequired, getOffices);
+router.post('/:id/schedule', authRequired, postOffice);
+router.delete('/:id/schedule/:officeId', authRequired, removeOffice);
+
+router.get('/:id/showcase', authRequired, getShowcase);
+router.post('/:id/showcase', authRequired, postShowcaseItem);
+router.patch('/:id/showcase/:itemId', authRequired, patchShowcaseItem);
+router.delete('/:id/showcase/:itemId', authRequired, removeShowcaseItem);
+
+router.get('/:id/additional-chats', authRequired, getAdditionalChats);
+router.patch('/:id/client-chat-admins', authRequired, patchClientChatAdmins);
+router.patch('/:id/employee-chat-admins', authRequired, patchEmployeeChatAdmins);
+
+router.post('/:id/advertising', authRequired, postAdvertising);
+router.get('/:id/advertising', authRequired, getAdvertising);
 
 // Шаблоны сообщений группы (тик. 1798055600).
 router.get('/:id/templates', authRequired, listTemplates);
