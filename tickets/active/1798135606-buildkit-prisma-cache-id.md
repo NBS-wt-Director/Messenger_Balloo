@@ -27,7 +27,11 @@ during finalize: failed to stat active key during commit: snapshot ... does not 
 
 ## Подзадачи
 
-- [x] 1. Переименован cache id в `docker/Dockerfile.server` (4 места) и
-      `docker/Dockerfile.web` (2 места).
-- [ ] 2. Пересборка `server` на проде (`F1`) — владелец.
-- [ ] 3. Пересборка web (`F2`) и батч `G`.
+- [x] 1. Переименован cache id в `docker/Dockerfile.server` и `docker/Dockerfile.web`
+      (коммит `93b350d`) — не помогло: snapshot-иды остались те же.
+- [x] 2. Убран `--mount=type=cache,id=prisma-engines-v2` с инструкций
+      `RUN prisma generate` (builder + prod в `Dockerfile.server`, `Dockerfile.web`),
+      коммит `da8dec0` — меняет digest слоя, битый снапшот не переиспользуется.
+      Изолированный buildx (`docker-container`) не сработал: pull образа завис.
+- [ ] 3. Пересборка `server` на проде (`F1`) — владелец.
+- [ ] 4. Пересборка web (`F2`) и батч `G`.
