@@ -241,6 +241,7 @@ PATCH /api/chats/:id/mute
 PATCH /api/chats/:id/settings
 PATCH /api/chats/:id/templates/:templateId
 PATCH /api/devices/:id
+PATCH /api/invites/:id
 PATCH /api/onboarding/me
 PATCH /api/users/contact-groups/:id
 PATCH /api/users/me/onboarding
