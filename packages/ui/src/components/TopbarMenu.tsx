@@ -73,7 +73,13 @@ export function TopbarMenu({ items = DEFAULT_TOPBAR_ITEMS, onNavigate }: TopbarM
       onClick={() => setIsOpen((v) => !v)}
       title={t('menu.balloo' as TranslationKey)}
     >
-      <div className="topbar__logo-icon">B</div>
+      <div className="topbar__logo-icon">
+        <img
+          src="/assets/logos/product-logo.png"
+          alt="Balloo"
+          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+        />
+      </div>
       <span>Balloo</span>
 
       {/* Дропдаун: показывается по hover (CSS) или по клику (мобильные) */}

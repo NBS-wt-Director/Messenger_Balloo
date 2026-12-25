@@ -124,7 +124,11 @@ export function Sidebar() {
           }}
           onClick={() => handleNavClick('/chat')}
         >
-          <span style={{ fontSize: '20px', flexShrink: 0 }}>🎈</span>
+          <img
+            src="/assets/logos/product-logo.png"
+            alt="Balloo"
+            style={{ width: 24, height: 24, objectFit: 'contain', flexShrink: 0 }}
+          />
           {!isSidebarOpen || <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Balloo</span>}
         </div>
 
