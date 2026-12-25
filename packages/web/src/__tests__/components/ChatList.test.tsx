@@ -158,4 +158,25 @@ describe('ChatList (P34: редизайн по mockups/balloo-su/chats.html)', (
     fireEvent.click(screen.getByText('Alice'));
     expect(onChatSelect).toHaveBeenCalledWith('chat1');
   });
+
+  // Тик. 1798208484 (п.5): закреплённый чат визуально отличается.
+  it('помечает закреплённый чат классом list__item--pinned', () => {
+    const { container } = renderChatList();
+    const pinned = container.querySelector('.list__item--pinned');
+    expect(pinned).not.toBeNull();
+    expect(pinned?.textContent).toContain('Group Chat');
+  });
+
+  it('показывает разделители «Закреплённые» / «Остальные», если есть закреплённые', () => {
+    renderChatList();
+    expect(screen.getByText('Закреплённые')).toBeInTheDocument();
+    expect(screen.getByText('Остальные')).toBeInTheDocument();
+  });
+
+  it('не показывает разделители, если закреплённых чатов нет', () => {
+    useChatStore.setState({ chats: mockChats.map((c) => ({ ...c, pinned: false })) });
+    renderChatList();
+    expect(screen.queryByText('Закреплённые')).not.toBeInTheDocument();
+    expect(screen.queryByText('Остальные')).not.toBeInTheDocument();
+  });
 });

@@ -15,12 +15,16 @@
     84% 100%, 16% 100%,
     0% 84%, 0% 16%
   );
+  /* Тик. 1798208484: затемнение закреплённого чата (по умолчанию — для
+     светлых тем; тёмные темы переопределяют ниже). */
+  --pinned-shade: rgba(15, 23, 32, 0.16);
 }
 
 /* --- Dark Theme (default) --- */
 /* Чистый чёрный фон, высокий контраст текста */
 [data-theme='dark'] {
   --story-gradient: linear-gradient(135deg, #2db84d, #3b9eff, #a855f7, #2db84d);
+  --pinned-shade: rgba(255, 255, 255, 0.10);
   --bg-primary: #000000;
   --bg-secondary: #0a0d11;
   --bg-tertiary: #14191f;
@@ -160,6 +164,7 @@
    концепция, флаг-градиент и малахитовые пузыри сохранены. */
 [data-theme='russian'] {
   --story-gradient: linear-gradient(135deg, #ffffff, #0039a6, #d52b1e, #d4af37, #ffffff);
+  --pinned-shade: rgba(255, 255, 255, 0.10);
   --bg-primary: #1c2130;
   --bg-secondary: #242b3b;
   --bg-tertiary: #2e374a;

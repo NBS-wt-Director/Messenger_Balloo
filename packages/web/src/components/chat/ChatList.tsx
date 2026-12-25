@@ -174,17 +174,36 @@ export function ChatList({ onChatSelect }: ChatListProps) {
             {searchQuery ? 'Чаты не найдены' : 'Нет чатов'}
           </div>
         ) : (
-          filteredChats.map((chat) => (
-            <ChatItem
-              key={chat.id}
-              chat={chat}
-              active={chat.id === activeChatId}
-              onClick={() => {
-                setActiveChat(chat.id);
-                onChatSelect?.(chat.id);
-              }}
-            />
-          ))
+          (() => {
+            const pinnedChats = filteredChats.filter((c) => c.pinned);
+            const otherChats = filteredChats.filter((c) => !c.pinned);
+            const renderItem = (chat: UserChat) => (
+              <ChatItem
+                key={chat.id}
+                chat={chat}
+                active={chat.id === activeChatId}
+                onClick={() => {
+                  setActiveChat(chat.id);
+                  onChatSelect?.(chat.id);
+                }}
+              />
+            );
+            // Тик. 1798208484 (п.4): разделители «Закреплённые» / «Остальные»
+            // рисуются только когда есть хотя бы один закреплённый чат.
+            if (pinnedChats.length === 0) return otherChats.map(renderItem);
+            return (
+              <>
+                <div className="list__section-title">Закреплённые</div>
+                {pinnedChats.map(renderItem)}
+                {otherChats.length > 0 && (
+                  <>
+                    <div className="list__section-title">Остальные</div>
+                    {otherChats.map(renderItem)}
+                  </>
+                )}
+              </>
+            );
+          })()
         )}
       </div>
     </div>

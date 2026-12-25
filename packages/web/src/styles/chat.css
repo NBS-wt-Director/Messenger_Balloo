@@ -358,11 +358,34 @@
 }
 
 .list__item:hover {
-  background: var(--bg-hover);
+  background-color: var(--bg-hover);
 }
 
 .list__item--active {
-  background: var(--bg-active);
+  background-color: var(--bg-active);
+}
+
+/* Тик. 1798208484 (п.5): закреплённый чат визуально отличается градиентным
+   затемнением к правому верхнему углу. background-image не сбрасывается
+   hover/active (они меняют только background-color). */
+.list__item--pinned {
+  background-image: radial-gradient(
+    circle at top right,
+    var(--pinned-shade, rgba(0, 0, 0, 0.18)),
+    transparent 60%
+  );
+}
+
+/* Разделитель секций списка чатов (тик. 1798208484, п.4): рисуется только
+   когда есть закреплённые чаты. */
+.list__section-title {
+  padding: 8px 16px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .list__item-body {

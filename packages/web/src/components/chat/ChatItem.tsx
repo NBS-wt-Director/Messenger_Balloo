@@ -121,8 +121,9 @@ export const ChatItem = React.memo<ChatItemProps>(({ chat, active = false, onCli
 
   return (
     <div
-      className={`list__item${active ? ' list__item--active' : ''}`}
+      className={`list__item${active ? ' list__item--active' : ''}${chat.pinned ? ' list__item--pinned' : ''}`}
       onClick={onClick}
+      title={chat.pinned ? 'Закреплённый чат' : undefined}
     >
       {/* Аватар-октагон с двойной рамкой (контекст + статус) */}
       <div className={`avatar avatar--md avatar--bordered ${statusClass} ${avatarCtx}`}>
