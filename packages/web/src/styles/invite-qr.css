@@ -1,0 +1,220 @@
+/* invite-qr.css — модалка приглашений с QR (тик. 1798208484).
+   Стиль рубленый: прямые углы 90° — никаких border-radius. */
+
+.iq-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.iq-modal {
+  width: 860px;
+  max-width: 100%;
+  max-height: 92vh;
+  overflow: auto;
+  background: var(--bg-secondary, #14191f);
+  color: var(--text-primary, #e6ecff);
+  border: 1px solid var(--border-color, #2a3441);
+  border-radius: 0;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.iq-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-color, #2a3441);
+}
+
+.iq-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.iq-close {
+  background: transparent;
+  border: 1px solid var(--border-color, #2a3441);
+  border-radius: 0;
+  color: inherit;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.iq-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color, #2a3441);
+}
+
+.iq-tab {
+  flex: 1;
+  padding: 10px 14px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border-color, #2a3441);
+  border-radius: 0;
+  color: var(--text-secondary, #9fb3c8);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.iq-tab:last-child {
+  border-right: none;
+}
+
+.iq-tab--active {
+  background: var(--accent, #2db84d);
+  color: #000;
+}
+
+.iq-body {
+  padding: 16px 18px 18px;
+}
+
+.iq-field {
+  margin-bottom: 14px;
+}
+
+.iq-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.iq-muted {
+  font-weight: 400;
+  color: var(--text-muted, #7f93a8);
+}
+
+.iq-groups {
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color, #2a3441);
+  padding: 4px 0;
+}
+
+.iq-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.iq-textarea,
+.iq-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--bg-primary, #0a0d11);
+  color: inherit;
+  border: 1px solid var(--border-color, #2a3441);
+  border-radius: 0;
+  padding: 8px 10px;
+  font: inherit;
+}
+
+.iq-textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.iq-row {
+  display: flex;
+  gap: 8px;
+}
+
+.iq-row--wrap {
+  flex-wrap: wrap;
+}
+
+.iq-btn {
+  padding: 9px 14px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--border-color, #2a3441);
+  border-radius: 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.iq-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.iq-btn--sm {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.iq-btn--primary {
+  background: var(--accent, #2db84d);
+  border-color: var(--accent, #2db84d);
+  color: #000;
+}
+
+.iq-hint {
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--text-muted, #7f93a8);
+}
+
+.iq-error {
+  margin: 8px 0;
+  color: var(--danger, #ef4444);
+  font-size: 13px;
+}
+
+.iq-qr-tab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.iq-preview-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  background: var(--bg-primary, #0a0d11);
+  border: 1px solid var(--border-color, #2a3441);
+  padding: 8px;
+}
+
+.iq-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.iq-placeholder {
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted, #7f93a8);
+}
+
+.iq-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .iq-qr-tab {
+    grid-template-columns: 1fr;
+  }
+}

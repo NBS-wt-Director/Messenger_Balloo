@@ -25,6 +25,7 @@ import { TextNoteModal } from '@/components/chat/TextNoteModal';
 import { FileViewer } from '@/components/chat/FileViewer';
 import { ForwardModal } from '@/components/chat/ForwardModal';
 import { ChatHeader } from '@/components/chat/ChatHeader';
+import InviteQrModal from '@/components/invite/InviteQrModal';
 import {
   ChatInfoPanel,
   MEMBERS_PAGE,
@@ -176,6 +177,32 @@ export const ChatViewScreen: React.FC = () => {
    */
   const [myChatRole, setMyChatRole] = useState<string | null>(null);
   const currentUserId = useAuthStore((s: any) => s.user?.id ?? null);
+
+  // ── Тик. 1798208484 (п.6): модалка приглашений с QR (меню чата «📨 Пригласить»)
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  /** Группы, где я owner/admin (только они доступны для выбора в модалке). */
+  const [invitableGroups, setInvitableGroups] = useState<
+    { id: string; name?: string; type?: string; avatarUrl?: string | null }[]
+  >([]);
+
+  const loadInvitableGroups = useCallback(async () => {
+    try {
+      const data: any = await api.getChats();
+      const list: any[] = Array.isArray(data) ? data : data?.chats ?? [];
+      setInvitableGroups(
+        list
+          .filter(
+            (c) =>
+              (c.type === 'group' || c.type === 'channel') &&
+              ['owner', 'admin'].includes(c.role ?? '') &&
+              c.id !== chatId
+          )
+          .map((c) => ({ id: c.id, name: c.name, type: c.type, avatarUrl: c.avatarUrl ?? null }))
+      );
+    } catch {
+      setInvitableGroups([]);
+    }
+  }, [chatId]);
 
   // ── Тик. 1796379696 S3: данные правой панели (требования 1 и 4) ──────────
   // Участники подгружаются при ОТКРЫТИИ панели, а не вместе с чатом: панель
@@ -1001,6 +1028,11 @@ export const ChatViewScreen: React.FC = () => {
               onViewAttachments={() => navigate(`/chats/${activeChat.id}/attachments`)}
               // Тик. 1798055407: голосовые каналы группы (MVP1).
               onVoiceChannels={() => navigate(`/group/${activeChat.id}/voice`)}
+              // Тик. 1798208484 (п.6): «📨 Пригласить» — модалка приглашений с QR.
+              onInvite={() => {
+                void loadInvitableGroups();
+                setInviteModalOpen(true);
+              }}
               // Тик. 1798197418: меню администратора — настройки группы/канала
               // для owner/admin (у остальных пункт не показывается).
               onSettings={
@@ -1304,6 +1336,21 @@ export const ChatViewScreen: React.FC = () => {
               }))}
               initialIndex={viewer.index}
               onClose={() => setViewer(null)}
+            />
+          )}
+
+          {/* Тик. 1798208484 (п.6): модалка приглашений с QR (меню чата «📨 Пригласить») */}
+          {inviteModalOpen && activeChat && (
+            <InviteQrModal
+              open={inviteModalOpen}
+              onClose={() => setInviteModalOpen(false)}
+              chat={{
+                id: activeChat.id,
+                name: activeChat.name,
+                type: activeChat.type,
+                avatarUrl: (activeChat as any).avatarUrl ?? null,
+              }}
+              groups={invitableGroups}
             />
           )}
 

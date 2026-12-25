@@ -3,6 +3,7 @@ packages:
 allowBuilds:
   '@prisma/client': true
   '@prisma/engines': true
+  core-js: false
   cypress: false
   dtrace-provider: false
   electron: false

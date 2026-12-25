@@ -61,6 +61,11 @@ interface ChatHeaderProps {
    * owner/admin чата.
    */
   onSettings?: () => void;
+  /**
+   * Тик. 1798208484 (п.6): «Пригласить» — модалка приглашений с QR.
+   * Показываетя только в группе/канале.
+   */
+  onInvite?: () => void;
 }
 
 function getInitials(name: string): string {
@@ -102,6 +107,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onSelectMessages,
   onVoiceChannels,
   onSettings,
+  onInvite,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -158,6 +164,10 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     // Тик. 1798055407: голосовые каналы — только в группе/канале.
     ...(chat.type === 'group' || chat.type === 'channel'
       ? [{ label: '🔊 Голосовые каналы', action: onVoiceChannels }]
+      : []),
+    // Тик. 1798208484 (п.6): приглашения (текст + QR) — только в группе/канале.
+    ...(onInvite && (chat.type === 'group' || chat.type === 'channel')
+      ? [{ label: '📨 Пригласить', action: onInvite }]
       : []),
     // Тик. 1798197418: меню администратора — настройки группы/канала
     // (только owner/admin; для остальных пункт не показывается).

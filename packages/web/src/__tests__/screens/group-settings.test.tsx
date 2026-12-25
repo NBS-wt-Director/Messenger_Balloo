@@ -29,6 +29,9 @@ const h = vi.hoisted(() => ({
   updateGroup: vi.fn(),
   createInviteLink: vi.fn(),
   createInviteLinkV2: vi.fn(),
+  createInvite: vi.fn(),
+  updateInvite: vi.fn(),
+  getChats: vi.fn(),
   addMember: vi.fn(),
   removeMember: vi.fn(),
   updateMemberRole: vi.fn(),
@@ -48,6 +51,9 @@ vi.mock('@/services/api', () => ({
     updateGroup: (...a: any[]) => h.updateGroup(...a),
     createInviteLink: (...a: any[]) => h.createInviteLink(...a),
     createInviteLinkV2: (...a: any[]) => h.createInviteLinkV2(...a),
+    createInvite: (...a: any[]) => h.createInvite(...a),
+    updateInvite: (...a: any[]) => h.updateInvite(...a),
+    getChats: (...a: any[]) => h.getChats(...a),
     addMember: (...a: any[]) => h.addMember(...a),
     removeMember: (...a: any[]) => h.removeMember(...a),
     updateMemberRole: (...a: any[]) => h.updateMemberRole(...a),
@@ -100,6 +106,13 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     h.updateGroup.mockResolvedValue({});
     h.createInviteLink.mockResolvedValue({ url: 'https://balloo.su/#/join/xyz789' });
     h.createInviteLinkV2.mockResolvedValue({ url: 'https://balloo.su/#/join/xyz789' });
+    h.createInvite.mockResolvedValue({
+      id: 'inv1',
+      code: 'xyz789',
+      url: 'https://balloo.su/#/join/xyz789',
+    });
+    h.updateInvite.mockResolvedValue({});
+    h.getChats.mockResolvedValue({ chats: [] });
     h.addMember.mockResolvedValue({});
     h.updateMemberRole.mockResolvedValue({});
     h.getContacts.mockResolvedValue([
@@ -163,23 +176,30 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     await waitFor(() => expect(h.addMember).toHaveBeenCalledWith('c1', 'u9'));
   });
 
-  it('ссылка-приглашение создаётся POST /:id/invite (G1)', async () => {
+  // Тик. 1798208484 (п.6): инлайн-форма в настройках группы заменена модалкой
+  // приглашений — ссылка создаётся POST /api/invites (вкладки «Текст» и «QR»).
+  it('ссылка-приглашение создаётся в модалке (POST /api/invites)', async () => {
     const { container } = renderScreen();
     await waitFor(() => expect(h.getChatInfo).toHaveBeenCalled());
-    const linkBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Создать ссылку'),
-    )!;
-    fireEvent.click(linkBtn);
-    // Тик. 1796646000 J2: флаг «в контакты» по умолчанию true.
-    // Тик. 1798026591 (решение 32.1): экран использует createInviteLinkV2
-    // с 3 типами срока (по умолчанию permanent).
-    await waitFor(() =>
-      expect(h.createInviteLinkV2).toHaveBeenCalledWith('c1', {
-        ttlType: 'permanent',
-        durationDays: undefined,
-        addToContacts: true,
-      }),
-    );
+
+    const openBtn = container.querySelector('[data-testid="group-invite-open"]') as HTMLElement;
+    expect(openBtn).toBeTruthy();
+    fireEvent.click(openBtn);
+
+    const modal = await waitFor(() => {
+      const m = document.querySelector('[data-testid="invite-qr-modal"]');
+      if (!m) throw new Error('нет модалки приглашений');
+      return m as HTMLElement;
+    });
+    expect(modal.textContent).toContain('Рабочая группа');
+
+    fireEvent.click(modal.querySelector('[data-testid="invite-qr-create"]')!);
+    await waitFor(() => expect(h.createInvite).toHaveBeenCalledTimes(1));
+    const arg = h.createInvite.mock.calls[0][0];
+    expect(arg.chatId).toBe('c1');
+    expect(arg.ttlType).toBe('permanent');
+    expect(arg.addToContacts).toBe(true);
+
     const input = container.querySelector(
       'input[placeholder="Ссылка ещё не создана"], input[readonly]',
     ) as HTMLInputElement;
@@ -226,29 +246,29 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     );
   });
 
-  it('галочка «в контакты» передаётся в createInviteLink (J2)', async () => {
+  // Тик. 1798208484 (п.6): флаг «в контакты» теперь в модалке приглашений
+  // (по умолчанию включён) и уходит в POST /api/invites.
+  it('галочка «в контакты» в модалке передаётся в createInvite (J2)', async () => {
     const { container } = renderScreen();
     await waitFor(() => expect(h.getChatInfo).toHaveBeenCalled());
-    // Снять галочку «Добавлять приглашённых в мои контакты»
-    const checkbox = Array.from(container.querySelectorAll('input[type="checkbox"]')).find((c) => {
+    fireEvent.click(container.querySelector('[data-testid="group-invite-open"]')!);
+
+    const modal = await waitFor(() => {
+      const m = document.querySelector('[data-testid="invite-qr-modal"]');
+      if (!m) throw new Error('нет модалки приглашений');
+      return m as HTMLElement;
+    });
+    const checkbox = Array.from(modal.querySelectorAll('input[type="checkbox"]')).find((c) => {
       const label = c.closest('label');
-      return label?.textContent?.includes('в мои контакты');
+      return label?.textContent?.includes('в контакты создавшего');
     }) as HTMLInputElement | undefined;
     expect(checkbox).toBeTruthy();
     expect(checkbox!.checked).toBe(true);
     fireEvent.click(checkbox!);
     expect(checkbox!.checked).toBe(false);
 
-    const linkBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Создать ссылку'),
-    )!;
-    fireEvent.click(linkBtn);
-    await waitFor(() =>
-      expect(h.createInviteLinkV2).toHaveBeenCalledWith('c1', {
-        ttlType: 'permanent',
-        durationDays: undefined,
-        addToContacts: false,
-      }),
-    );
+    fireEvent.click(modal.querySelector('[data-testid="invite-qr-create"]')!);
+    await waitFor(() => expect(h.createInvite).toHaveBeenCalledTimes(1));
+    expect(h.createInvite.mock.calls[0][0].addToContacts).toBe(false);
   });
 });

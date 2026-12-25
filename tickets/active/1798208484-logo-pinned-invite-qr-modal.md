@@ -64,17 +64,46 @@
   `callEngine.ts`, `VoiceMessageModal.tsx`, `PairScanScreen.tsx`.
   Доказательство: web tsc 0; web тесты 797 passed (вкл. `PermissionRequestModal.test.tsx`,
   `PwaStartupGate.test.tsx`).
-- [ ] 3. Сервер: миграция `InviteLink.qrSettings Json?` (аддитивная), `inviteService.ts` —
+- [x] 3. Сервер: миграция `InviteLink.qrSettings Json?` (аддитивная), `inviteService.ts` —
   сохранение/чтение `qrSettings` в `createInvite`/`getInvites`/`updateInvite`.
   Проверка: server tsc, тесты invite.
-- [ ] 4. Клиент: компонент `InviteQrModal` — вкладки «Текст» / «QR», форма текста
+  **Сделано:** `packages/shared/prisma/migrations/20261225190000_invite_qr_settings`
+  (`ALTER TABLE invite_links ADD COLUMN qrSettings JSONB`); `inviteService.ts` —
+  `qrSettings` в `createInvite`/`getInvites`/`updateInvite`; `PATCH /api/invites/:id`
+  (`updateInviteCtrl`, только создатель — чужому 403). Локально миграция применена
+  (`pnpm db:migrate`: 20261225190000_invite_qr_settings applied).
+  Доказательство: `tsc --noEmit` server exit 0; `jest invites-link-flow` —
+  10 passed (вкл. 2 новых теста qrSettings и 403).
+- [x] 4. Клиент: компонент `InviteQrModal` — вкладки «Текст» / «QR», форма текста
   (существующая), QR-настройки (4 темы, 4 логотипа, 2 надписи, ориентация),
   предпросмотр в реальном времени. Проверка: web tsc, тест компонента.
-- [ ] 5. Клиент: генерация QR из ссылки (`qrcode` lib), рендер в canvas/SVG с логотипом
+  **Сделано:** `packages/web/src/components/invite/InviteQrModal.tsx`,
+  `qrThemes.ts` (russian/dark/light/ural), `styles/invite-qr.css` (прямые углы 90°),
+  `api.ts` — `InviteQrSettings`, `api.updateInvite`, `qrSettings` в `api.createInvite`.
+  Доказательство: `tsc --noEmit` web exit 0; `vitest invite-qr-modal` — 5 passed.
+- [x] 5. Клиент: генерация QR из ссылки (`qrcode` lib), рендер в canvas/SVG с логотипом
   и надписями, скачивание PDF A4 (jsPDF или html2canvas). Проверка: web tsc, тест.
-- [ ] 6. Интеграция: меню чата `⋮` («Пригласить»), настройки группы (заменить инлайн),
+  **Сделано:** `qrPoster.ts` (`renderQrPoster`: `qrcode` + логотип в центре,
+  надписи, портрет 1080×1350 / альбом 1350×1080, таймаут загрузки картинок 3 с),
+  `qrPdf.ts` (`downloadInviteQrPdf` → jsPDF A4, `balloo-invite.pdf`), добавлена
+  зависимость `jspdf@^2.5.2` в `packages/web`.
+  Доказательство: `vitest invite-qr-pdf` — 2 passed; `vite build` exit 0
+  (чанк `InviteQrModal-BiAOxV0k.js`).
+- [x] 6. Интеграция: меню чата `⋮` («Пригласить»), настройки группы (заменить инлайн),
   экран «Приглашения» (кнопка «Создать»). Проверка: web tsc, тесты.
-- [ ] 7. Финальные проверки: web tsc 0, server tsc 0, тесты (последовательно), vite build 0.
+  **Сделано:** `ChatHeader.tsx` — пункт «📨 Пригласить» (`onInvite`, группа/канал);
+  `ChatViewScreen.tsx` — открытие модалки + список групп owner/admin;
+  `GroupSettingsScreen.tsx` — инлайн-форма заменена кнопкой «📨 Пригласить
+  (текст + QR)» (`group-invite-open`), `onSaved` заполняет поле ссылки;
+  `InvitesScreen.tsx` — вкладка «Создать» → кнопка `invites-open-create`;
+  в списке для ссылок с `qrSettings` — «👁 Просмотреть» и «⬇ Скачать»;
+  клиентская фильтрация групп по роли owner/admin.
+  Доказательство: `vitest` web — 104 files / 804 tests passed (обновлены
+  2 теста `group-settings.test.tsx` под модалку).
+- [x] 7. Финальные проверки: web tsc 0, server tsc 0, тесты (последовательно), vite build 0.
+  **Доказательство (25.12.2026):** `tsc --noEmit` web exit 0; `tsc --noEmit`
+  server exit 0; `vitest run` web — 104 files / 804 tests passed;
+  `jest invites-link-flow` — 10 passed; `vite build` web — ✓ built in 13.50s.
 
 ## Критерии готовности
 
@@ -85,8 +114,25 @@
 
 ## Проблемы и решения
 
-_(заполняется по ходу)_
+- Субагент на QR-модалку был остановлен watchdog через 30 мин, не успев ничего
+  создать → компоненты (темы, постер, PDF, модалка, стили, тесты) сделаны
+  основным агентом.
+- `pnpm add jspdf` в `packages/web` дописал в `pnpm-workspace.yaml` строку
+  `core-js: set this to true or false` → исправлено на `core-js: false`.
+- `npx tsc` в `packages/web` подхватывал пакет-ловушку → использовать
+  `./node_modules/.bin/tsc` (и `./node_modules/.bin/vitest`).
+- jsdom без canvas: `HTMLCanvasElement.getContext` бросает not-implemented →
+  в `qrPoster.loadImage` добавлен таймаут 3 с; в тестах canvas замокан.
+- Тесты `group-settings.test.tsx` проверяли старую инлайн-форму ссылки →
+  переписаны под модалку (`api.createInvite`).
 
 ## Результат
 
-_(заполняется после проверок)_
+Все подзадачи `[x]`. Готово к деплою: миграция `20261225190000_invite_qr_settings`
+(аддитивная, одна колонка `invite_links.qrSettings JSONB`), новая зависимость
+`jspdf@^2.5.2` в `packages/web` (нужна пересборка `web-assets` и `web`).
+Проверки: web tsc 0, server tsc 0, web тесты 804/804, server invites 10/10,
+vite build 0.
+
+**Не проверено вживую:** браузерная приёмка модалки/QR/PDF (нужен владелец
+после деплоя) — до неё статус «не подтверждено».

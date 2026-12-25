@@ -13,6 +13,23 @@ import type {
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3100';
 
+/**
+ * Настройки QR-оформления приглашения (тик. 1798208484).
+ * Хранятся на сервере в `InviteLink.qrSettings` (JSON).
+ */
+export interface InviteQrSettings {
+  /** 4 базовые темы оформления с градиентами */
+  theme?: 'russian' | 'dark' | 'light' | 'ural';
+  /** Логотип: нет / Balloo / маскот / аватарка группы */
+  logo?: 'none' | 'balloo' | 'mascot' | 'group';
+  /** Верхняя надпись (по умолчанию — название группы) */
+  titleTop?: string;
+  /** Нижняя надпись («Мы есть в Balloo. Присоединяйся!») */
+  titleBottom?: string;
+  /** Ориентация макета */
+  orientation?: 'portrait' | 'landscape';
+}
+
 interface ApiOptions extends RequestInit {
   data?: unknown;
 }
@@ -1534,8 +1551,14 @@ export const api = {
     ttlType?: string;
     maxUses?: number | null;
     expiresAt?: number | null;
+    /** Настройки QR-оформления (тик. 1798208484) */
+    qrSettings?: InviteQrSettings | null;
   }) =>
     request<any>('/api/invites', { method: 'POST', data }),
+
+  // Обновление приглашения: настройки QR (тик. 1798208484)
+  updateInvite: (inviteId: string, data: { qrSettings?: InviteQrSettings | null }) =>
+    request<any>(`/api/invites/${encodeURIComponent(inviteId)}`, { method: 'PATCH', data }),
 
   deleteInvite: (inviteId: string) =>
     request<any>(`/api/invites/${inviteId}`, { method: 'DELETE' }),

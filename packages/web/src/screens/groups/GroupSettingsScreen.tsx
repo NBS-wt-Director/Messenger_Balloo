@@ -11,6 +11,7 @@ import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { ContactPickerModal } from '@/components/chat/ContactPickerModal';
 import { ChatReactionsSection } from '@/components/chat/ChatReactionsSection';
+import InviteQrModal from '@/components/invite/InviteQrModal';
 
 type SettingsTab =
   | 'general'
@@ -96,16 +97,14 @@ function GroupSettingsScreen() {
   const [groupDescription, setGroupDescription] = useState('');
   const [groupAvatar, setGroupAvatar] = useState<string | null>(null);
   const [memberCount, setMemberCount] = useState(0);
-  // Ссылка не генерируется при монтировании — POST /:id/invite создаёт новую
-  // запись InviteLink на каждый вызов, поэтому кнопка «Создать ссылку».
+  // Ссылка создаётся в модалке приглашений (тик. 1798208484 п.6): она отдаёт
+  // готовый url, который показываем здесь для копирования.
   const [inviteLink, setInviteLink] = useState('');
-  const [inviteLoading, setInviteLoading] = useState(false);
-  // Срок ссылки-приглашения (решение 32.1, тик. 1798026591):
-  // permanent / timed (1–90 дней) / onetime.
-  const [inviteTtlType, setInviteTtlType] = useState<'permanent' | 'timed' | 'onetime'>('permanent');
-  const [inviteDurationDays, setInviteDurationDays] = useState(7);
-  // Тик. 1796646000 J2: флаг «в контакты» для ссылки из настроек группы.
-  const [inviteAddToContacts, setInviteAddToContacts] = useState(true);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  /** Группы, где я owner/admin — доступны для выбора в модалке (тик. 1798208484). */
+  const [invitableGroups, setInvitableGroups] = useState<
+    { id: string; name?: string; type?: string; avatarUrl?: string | null }[]
+  >([]);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [myRole, setMyRole] = useState<string>('');
   const [memberSearch, setMemberSearch] = useState('');
@@ -666,20 +665,24 @@ function GroupSettingsScreen() {
     }
   };
 
-  const handleCreateInviteLink = async () => {
-    setInviteLoading(true);
+  // Тик. 1798208484 (п.6): список групп, где я owner/admin — для выбора в
+  // модалке приглашений (текущая группа предвыбрана и заблокирована).
+  const loadInvitableGroups = async () => {
     try {
-      // Решение 32.1 (тик. 1798026591): 3 типа срока ссылки.
-      const res = await api.createInviteLinkV2(chatId!, {
-        ttlType: inviteTtlType,
-        durationDays: inviteTtlType === 'timed' ? inviteDurationDays : undefined,
-        addToContacts: inviteAddToContacts,
-      });
-      setInviteLink(res.url);
-    } catch (err: any) {
-      alert(err.message || 'Не удалось создать ссылку');
-    } finally {
-      setInviteLoading(false);
+      const data: any = await api.getChats();
+      const list: any[] = Array.isArray(data) ? data : data?.chats ?? [];
+      setInvitableGroups(
+        list
+          .filter(
+            (c) =>
+              (c.type === 'group' || c.type === 'channel') &&
+              ['owner', 'admin'].includes(c.role ?? '') &&
+              c.id !== chatId
+          )
+          .map((c) => ({ id: c.id, name: c.name, type: c.type, avatarUrl: c.avatarUrl ?? null }))
+      );
+    } catch {
+      setInvitableGroups([]);
     }
   };
 
@@ -879,43 +882,9 @@ function GroupSettingsScreen() {
 
               <div className="form-group">
                 <label className="form-label">Ссылка-приглашение</label>
-                {/* Срок ссылки (решение 32.1, тик. 1798026591): настраивается
-                    в «Приглашениях» и в настройках группы — 3 типа срока. */}
-                <div className="flex gap-2 mb-2" style={{ flexWrap: 'wrap' }}>
-                  {(
-                    [
-                      { v: 'permanent', l: '♾ Бессрочный' },
-                      { v: 'timed', l: '⏳ Срочный (1–90 дней)' },
-                      { v: 'onetime', l: '1️⃣ Единоразовый' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.v}
-                      type="button"
-                      className={`btn btn--sm ${inviteTtlType === opt.v ? 'btn--primary' : 'btn--tertiary'}`}
-                      onClick={() => setInviteTtlType(opt.v)}
-                    >
-                      {opt.l}
-                    </button>
-                  ))}
-                </div>
-                {inviteTtlType === 'timed' && (
-                  <div className="form-group mb-2">
-                    <label className="form-label">Срок, дней (1–90)</label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      min={1}
-                      max={90}
-                      value={inviteDurationDays}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        if (Number.isNaN(n)) return;
-                        setInviteDurationDays(Math.min(90, Math.max(1, Math.trunc(n))));
-                      }}
-                    />
-                  </div>
-                )}
+                {/* Тик. 1798208484 (п.6): инлайн-форма создания ссылки заменена
+                    модалкой приглашений (вкладки «Текст» и «QR»): срок действия,
+                    «в контакты», текст, выбор групп и QR-оформление — в одном месте. */}
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -925,32 +894,22 @@ function GroupSettingsScreen() {
                     placeholder="Ссылка ещё не создана"
                     style={{ background: 'var(--surface)' }}
                   />
-                  {!inviteLink ? (
-                    <button
-                      className="btn btn--secondary"
-                      onClick={handleCreateInviteLink}
-                      disabled={inviteLoading}
-                    >
-                      {inviteLoading ? 'Создание…' : '🔗 Создать ссылку'}
-                    </button>
-                  ) : (
+                  {inviteLink ? (
                     <button className="btn btn--secondary" onClick={handleCopyInviteLink}>
                       📋 Копировать
                     </button>
-                  )}
+                  ) : null}
+                  <button
+                    className="btn btn--secondary"
+                    data-testid="group-invite-open"
+                    onClick={() => {
+                      void loadInvitableGroups();
+                      setInviteModalOpen(true);
+                    }}
+                  >
+                    📨 Пригласить (текст + QR)
+                  </button>
                 </div>
-                {/* Тик. 1796646000 J2: флаг «в контакты» для ссылки из настроек группы.
-                    По умолчанию включён — как в макете invites.html (#modal-create-invite). */}
-                {!inviteLink && (
-                  <label className="form-checkbox" style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={inviteAddToContacts}
-                      onChange={(e) => setInviteAddToContacts(e.target.checked)}
-                    />
-                    <span className="text-sm">Добавлять приглашённых в мои контакты</span>
-                  </label>
-                )}
               </div>
 
               <button className="btn btn--primary" onClick={handleSaveGeneral}>
@@ -2408,6 +2367,19 @@ function GroupSettingsScreen() {
           </div>
         </div>
       </div>
+    )}
+
+    {/* Тик. 1798208484 (п.6): модалка приглашений с QR */}
+    {inviteModalOpen && (
+      <InviteQrModal
+        open={inviteModalOpen}
+        onClose={() => setInviteModalOpen(false)}
+        chat={{ id: chatId!, name: groupName, type: 'group', avatarUrl: groupAvatar }}
+        groups={invitableGroups}
+        onSaved={(inv) => {
+          if (inv?.url) setInviteLink(inv.url);
+        }}
+      />
     )}
     </>
   );

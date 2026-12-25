@@ -6,8 +6,10 @@
 // Приглашение — ссылка на страницу /join/:code (письма не отправляются).
 
 import { useState, useEffect, useCallback } from 'react';
-import { api } from '@/services/api';
+import { api, type InviteQrSettings } from '@/services/api';
 import { PageChrome } from '@/components/chrome/PageChrome';
+import InviteQrModal, { type InviteQrInviteData } from '@/components/invite/InviteQrModal';
+import { downloadInviteQrPdf } from '@/components/invite/qrPdf';
 
 interface Invite {
   id: string;
@@ -23,6 +25,8 @@ interface Invite {
   usedCount: number;
   addToContacts?: boolean;
   message?: string | null;
+  /** Настройки QR-оформления (тик. 1798208484); есть → у ссылки есть QR */
+  qrSettings?: InviteQrSettings | null;
   expiresAt: number | null;
   createdAt: number;
 }
@@ -41,10 +45,11 @@ interface ChatOption {
   id: string;
   name?: string;
   type?: string;
+  avatarUrl?: string | null;
+  role?: string;
 }
 
 type ActiveTab = 'my' | 'create' | 'referrals';
-type DurationType = 'permanent' | 'timed' | 'onetime';
 
 export default function InvitesScreen() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('my');
@@ -54,15 +59,18 @@ export default function InvitesScreen() {
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  // Форма создания
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const [addToContacts, setAddToContacts] = useState(true);
-  const [message, setMessage] = useState('');
-  const [durationType, setDurationType] = useState<DurationType>('permanent');
-  const [durationDays, setDurationDays] = useState(7);
-  const [maxUses, setMaxUses] = useState(10);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState('');
+  // Модалка приглашений с QR (тик. 1798208484, п.6)
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalChat, setModalChat] = useState<{
+    id: string;
+    name?: string;
+    type?: string;
+    avatarUrl?: string | null;
+  } | null>(null);
+  const [modalInvite, setModalInvite] = useState<InviteQrInviteData | null>(null);
+  /** Дополнительные группы для модалки (где я owner/admin, кроме текущей). */
+  const [modalGroups, setModalGroups] = useState<ChatOption[]>([]);
+  const [qrDownloading, setQrDownloading] = useState<string | null>(null);
 
   const fetchInvites = useCallback(async () => {
     try {
@@ -89,7 +97,16 @@ export default function InvitesScreen() {
     try {
       const data: any = await api.getChats();
       const list: ChatOption[] = Array.isArray(data) ? data : data?.chats ?? [];
-      setChats(list.filter((c) => c.type === 'group' || c.type === 'channel'));
+      // Тик. 1798208484 (п.6): для приглашений доступны только группы,
+      // где я owner/admin (клиентская фильтрация; серверные проверки не
+      // меняются — они остаются на POST /api/invites).
+      setChats(
+        list.filter(
+          (c) =>
+            (c.type === 'group' || c.type === 'channel') &&
+            ['owner', 'admin'].includes(c.role ?? '')
+        )
+      );
     } catch {
       setChats([]);
     }
@@ -121,45 +138,58 @@ export default function InvitesScreen() {
     }
   }, []);
 
-  const toggleGroup = (id: string) => {
-    setSelectedGroupIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
+  // Тик. 1798208484 (п.6): создание приглашения перенесено в модалку
+  // (вкладки «Текст» и «QR»). На экране остаётся кнопка «Создать приглашение».
+  const openCreateModal = useCallback(() => {
+    if (chats.length === 0) return;
+    const [primary, ...rest] = chats;
+    setModalChat({ id: primary.id, name: primary.name, type: primary.type, avatarUrl: primary.avatarUrl });
+    setModalInvite(null);
+    setModalGroups(rest);
+    setModalOpen(true);
+  }, [chats]);
 
-  const createInvite = useCallback(async () => {
-    setFormError('');
-    if (selectedGroupIds.length === 0) {
-      setFormError('Выберите хотя бы одну группу');
-      return;
-    }
-    try {
-      setSubmitting(true);
-      const [primary, ...extra] = selectedGroupIds;
-      await api.createInvite({
-        chatId: primary,
-        groupIds: extra,
-        addToContacts,
-        message: message.trim() || undefined,
-        ttlType: durationType,
-        maxUses: durationType === 'onetime' ? 1 : null,
-        expiresAt:
-          durationType === 'timed'
-            ? Math.floor(Date.now() / 1000) + durationDays * 86400
-            : null,
+  /** Открыть существующее приглашение (просмотр/редактирование QR). */
+  const openInviteModal = useCallback(
+    (invite: Invite) => {
+      setModalChat({
+        id: invite.chatId,
+        name: invite.chatName,
+        type: invite.chatType,
+        avatarUrl: null,
       });
-      setSelectedGroupIds([]);
-      setMessage('');
-      setDurationType('permanent');
-      setDurationDays(7);
-      setActiveTab('my');
-      await fetchInvites();
-    } catch (err: any) {
-      setFormError(err.message || 'Не удалось создать приглашение');
+      setModalGroups(chats.filter((c) => c.id !== invite.chatId));
+      setModalInvite({
+        id: invite.id,
+        code: invite.code,
+        url: invite.url || `https://balloo.su/#/join/${invite.code}`,
+        qrSettings: invite.qrSettings ?? null,
+        message: invite.message ?? null,
+        addToContacts: invite.addToContacts ?? false,
+      });
+      setModalOpen(true);
+    },
+    [chats]
+  );
+
+  /** Скачать PDF A4 для ссылки, у которой уже сохранены настройки QR. */
+  const downloadQr = useCallback(async (invite: Invite) => {
+    if (!invite.qrSettings) return;
+    try {
+      setQrDownloading(invite.id);
+      await downloadInviteQrPdf({
+        url: invite.url || `https://balloo.su/#/join/${invite.code}`,
+        settings: invite.qrSettings,
+        groupName: invite.chatName,
+        groupAvatarUrl: null,
+        fileName: `balloo-invite-${invite.code}.pdf`,
+      });
+    } catch {
+      // ошибка скачивания — тихо
     } finally {
-      setSubmitting(false);
+      setQrDownloading(null);
     }
-  }, [selectedGroupIds, addToContacts, message, durationType, durationDays, fetchInvites]);
+  }, []);
 
   const formatDate = (ts: number | null) => {
     if (!ts) return '—';
@@ -178,10 +208,6 @@ export default function InvitesScreen() {
         return <span className="chip">{status}</span>;
     }
   };
-
-  const selectedNames = selectedGroupIds
-    .map((id) => chats.find((c) => c.id === id)?.name || id)
-    .join(', ');
 
   return (
     <PageChrome title="Приглашения">
@@ -247,6 +273,27 @@ export default function InvitesScreen() {
                   <button className="btn btn--secondary btn--sm" onClick={() => copyLink(invite)}>
                     {copiedCode === invite.code ? '✓ Скопировано' : '📋 Копировать ссылку'}
                   </button>
+                  {/* Тик. 1798208484 (п.6): если у ссылки есть QR (сохранены
+                      настройки) — просмотр и скачивание PDF. */}
+                  {invite.qrSettings && (
+                    <>
+                      <button
+                        className="btn btn--secondary btn--sm"
+                        data-testid="invite-qr-view"
+                        onClick={() => openInviteModal(invite)}
+                      >
+                        👁 Просмотреть
+                      </button>
+                      <button
+                        className="btn btn--secondary btn--sm"
+                        data-testid="invite-qr-download"
+                        disabled={qrDownloading === invite.id}
+                        onClick={() => void downloadQr(invite)}
+                      >
+                        {qrDownloading === invite.id ? 'PDF…' : '⬇ Скачать'}
+                      </button>
+                    </>
+                  )}
                   {invite.status === 'pending' && (
                     <button
                       className="btn btn--tertiary btn--sm"
@@ -262,126 +309,29 @@ export default function InvitesScreen() {
         </div>
       )}
 
-      {/* Tab: Создать */}
+      {/* Tab: Создать (тик. 1798208484, п.6): форма создания перенесена в
+          модалку приглашений — вкладки «Текст» (срок, «в контакты», текст,
+          группы) и «QR» (оформление, предпросмотр, PDF A4). */}
       {activeTab === 'create' && (
         <div className="create-invite-form">
-          <div className="form-group">
-            <label className="form-label">Выберите группы</label>
-            {chats.length === 0 ? (
-              <p className="form-hint">У вас нет групп. Сначала создайте группу.</p>
-            ) : (
-              <div
-                style={{
-                  maxHeight: '200px',
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: '8px',
-                }}
-              >
-                {chats.map((c) => (
-                  <label
-                    key={c.id}
-                    className="form-checkbox"
-                    style={{ padding: '8px 14px', cursor: 'pointer', display: 'flex', gap: '8px' }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedGroupIds.includes(c.id)}
-                      onChange={() => toggleGroup(c.id)}
-                    />
-                    <span>
-                      {c.type === 'channel' ? '📢' : '👥'} {c.name || c.id}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            )}
-            {selectedNames && (
-              <p className="form-hint">Выбрано: {selectedNames}</p>
-            )}
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Добавлять приглашённых в контакты</label>
-            <label className="form-checkbox">
-              <input
-                type="checkbox"
-                checked={addToContacts}
-                onChange={(e) => setAddToContacts(e.target.checked)}
-              />
-              <span>Автоматически добавлять в контакты создавшего</span>
-            </label>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">
-              Текст на странице приглашения <span className="text-muted">(опционально)</span>
-            </label>
-            <textarea
-              className="form-textarea"
-              style={{ minHeight: '60px' }}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Привет! Присоединяйся к нашей группе..."
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Срок действия</label>
-            <div className="duration-switch">
+          {chats.length === 0 ? (
+            <p className="form-hint">
+              У вас нет групп, где вы владелец или администратор. Сначала создайте группу.
+            </p>
+          ) : (
+            <>
+              <p className="form-hint">
+                Создание приглашения — в одном окне: текст ссылки и QR-оформление.
+              </p>
               <button
-                className={`btn btn--sm ${durationType === 'permanent' ? 'btn--primary' : 'btn--tertiary'}`}
-                onClick={() => setDurationType('permanent')}
+                className="btn btn--primary"
+                data-testid="invites-open-create"
+                onClick={openCreateModal}
               >
-                Бессрочный
+                📨 Создать приглашение (текст + QR)
               </button>
-              <button
-                className={`btn btn--sm ${durationType === 'timed' ? 'btn--primary' : 'btn--tertiary'}`}
-                onClick={() => setDurationType('timed')}
-              >
-                Срочный
-              </button>
-              <button
-                className={`btn btn--sm ${durationType === 'onetime' ? 'btn--primary' : 'btn--tertiary'}`}
-                onClick={() => setDurationType('onetime')}
-              >
-                Единоразовый
-              </button>
-            </div>
-          </div>
-
-          {durationType === 'timed' && (
-            <div className="form-group">
-              <label className="form-label">Дней: {durationDays}</label>
-              <input
-                type="range"
-                min="1"
-                max="90"
-                value={durationDays}
-                onChange={(e) => setDurationDays(Number(e.target.value))}
-                className="form-range"
-              />
-            </div>
+            </>
           )}
-
-          {durationType === 'onetime' && (
-            <div className="form-group">
-              <p className="form-hint">Ссылка сработает один раз (лимит: 1).</p>
-            </div>
-          )}
-
-          {formError && <p style={{ color: 'var(--danger)' }}>{formError}</p>}
-
-          <button
-            className="btn btn--primary"
-            onClick={createInvite}
-            disabled={submitting || selectedGroupIds.length === 0}
-          >
-            {submitting ? 'Создание...' : 'Создать ссылку'}
-          </button>
-          <p className="form-hint">
-            Ссылку можно скопировать и отправить в любом мессенджере.
-          </p>
         </div>
       )}
 
@@ -434,6 +384,21 @@ export default function InvitesScreen() {
         </div>
       )}
       </div>
+
+      {/* Тик. 1798208484 (п.6): модалка приглашений с QR */}
+      {modalOpen && modalChat && (
+        <InviteQrModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          chat={modalChat}
+          groups={modalGroups}
+          invite={modalInvite}
+          onSaved={async () => {
+            await fetchInvites();
+            setActiveTab('my');
+          }}
+        />
+      )}
     </PageChrome>
   );
 }
