@@ -1,7 +1,8 @@
 # Тикет 1798135606 — BuildKit: битый cache-mount `prisma-engines` при сборке `server`
 
 **Создан:** 24.12.2026 (unix 1798135606)
-**Статус:** `[~]` — фикс в коде (переименование cache id), ждёт пересборки `server` на проде
+**Статус:** `[x]` — закрыт 25.12.2026: `--no-cache` + правка Dockerfile обошли
+битый снапшот; деплой `a6409fc` подтверждён (батч G)
 
 ## Проблема
 
@@ -33,5 +34,10 @@ during finalize: failed to stat active key during commit: snapshot ... does not 
       `RUN prisma generate` (builder + prod в `Dockerfile.server`, `Dockerfile.web`),
       коммит `da8dec0` — меняет digest слоя, битый снапшот не переиспользуется.
       Изолированный buildx (`docker-container`) не сработал: pull образа завис.
-- [ ] 3. Пересборка `server` на проде (`F1`) — владелец.
-- [ ] 4. Пересборка web (`F2`) и батч `G`.
+- [x] 3. Пересборка `server` на проде (`F1`) — выполнена 25.12.2026:
+      `build --no-cache server` обошёл битый снапшот, `server` Up (healthy),
+      миграций 46, `Seed OK`, `[WS]` инициализирован (батч G).
+- [x] 4. Пересборка web (`F2`) и батч `G` — выполнены 25.12.2026: web-assets /
+      web-nodes собрались штатно (с кэшем), 5 узлов Up, бандль
+      `index-BI2i4_A2.js`, `turn:188.73.176.34` в бандле → 1, Service API 200/401.
+      **Тикет закрыт, переносится в `Done/`.**
