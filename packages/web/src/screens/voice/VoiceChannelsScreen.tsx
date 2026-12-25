@@ -16,7 +16,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { PageChrome } from '@/components/chrome/PageChrome';
 import { useAuthStore } from '@/store/authStore';
 import { useVoiceChannelStore } from '@/store/voiceChannelStore';
 import { api } from '@/services/api';
@@ -125,25 +124,25 @@ export default function VoiceChannelsScreen() {
     [activeChannel, chatId]
   );
 
+  // Тик. 1798197418: экран — дочерний маршрут MainLayout (шапка/панель/подвал
+  // уже есть у лейаута). PageChrome здесь рисовал второй AppTopbar, второй
+  // Sidebar и второй AppFooter — дубль убран.
   if (!chatId) {
     return (
-      <PageChrome title="Голосовые каналы">
-        <div className="page-container">
-          <div className="empty-state empty-state--centered">
-            <div className="empty-state__animation" aria-hidden="true">🔊</div>
-            <h2 className="empty-state__title">Каналы доступны внутри группы</h2>
-            <p className="empty-state__subtitle">
-              Откройте группу и выберите «🔊 Голосовые каналы» в меню чата.
-            </p>
-          </div>
+      <div className="page-container">
+        <div className="empty-state empty-state--centered">
+          <div className="empty-state__animation" aria-hidden="true">🔊</div>
+          <h2 className="empty-state__title">Каналы доступны внутри группы</h2>
+          <p className="empty-state__subtitle">
+            Откройте группу и выберите «🔊 Голосовые каналы» в меню чата.
+          </p>
         </div>
-      </PageChrome>
+      </div>
     );
   }
 
   return (
-    <PageChrome title="Голосовые каналы">
-      <div className="page-container voice-channel">
+    <div className="page-container voice-channel">
         <div className="voice-channel__head">
           <div>
             <h1 className="page-title">🔊 Голосовые каналы</h1>
@@ -306,9 +305,8 @@ export default function VoiceChannelsScreen() {
                 </div>
               </section>
             )}
-          </div>
-        )}
-      </div>
-    </PageChrome>
+           </div>
+         )}
+    </div>
   );
 }

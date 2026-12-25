@@ -169,6 +169,12 @@ export const ChatViewScreen: React.FC = () => {
   const [chatBan, setChatBan] = useState<{ reason: string | null } | null>(null);
   /** Право members.moderate — показывать меню мут/бан в панели участников. */
   const [canModerateMembers, setCanModerateMembers] = useState(false);
+  /**
+   * Тик. 1798197418: моя роль в этом чате — по ней меню чата показывает
+   * «Настройки группы/канала» (owner/admin). Источник — GET /api/chats/:id/reactions
+   * (myRole), с подстраховкой на role из store.
+   */
+  const [myChatRole, setMyChatRole] = useState<string | null>(null);
   const currentUserId = useAuthStore((s: any) => s.user?.id ?? null);
 
   // ── Тик. 1796379696 S3: данные правой панели (требования 1 и 4) ──────────
@@ -332,10 +338,13 @@ export const ChatViewScreen: React.FC = () => {
               setCanModerate(Boolean(perms.includes('messages.moderate')));
               // Тик. 1797749000 п.7: мут/бан участника — по members.moderate.
               setCanModerateMembers(Boolean(perms.includes('members.moderate')));
+              // Тик. 1798197418: роль участника — для меню «Настройки группы».
+              setMyChatRole((res as any)?.myRole ?? null);
             })
             .catch(() => {
               setCanModerate(false);
               setCanModerateMembers(false);
+              setMyChatRole(null);
             });
         }
 
@@ -992,6 +1001,18 @@ export const ChatViewScreen: React.FC = () => {
               onViewAttachments={() => navigate(`/chats/${activeChat.id}/attachments`)}
               // Тик. 1798055407: голосовые каналы группы (MVP1).
               onVoiceChannels={() => navigate(`/group/${activeChat.id}/voice`)}
+              // Тик. 1798197418: меню администратора — настройки группы/канала
+              // для owner/admin (у остальных пункт не показывается).
+              onSettings={
+                ['owner', 'admin'].includes(myChatRole ?? activeChat.role ?? '')
+                  ? () =>
+                      navigate(
+                        activeChat.type === 'group'
+                          ? `/group/${activeChat.id}/settings`
+                          : `/channel/${activeChat.id}/settings`
+                      )
+                  : undefined
+              }
               onSelectMessages={() => {
                 setSelectMode(true);
                 setSelectedIds(new Set());

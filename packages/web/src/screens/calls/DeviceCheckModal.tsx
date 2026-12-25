@@ -93,6 +93,11 @@ export function DeviceCheckModal({ open, onClose }: DeviceCheckModalProps) {
   }, [open, onClose]);
 
   const checkMic = async () => {
+    // Тик. 1798197418: повторная проверка не должна оставлять прошлый поток
+    // открытым — иначе второе getUserMedia на Android падает «устройство
+    // занято» из-за нашего же прежнего захвата.
+    micStreamRef.current?.getTracks().forEach((t) => t.stop());
+    micStreamRef.current = null;
     setMic({ state: 'checking', message: 'Запрашиваем доступ…' });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -121,6 +126,9 @@ export function DeviceCheckModal({ open, onClose }: DeviceCheckModalProps) {
   };
 
   const checkCam = async () => {
+    // Тик. 1798197418: освобождаем прошлый поток камеры перед новым запросом.
+    camStreamRef.current?.getTracks().forEach((t) => t.stop());
+    camStreamRef.current = null;
     setCam({ state: 'checking', message: 'Запрашиваем доступ…' });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });

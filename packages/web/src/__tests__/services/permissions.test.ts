@@ -5,6 +5,7 @@ import {
   WEB_PERMISSIONS,
   queryPermission,
   requestPermission,
+  permissionFailureMessage,
 } from '@/services/permissions';
 
 afterEach(() => {
@@ -54,5 +55,27 @@ describe('permissions: список прав и запросы (тик. 17981053
       value: { getUserMedia: vi.fn().mockRejectedValue(err) },
     });
     expect(await requestPermission('camera')).toBe('denied');
+  });
+
+  // Тик. 1798197418: занятое устройство — не «запрещено».
+  it('requestPermission(camera): busy при NotReadableError (устройство занято)', async () => {
+    const err = Object.assign(new Error('Could not start video source'), {
+      name: 'NotReadableError',
+    });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockRejectedValue(err) },
+    });
+    expect(await requestPermission('camera')).toBe('busy');
+    expect(permissionFailureMessage('camera', 'busy')).toContain('занят');
+  });
+
+  it('requestPermission(microphone): busy при TrackStartError', async () => {
+    const err = Object.assign(new Error('track start failed'), { name: 'TrackStartError' });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockRejectedValue(err) },
+    });
+    expect(await requestPermission('microphone')).toBe('busy');
   });
 });

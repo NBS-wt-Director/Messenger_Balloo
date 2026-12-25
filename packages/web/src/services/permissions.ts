@@ -36,7 +36,12 @@ export const WEB_PERMISSIONS: WebPermission[] = [
   { name: 'clipboard-read', label: 'Буфер обмена', purpose: 'Вставка текста и файлов из буфера' },
 ];
 
-export type PermissionState = 'granted' | 'denied' | 'prompt' | 'unsupported';
+export type PermissionState =
+  | 'granted'
+  | 'denied'
+  | 'prompt'
+  | 'busy'
+  | 'unsupported';
 
 const hasPermissionsApi = (): boolean =>
   typeof navigator !== 'undefined' && !!navigator.permissions?.query;
@@ -93,7 +98,19 @@ export async function requestPermission(name: WebPermissionName): Promise<Permis
     }
     return 'unsupported';
   } catch (err: any) {
+    // Тик. 1798197418: занятое устройство — НЕ «запрещено». На мобильном
+    // повторное открытие камеры/микрофона (их держит другое приложение или
+    // предыдущая сессия) даёт NotReadableError/TrackStartError; раньше это
+    // классифицировалось как 'denied' и пользователь видел «Запрещено в
+    // браузере» вместо «устройство занято».
     if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') return 'denied';
+    if (
+      err?.name === 'NotReadableError' ||
+      err?.name === 'TrackStartError' ||
+      err?.name === 'OverconstrainedError'
+    ) {
+      return 'busy';
+    }
     if (err?.name === 'NotFoundError' || err?.name === 'NotSupportedError') return 'unsupported';
     return 'denied';
   }
@@ -108,6 +125,29 @@ export async function ensurePermission(name: WebPermissionName): Promise<Permiss
   if (state === 'granted' || state === 'unsupported') return state;
   if (state === 'denied') return 'denied';
   return requestPermission(name);
+}
+
+/**
+ * Человекочитаемая причина, почему право не выдано (тик. 1798197418).
+ * Для занятого устройства текст объясняет, что делать, а не отправляет
+ * проверять настройки сайта.
+ */
+export function permissionFailureMessage(
+  name: WebPermissionName,
+  state: PermissionState
+): string | null {
+  const label = name === 'microphone' ? 'микрофон' : name === 'camera' ? 'камера' : name;
+  if (state === 'granted') return null;
+  if (state === 'busy') {
+    return `${label} занят другим приложением или устройством. Закройте его и повторите.`;
+  }
+  if (state === 'denied') {
+    return `Доступ к ${label} запрещён. Разрешите его в настройках сайта (значок слева от адреса).`;
+  }
+  if (state === 'unsupported') {
+    return `Браузер не поддерживает запрос права (${label}).`;
+  }
+  return null;
 }
 
 /** Проверка всех прав при запуске приложения. */

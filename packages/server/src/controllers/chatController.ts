@@ -583,9 +583,16 @@ export const updateMemberRole = async (req: AuthenticatedRequest, res: Response,
       return;
     }
 
-    // Owner нельзя понизить (если только сам owner не меняет)
+    // Тик. 1798197418: владелец — особый. Создатель группы всегда owner, пока
+    // сам не передаст владение: назначать owner и менять роль owner'а может
+    // только owner (admin с roles.manage — нет).
+    const actorIsOwner = currentMember.role === 'owner';
     if (memberUserId === req.user!.id && role !== 'owner') {
-      res.status(400).json({ error: 'Bad Request', message: 'Нельзя снять роль owner с себя' });
+      res.status(400).json({ error: 'Bad Request', message: 'Нельзя снять роль owner с себя — передайте владение другому участнику' });
+      return;
+    }
+    if (!actorIsOwner && (member.role === 'owner' || role === 'owner')) {
+      res.status(403).json({ error: 'Forbidden', message: 'Только владелец может менять роль владельца и передавать владение' });
       return;
     }
 
@@ -593,6 +600,22 @@ export const updateMemberRole = async (req: AuthenticatedRequest, res: Response,
       where: { userId_chatId: { userId: memberUserId, chatId } },
       data: { role },
     });
+
+    // Тик. 1798197418: передача владения — прежний owner становится admin,
+    // owner в чате всегда один.
+    if (role === 'owner') {
+      const otherOwners = await prisma.userChat.findMany({
+        where: { chatId, role: 'owner', userId: { not: memberUserId } },
+        select: { userId: true },
+      });
+      for (const o of otherOwners) {
+        await prisma.userChat.update({
+          where: { userId_chatId: { userId: o.userId, chatId } },
+          data: { role: 'admin' },
+        });
+        await syncChatAdminRole(chatId, o.userId, 'admin');
+      }
+    }
 
     // Тик. 1797324754 (решение п.9): owner выдаёт права администраторам чата —
     // роль admin/moderator получает дефолтный набор модулей, снятие роли
@@ -651,22 +674,22 @@ export const removeAdmin = async (req: AuthenticatedRequest, res: Response, next
       return;
     }
 
-    // Если это owner — меняем на admin, иначе удаляем запись
+    // Тик. 1798197418: владельца нельзя снять или понизить через этот
+    // эндпоинт — владение передаётся только самим владельцем (роль owner).
     if (admin.role === 'owner') {
-      await prisma.userChat.update({
-        where: { userId_chatId: { userId: adminId, chatId } },
-        data: { role: 'admin' },
+      res.status(400).json({
+        error: 'Bad Request',
+        message: 'Нельзя снять владельца чата — передайте владение другому участнику',
       });
-      await syncChatAdminRole(chatId, adminId, 'admin');
-      res.json({ message: 'Роль owner изменена на admin' });
-    } else {
-      await prisma.userChat.delete({
-        where: { userId_chatId: { userId: adminId, chatId } },
-      });
-      // Тик. 1797324754: удалённый из чата теряет права администратора.
-      await syncChatAdminRole(chatId, adminId, 'member');
-      res.json({ message: 'Админ удалён из чата' });
+      return;
     }
+
+    await prisma.userChat.delete({
+      where: { userId_chatId: { userId: adminId, chatId } },
+    });
+    // Тик. 1797324754: удалённый из чата теряет права администратора.
+    await syncChatAdminRole(chatId, adminId, 'member');
+    res.json({ message: 'Админ удалён из чата' });
   } catch (error: any) {
     internalError(res, error, 'chatController.removeAdmin');
   }
@@ -709,10 +732,45 @@ export const updateAdminRole = async (req: AuthenticatedRequest, res: Response, 
       return;
     }
 
+    // Тик. 1798197418: владелец — особый. Только owner может менять роль
+    // owner'а и передавать владение; admin с roles.manage — нет.
+    const actorIsOwner = currentMember.role === 'owner';
+    if (adminId === userId && admin.role === 'owner' && role !== 'owner') {
+      res.status(400).json({
+        error: 'Bad Request',
+        message: 'Нельзя снять роль owner с себя — передайте владение другому участнику',
+      });
+      return;
+    }
+    if (!actorIsOwner && (admin.role === 'owner' || role === 'owner')) {
+      res.status(403).json({
+        error: 'Forbidden',
+        message: 'Только владелец может менять роль владельца и передавать владение',
+      });
+      return;
+    }
+
     await prisma.userChat.update({
       where: { userId_chatId: { userId: adminId, chatId } },
       data: { role },
     });
+    await syncChatAdminRole(chatId, adminId, role);
+
+    // Тик. 1798197418: передача владения — прежний owner становится admin,
+    // owner в чате всегда один.
+    if (role === 'owner') {
+      const otherOwners = await prisma.userChat.findMany({
+        where: { chatId, role: 'owner', userId: { not: adminId } },
+        select: { userId: true },
+      });
+      for (const o of otherOwners) {
+        await prisma.userChat.update({
+          where: { userId_chatId: { userId: o.userId, chatId } },
+          data: { role: 'admin' },
+        });
+        await syncChatAdminRole(chatId, o.userId, 'admin');
+      }
+    }
 
     res.json({ message: `Роль админа изменена на ${role}` });
   } catch (error: any) {

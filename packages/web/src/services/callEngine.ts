@@ -8,7 +8,6 @@
 // (coturn на 188.73.176.34 — решение 74; учётки вписываются при деплое).
 
 import { useCallStore } from '@/store/callStore';
-import { ensurePermission } from '@/services/permissions';
 
 let pc: RTCPeerConnection | null = null;
 let currentCallId: string | null = null;
@@ -84,9 +83,12 @@ function iceServers(): RTCIceServer[] {
 // ============================================================
 
 async function getLocalStream(callType: 'audio' | 'video'): Promise<MediaStream> {
-  // Правило §35 п.4: при запуске функции, требующей права, запрашиваем его.
-  await ensurePermission('microphone');
-  if (callType === 'video') await ensurePermission('camera');
+  // Тик. 1798197418: НЕ вызываем ensurePermission('microphone'/'camera') перед
+  // getUserMedia. ensurePermission сам открывает устройство и тут же закрывает
+  // трек, а следом getUserMedia открывает камеру ещё раз — на Android второе
+  // открытие не успевшего освободиться устройства даёт NotReadableError
+  // («камера занята другим устройством»). getUserMedia сам показывает запрос
+  // разрешения — это и есть запрос права при запуске функции (§35 п.2).
   if (callType === 'video') {
     try {
       return await navigator.mediaDevices.getUserMedia({
@@ -94,11 +96,26 @@ async function getLocalStream(callType: 'audio' | 'video'): Promise<MediaStream>
         video: { width: { ideal: 1280 }, height: { ideal: 720 } },
       });
     } catch {
-      // Камеры/видео нет — падаем в аудио, звонок не роняем.
+      // Камеры/видео нет или занята — падаем в аудио, звонок не роняем.
       return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     }
   }
   return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+}
+
+/** Понятная причина, почему не удалось получить медиапоток (тик. 1798197418). */
+function callMediaErrorMessage(err: unknown): string {
+  const name = (err as { name?: string })?.name ?? '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Нет доступа к микрофону/камере — разрешите доступ в браузере';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Микрофон или камера не найдены';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'Микрофон или камера заняты другим приложением — закройте его и повторите';
+  }
+  return 'Не удалось начать звонок';
 }
 
 // ============================================================
@@ -296,10 +313,7 @@ export async function startOutgoingCall(opts: {
     console.warn('[callEngine] startOutgoingCall failed:', err);
     useCallStore.getState().patchActive({
       status: 'failed',
-      statusMessage:
-        err instanceof Error && err.name === 'NotAllowedError'
-          ? 'Нет доступа к микрофону/камере'
-          : 'Не удалось начать звонок',
+      statusMessage: callMediaErrorMessage(err),
     });
   }
 }
@@ -344,7 +358,7 @@ export async function acceptIncomingCall(): Promise<void> {
     console.warn('[callEngine] acceptIncomingCall failed:', err);
     useCallStore.getState().patchActive({
       status: 'failed',
-      statusMessage: 'Нет доступа к микрофону/камере',
+      statusMessage: callMediaErrorMessage(err),
     });
   }
 }

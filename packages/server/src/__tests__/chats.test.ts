@@ -1,5 +1,13 @@
 import request from 'supertest';
+import { PrismaClient } from '@prisma/client';
 import { app, registerTestUser } from './helpers';
+
+// Тик. 1798197418: проверка ролей — роли участников читаются напрямую из БД.
+const prisma = new PrismaClient();
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
 
 describe('Chats API', () => {
   describe('POST /api/chats', () => {
@@ -667,6 +675,105 @@ describe('Chats API', () => {
         .send({ role: 'admin' });
 
       expect(res.status).toBe(403);
+    });
+
+    // ── Тик. 1798197418: владелец — особый, пока сам не передаст владение ──
+
+    it('админ с roles.manage не может понизить владельца (403)', async () => {
+      const owner = await registerTestUser();
+      const admin = await registerTestUser();
+
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ type: 'group', name: 'Owner Protection Chat' });
+      const chatId = createRes.body.id;
+
+      await request(app)
+        .post(`/api/chats/${chatId}/members`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ memberId: admin.id });
+      await request(app)
+        .put(`/api/chats/${chatId}/members/${admin.id}/role`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ role: 'admin' });
+
+      const res = await request(app)
+        .put(`/api/chats/${chatId}/members/${owner.id}/role`)
+        .set('Authorization', `Bearer ${admin.accessToken}`)
+        .send({ role: 'member' });
+      expect(res.status).toBe(403);
+
+      // И назначать owner сам себе админ тоже не может.
+      const self = await request(app)
+        .put(`/api/chats/${chatId}/members/${admin.id}/role`)
+        .set('Authorization', `Bearer ${admin.accessToken}`)
+        .send({ role: 'owner' });
+      expect(self.status).toBe(403);
+
+      const membership = await prisma.userChat.findUnique({
+        where: { userId_chatId: { userId: owner.id, chatId } },
+      });
+      expect(membership?.role).toBe('owner');
+    });
+
+    it('передача владения: owner назначает owner другому, прежний становится admin', async () => {
+      const owner = await registerTestUser();
+      const successor = await registerTestUser();
+
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ type: 'group', name: 'Owner Transfer Chat' });
+      const chatId = createRes.body.id;
+
+      await request(app)
+        .post(`/api/chats/${chatId}/members`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ memberId: successor.id });
+
+      const res = await request(app)
+        .put(`/api/chats/${chatId}/members/${successor.id}/role`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ role: 'owner' });
+      expect(res.status).toBe(200);
+
+      const rows = await prisma.userChat.findMany({ where: { chatId } });
+      const roles = Object.fromEntries(rows.map((r) => [r.userId, r.role]));
+      expect(roles[successor.id]).toBe('owner');
+      expect(roles[owner.id]).toBe('admin');
+
+      // Владелец в чате всегда один.
+      expect(rows.filter((r) => r.role === 'owner')).toHaveLength(1);
+    });
+
+    it('владелец не может снять роль owner с себя без передачи владения (400)', async () => {
+      const owner = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ type: 'group', name: 'Owner Self Demote Chat' });
+      const chatId = createRes.body.id;
+
+      const res = await request(app)
+        .put(`/api/chats/${chatId}/members/${owner.id}/role`)
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ role: 'member' });
+      expect(res.status).toBe(400);
+    });
+
+    it('владельца нельзя снять через DELETE /admins/:adminId (400)', async () => {
+      const owner = await registerTestUser();
+      const createRes = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .send({ type: 'group', name: 'Owner Delete Admin Chat' });
+      const chatId = createRes.body.id;
+
+      const res = await request(app)
+        .delete(`/api/chats/${chatId}/admins/${owner.id}`)
+        .set('Authorization', `Bearer ${owner.accessToken}`);
+      expect(res.status).toBe(400);
     });
   });
 

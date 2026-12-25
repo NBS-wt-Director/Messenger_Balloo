@@ -14,6 +14,8 @@ vi.mock('@/services/permissions', () => ({
   WEB_PERMISSIONS: [{ name: 'notifications', label: 'Уведомления', purpose: 'Сообщения' }],
   checkAllPermissions: (...a: any[]) => h.checkAllPermissions(...a),
   requestPermission: (...a: any[]) => h.requestPermission(...a),
+  permissionFailureMessage: (name: string, state: string) =>
+    state === 'busy' ? `${name} занят другим устройством.` : null,
 }));
 
 vi.mock('@/services/platform', () => ({

@@ -211,10 +211,14 @@ function PairScanScreen() {
         rafRef.current = requestAnimationFrame(scanLoop);
       } catch (e: any) {
         if (cancelled) return;
+        // Тик. 1798197418: занятое устройство — не «нет доступа».
+        const busy = e?.name === 'NotReadableError' || e?.name === 'TrackStartError';
         setError(
           e?.name === 'NotAllowedError'
             ? 'Нет доступа к камере. Разрешите доступ в браузере.'
-            : 'Не удалось открыть камеру на этом устройстве.'
+            : busy
+              ? 'Камера занята другим приложением или устройством. Закройте его и повторите.'
+              : 'Не удалось открыть камеру на этом устройстве.'
         );
         setPhase('error');
       }

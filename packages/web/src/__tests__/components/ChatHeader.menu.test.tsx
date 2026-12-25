@@ -79,3 +79,30 @@ describe('ChatHeader — блокировка (тик. 1797663652 B-3)', () => {
     expect(onBlock).not.toHaveBeenCalled();
   });
 });
+
+// Тик. 1798197418 — меню администратора: «⚙️ Настройки группы/канала».
+describe('ChatHeader — меню администратора (тик. 1798197418)', () => {
+  it('в группе с onSettings показывает «Настройки группы» и вызывает переход', () => {
+    const onSettings = vi.fn();
+    render(<ChatHeader chat={groupChat} onSettings={onSettings} />);
+    openMenu();
+
+    fireEvent.click(screen.getByText('⚙️ Настройки группы'));
+    expect(onSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('без onSettings (не owner/admin) пункта нет', () => {
+    render(<ChatHeader chat={groupChat} />);
+    openMenu();
+
+    expect(screen.queryByText('⚙️ Настройки группы')).toBeNull();
+  });
+
+  it('в личном чате пункт не показывается', () => {
+    const onSettings = vi.fn();
+    render(<ChatHeader chat={directChat} onSettings={onSettings} />);
+    openMenu();
+
+    expect(screen.queryByText('⚙️ Настройки группы')).toBeNull();
+  });
+});

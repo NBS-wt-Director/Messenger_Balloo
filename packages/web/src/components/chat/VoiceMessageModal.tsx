@@ -23,7 +23,6 @@
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { api } from '@/services/api';
-import { ensurePermission } from '@/services/permissions';
 
 type VoiceState = 'idle' | 'recording' | 'preview' | 'sending';
 type Tab = 'audio' | 'video';
@@ -220,8 +219,11 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
   const startAudioRecording = useCallback(async () => {
     setError(null);
     try {
-      // Правило §35 п.4: при запуске функции, требующей права, запрашиваем его.
-      await ensurePermission('microphone');
+      // Тик. 1798197418: убран ensurePermission('microphone') перед
+      // getUserMedia — он открывал микрофон и сразу закрывал трек, а следом
+      // getUserMedia открывал его ещё раз; на Android это давало
+      // NotReadableError («устройство занято»). getUserMedia сам показывает
+      // запрос разрешения (§35 п.2).
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       micStreamRef.current = stream;
 

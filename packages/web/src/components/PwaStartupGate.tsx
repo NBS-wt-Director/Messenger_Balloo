@@ -13,6 +13,7 @@ import {
   WEB_PERMISSIONS,
   checkAllPermissions,
   requestPermission,
+  permissionFailureMessage,
   type PermissionState,
   type WebPermission,
 } from '@/services/permissions';
@@ -35,6 +36,7 @@ const PERMISSION_STATE_LABELS: Record<PermissionState, string> = {
   granted: 'Разрешено',
   denied: 'Запрещено в браузере',
   prompt: 'Не выдано',
+  busy: 'Занято другим устройством',
   unsupported: 'Не поддерживается',
 };
 
@@ -53,7 +55,7 @@ export function PwaStartupGate() {
       if (cancelled) return;
       setPermRows(rows);
       const needsAction = rows.some(
-        (r) => r.state === 'prompt' || r.state === 'denied'
+        (r) => r.state === 'prompt' || r.state === 'denied' || r.state === 'busy'
       );
       let dismissed = false;
       try {
@@ -180,15 +182,20 @@ export function PwaStartupGate() {
                       Запрещено — разрешите в настройках сайта (значок слева от адреса).
                     </div>
                   )}
+                  {state === 'busy' && (
+                    <div className="text-xs text-muted">
+                      {permissionFailureMessage(permission.name, state)}
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="chip chip--outline">{PERMISSION_STATE_LABELS[state]}</span>
-                  {state === 'prompt' && (
+                  {(state === 'prompt' || state === 'busy') && (
                     <button
                       className="btn btn--primary btn--sm"
                       onClick={() => void handleAllow(permission)}
                     >
-                      Разрешить
+                      {state === 'busy' ? 'Повторить' : 'Разрешить'}
                     </button>
                   )}
                 </div>

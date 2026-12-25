@@ -55,6 +55,12 @@ interface ChatHeaderProps {
   onSelectMessages?: () => void;
   /** Тик. 1798055407: голосовые каналы группы (экран `/group/:chatId/voice`). */
   onVoiceChannels?: () => void;
+  /**
+   * Тик. 1798197418: меню администратора — переход в настройки группы/канала
+   * (`/group/:chatId/settings`, `/channel/:chatId/settings`). Передаётся только
+   * owner/admin чата.
+   */
+  onSettings?: () => void;
 }
 
 function getInitials(name: string): string {
@@ -95,6 +101,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onViewAttachments,
   onSelectMessages,
   onVoiceChannels,
+  onSettings,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -151,6 +158,16 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     // Тик. 1798055407: голосовые каналы — только в группе/канале.
     ...(chat.type === 'group' || chat.type === 'channel'
       ? [{ label: '🔊 Голосовые каналы', action: onVoiceChannels }]
+      : []),
+    // Тик. 1798197418: меню администратора — настройки группы/канала
+    // (только owner/admin; для остальных пункт не показывается).
+    ...(onSettings && (chat.type === 'group' || chat.type === 'channel')
+      ? [
+          {
+            label: chat.type === 'group' ? '⚙️ Настройки группы' : '⚙️ Настройки канала',
+            action: onSettings,
+          },
+        ]
       : []),
     { label: chat.pinned ? '📌 Открепить чат' : '📌 Закрепить чат', action: onPin },
     { label: chat.muted ? '🔇 Включить уведомления' : '🔇 Заглушить', action: onMute },
