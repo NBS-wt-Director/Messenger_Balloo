@@ -137,6 +137,52 @@ describe('Invites link flow (тик. 1795270823)', () => {
     expect(res.status).toBe(400);
   });
 
+  // Тик. 1798208484: настройки QR хранятся на сервере (InviteLink.qrSettings).
+  it('создаёт приглашение с qrSettings и сохраняет их (1798208484)', async () => {
+    const qrSettings = {
+      theme: 'russian',
+      logo: 'balloo',
+      titleTop: 'Команда',
+      titleBottom: 'Мы есть в Balloo. Присоединяйся!',
+      orientation: 'portrait',
+    };
+    const res = await request(app)
+      .post('/api/invites')
+      .set('Authorization', `Bearer ${inviter.accessToken}`)
+      .send({ chatId: groupId, qrSettings });
+
+    expect(res.status).toBe(201);
+    expect(res.body.qrSettings).toEqual(qrSettings);
+
+    const list = await request(app)
+      .get('/api/invites')
+      .set('Authorization', `Bearer ${inviter.accessToken}`);
+    expect(list.status).toBe(200);
+    const row = list.body.find((i: any) => i.id === res.body.id);
+    expect(row.qrSettings).toEqual(qrSettings);
+  });
+
+  it('PATCH /api/invites/:id обновляет qrSettings; чужому — 403 (1798208484)', async () => {
+    const created = await request(app)
+      .post('/api/invites')
+      .set('Authorization', `Bearer ${inviter.accessToken}`)
+      .send({ chatId: groupId });
+    expect(created.status).toBe(201);
+
+    const patched = await request(app)
+      .patch(`/api/invites/${created.body.id}`)
+      .set('Authorization', `Bearer ${inviter.accessToken}`)
+      .send({ qrSettings: { theme: 'dark', logo: 'none', orientation: 'landscape' } });
+    expect(patched.status).toBe(200);
+    expect(patched.body.qrSettings).toEqual({ theme: 'dark', logo: 'none', orientation: 'landscape' });
+
+    const foreign = await request(app)
+      .patch(`/api/invites/${created.body.id}`)
+      .set('Authorization', `Bearer ${invitee.accessToken}`)
+      .send({ qrSettings: { theme: 'light' } });
+    expect(foreign.status).toBe(403);
+  });
+
   it('регистрация с inviteCode засчитывает реферал', async () => {
     const newUser = await registerTestUser();
     // Регистрируем ещё одного и применяем приглашение через сервис напрямую

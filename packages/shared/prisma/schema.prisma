@@ -664,6 +664,7 @@ model InviteLink {
   groupIds   Json?    // массив id групп (тик. 1792160011)
   addToContacts Boolean @default(false) // добавлять принявшего в контакты создателя (тик. 1795270823)
   message       String? @db.Text         // текст на странице приглашения (тик. 1795270823)
+  qrSettings    Json?                    // настройки QR-оформления приглашения (тик. 1798208484)
   createdAt  BigInt   @default(0)
   updatedAt  BigInt   @default(0)
 

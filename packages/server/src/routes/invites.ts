@@ -4,6 +4,7 @@ const router = Router() as import('express').Router;
 import {
   getInvitesCtrl,
   createInviteCtrl,
+  updateInviteCtrl,
   deleteInviteCtrl,
   acceptInviteCtrl,
   acceptInviteByCodeCtrl,
@@ -38,6 +39,11 @@ router.post('/', authRequired, createInviteCtrl);
 // POST /api/invites/accept/:code — принять приглашение по коду (auth)
 // ============================================================
 router.post('/accept/:code', authRequired, acceptInviteByCodeCtrl);
+
+// ============================================================
+// PATCH /api/invites/:id — обновление приглашения (настройки QR)
+// ============================================================
+router.patch('/:id', authRequired, updateInviteCtrl);
 
 // ============================================================
 // DELETE /api/invites/:id — отмена приглашения

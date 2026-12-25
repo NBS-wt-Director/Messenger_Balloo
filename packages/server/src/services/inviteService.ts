@@ -118,6 +118,7 @@ export const getInvites = async (userId: string) => {
       usedCount: inv.usedCount,
       addToContacts: inv.addToContacts,
       message: inv.message,
+      qrSettings: inv.qrSettings ?? null,
       expiresAt: inv.expiresAt ? Number(inv.expiresAt) : null,
       createdAt: Number(inv.createdAt),
     };
@@ -136,6 +137,8 @@ export interface CreateInviteInput {
   maxUses?: number | null;
   ttlType?: string;
   expiresAt?: number | null;
+  /** Настройки QR-оформления (тик. 1798208484); произвольный JSON. */
+  qrSettings?: Record<string, unknown> | null;
 }
 
 export const createInvite = async (userId: string, input: CreateInviteInput) => {
@@ -165,6 +168,7 @@ export const createInvite = async (userId: string, input: CreateInviteInput) => 
       groupIds: input.groupIds && input.groupIds.length ? input.groupIds : undefined,
       addToContacts: input.addToContacts ?? false,
       message: input.message ?? null,
+      qrSettings: (input.qrSettings ?? undefined) as any,
       createdAt: now,
       updatedAt: now,
     },
@@ -180,7 +184,49 @@ export const createInvite = async (userId: string, input: CreateInviteInput) => 
     usedCount: inviteLink.usedCount,
     addToContacts: inviteLink.addToContacts,
     message: inviteLink.message,
+    qrSettings: inviteLink.qrSettings ?? null,
     createdAt: Number(inviteLink.createdAt),
+  };
+};
+
+// ============================================================
+// Обновление приглашения (настройки QR — тик. 1798208484)
+// ============================================================
+
+export interface UpdateInviteInput {
+  qrSettings?: Record<string, unknown> | null;
+  message?: string | null;
+  addToContacts?: boolean;
+}
+
+export const updateInvite = async (userId: string, inviteId: string, input: UpdateInviteInput) => {
+  const invite = await prisma.inviteLink.findUnique({ where: { id: inviteId } });
+  if (!invite) {
+    throw new Error('Приглашение не найдено');
+  }
+  if (invite.creatorId !== userId) {
+    throw new Error('Доступ запрещён: только создатель может изменять приглашение');
+  }
+
+  const data: Record<string, unknown> = { updatedAt: nowSec() };
+  if (input.qrSettings !== undefined) data.qrSettings = input.qrSettings;
+  if (input.message !== undefined) data.message = input.message;
+  if (input.addToContacts !== undefined) data.addToContacts = input.addToContacts;
+
+  const updated = await prisma.inviteLink.update({
+    where: { id: inviteId },
+    data: data as any,
+  });
+
+  return {
+    id: updated.id,
+    chatId: updated.chatId,
+    code: updated.code,
+    url: `https://balloo.su/#/join/${updated.code}`,
+    addToContacts: updated.addToContacts,
+    message: updated.message,
+    qrSettings: updated.qrSettings ?? null,
+    expiresAt: updated.expiresAt ? Number(updated.expiresAt) : null,
   };
 };
 

@@ -9,6 +9,7 @@ import {
   acceptInviteByCode,
   previewInvite,
   createInvite,
+  updateInvite,
   getReferrals,
 } from '../services/inviteService';
 import { internalError } from '../middleware/errorHandler';
@@ -28,7 +29,8 @@ export const getInvitesCtrl = async (req: AuthenticatedRequest, res: Response, n
 export const createInviteCtrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user!.id;
-    const { chatId, groupIds, addToContacts, message, maxUses, ttlType, expiresAt } = req.body ?? {};
+    const { chatId, groupIds, addToContacts, message, maxUses, ttlType, expiresAt, qrSettings } =
+      req.body ?? {};
 
     if (!chatId) {
       res.status(400).json({ error: 'Bad Request', message: 'chatId обязателен' });
@@ -43,6 +45,10 @@ export const createInviteCtrl = async (req: AuthenticatedRequest, res: Response,
       maxUses: maxUses != null ? parseInt(String(maxUses), 10) : null,
       ttlType: typeof ttlType === 'string' ? ttlType : 'permanent',
       expiresAt: expiresAt != null ? parseInt(String(expiresAt), 10) : null,
+      qrSettings:
+        qrSettings && typeof qrSettings === 'object' && !Array.isArray(qrSettings)
+          ? qrSettings
+          : null,
     });
 
     res.status(201).json(result);
@@ -75,6 +81,40 @@ export const deleteInviteCtrl = async (req: AuthenticatedRequest, res: Response,
       res.status(403).json({ error: 'Forbidden', message: error.message });
     } else {
       internalError(res, error, 'inviteController.deleteInviteCtrl');
+    }
+  }
+};
+
+// PATCH /api/invites/:id — обновление приглашения (настройки QR, тик. 1798208484)
+export const updateInviteCtrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: inviteId } = req.params;
+    const { qrSettings, message, addToContacts } = req.body ?? {};
+
+    if (!inviteId) {
+      res.status(400).json({ error: 'Bad Request', message: 'id обязателен' });
+      return;
+    }
+
+    const result = await updateInvite(userId, inviteId, {
+      qrSettings:
+        qrSettings === null
+          ? null
+          : qrSettings && typeof qrSettings === 'object' && !Array.isArray(qrSettings)
+            ? qrSettings
+            : undefined,
+      message: message === undefined ? undefined : typeof message === 'string' ? message : null,
+      addToContacts: addToContacts === undefined ? undefined : !!addToContacts,
+    });
+    res.json(result);
+  } catch (error: any) {
+    if (error.message === 'Приглашение не найдено') {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else {
+      internalError(res, error, 'inviteController.updateInviteCtrl');
     }
   }
 };
