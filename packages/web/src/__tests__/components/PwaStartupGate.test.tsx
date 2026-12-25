@@ -93,4 +93,24 @@ describe('PwaStartupGate (тик. 1798105300)', () => {
     await waitFor(() => expect(h.checkAllPermissions).toHaveBeenCalled());
     expect(queryByRole('dialog', { name: 'Установить приложение' })).toBeNull();
   });
+
+  // Тик. 1798208484: окно при запуске только для нерешённых прав.
+  it('не показывает окно, если все права решены (denied)', async () => {
+    h.checkAllPermissions.mockResolvedValue([{ permission, state: 'denied' }]);
+    const { queryByRole } = render(<PwaStartupGate />);
+    await waitFor(() => expect(h.checkAllPermissions).toHaveBeenCalled());
+    expect(queryByRole('dialog', { name: 'Права приложения' })).toBeNull();
+  });
+
+  it('не показывает окно повторно, если право уже показано при запуске', async () => {
+    h.checkAllPermissions.mockResolvedValue([{ permission, state: 'prompt' }]);
+    const { unmount, findByRole } = render(<PwaStartupGate />);
+    await findByRole('dialog', { name: 'Права приложения' });
+    unmount();
+
+    // Второй запуск: право уже в balloo-permissions-shown → окно не показываем.
+    const { queryByRole } = render(<PwaStartupGate />);
+    await waitFor(() => expect(h.checkAllPermissions).toHaveBeenCalledTimes(2));
+    expect(queryByRole('dialog', { name: 'Права приложения' })).toBeNull();
+  });
 });

@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import jsQR from 'jsqr';
 import { PageChrome } from '@/components/chrome/PageChrome';
 import { api } from '@/services/api';
+import { ensurePermissionsOrForm } from '@/services/permissions';
 import { parsePairDeepLink } from '@/utils/pairLink';
 
 type Phase = 'starting' | 'scanning' | 'confirming' | 'done' | 'error';
@@ -193,6 +194,13 @@ function PairScanScreen() {
     };
 
     const start = async () => {
+      // Тик. 1798208484: если права на камеру нет — показываем форму,
+      // сканирование не начинаем.
+      if (!(await ensurePermissionsOrForm(['camera']))) {
+        setPhase('error');
+        setError('Нужен доступ к камере — разрешите его в форме.');
+        return;
+      }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },

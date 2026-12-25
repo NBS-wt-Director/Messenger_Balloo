@@ -23,6 +23,7 @@
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { api } from '@/services/api';
+import { ensurePermissionsOrForm } from '@/services/permissions';
 
 type VoiceState = 'idle' | 'recording' | 'preview' | 'sending';
 type Tab = 'audio' | 'video';
@@ -218,6 +219,9 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
   // ─── Вкладка «Аудио» ──────────────────────────────────────────────
   const startAudioRecording = useCallback(async () => {
     setError(null);
+    // Тик. 1798208484: если права на микрофон нет — показываем общую форму
+    // с выделенным правом; запись не запускаем до выдачи.
+    if (!(await ensurePermissionsOrForm(['microphone']))) return;
     try {
       // Тик. 1798197418: убран ensurePermission('microphone') перед
       // getUserMedia — он открывал микрофон и сразу закрывал трек, а следом
@@ -348,6 +352,8 @@ export const VoiceMessageModal: React.FC<VoiceMessageModalProps> = ({
 
   const startVideoRecording = useCallback(async () => {
     setError(null);
+    // Тик. 1798208484: видео требует и микрофон, и камеру.
+    if (!(await ensurePermissionsOrForm(['microphone', 'camera']))) return;
     setCamModeBusy(true);
     try {
       // Микрофон (отдельно от камер — переключение камер его не трогает)

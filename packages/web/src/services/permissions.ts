@@ -13,6 +13,8 @@
 // Если право уже запрещено (`denied`), браузер повторно не спросит —
 // показываем инструкцию «Разрешить в настройках сайта».
 
+import { usePermissionRequestStore } from '@/store/permissionRequestStore';
+
 export type WebPermissionName =
   | 'notifications'
   | 'microphone'
@@ -160,4 +162,31 @@ export async function checkAllPermissions(): Promise<
       state: await queryPermission(permission.name),
     }))
   );
+}
+
+/**
+ * Открыть общую форму прав (тик. 1798208484). Вызывается функцией, которой
+ * при запуске не хватает права; недостающее право выделяется рамкой.
+ * Форму рисует <PermissionRequestModal /> (смонтирована в App.tsx).
+ */
+export function openPermissionRequest(names?: WebPermissionName[]): void {
+  usePermissionRequestStore.getState().openRequest(names ?? []);
+}
+
+/**
+ * Проверка прав перед запуском функции (тик. 1798208484). Если чего-то не
+ * хватает (prompt/denied/busy) — открывает общую форму с недостающими правами
+ * (они выделяются рамкой) и возвращает false; иначе true.
+ */
+export async function ensurePermissionsOrForm(
+  names: WebPermissionName[]
+): Promise<boolean> {
+  const missing: WebPermissionName[] = [];
+  for (const name of names) {
+    const state = await queryPermission(name);
+    if (state !== 'granted' && state !== 'unsupported') missing.push(name);
+  }
+  if (missing.length === 0) return true;
+  openPermissionRequest(missing);
+  return false;
 }

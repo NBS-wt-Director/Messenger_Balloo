@@ -7,6 +7,7 @@ import { CookieBanner } from '@/components/ui/CookieBanner';
 import { IncomingCallOverlay } from '@/components/call/IncomingCallOverlay';
 import { IncomingGroupCallOverlay } from '@/components/call/IncomingGroupCallOverlay';
 import { PwaStartupGate } from '@/components/PwaStartupGate';
+import { PermissionRequestModal } from '@/components/PermissionRequestModal';
 import { hasAnalyticsConsent } from '@/utils/cookieUtils';
 import { initYandexMetrika } from '@/utils/yandex-metrika';
 import { useAppBadge } from '@/hooks/useAppBadge';
@@ -37,6 +38,8 @@ function App() {
             <IncomingGroupCallOverlay />
             {/* Тик. 1798105300: права при запуске + предложение установки PWA */}
             <PwaStartupGate />
+            {/* Тик. 1798208484: форма прав, которую вызывает функция при нехватке права */}
+            <PermissionRequestModal />
           </PresenceProvider>
         </AuthProvider>
       </I18nProvider>

@@ -10,16 +10,14 @@
 //    «Поделиться → На экран Домой». Отказ запоминаем в localStorage.
 import { useCallback, useEffect, useState } from 'react';
 import {
-  WEB_PERMISSIONS,
   checkAllPermissions,
   requestPermission,
-  permissionFailureMessage,
-  type PermissionState,
   type WebPermission,
 } from '@/services/permissions';
 import { isMobileDevice, isStandalonePwa } from '@/services/platform';
+import { PermissionListModal, type PermissionRow } from './PermissionListModal';
 
-const PERMISSIONS_DISMISSED_KEY = 'balloo-permissions-dismissed';
+const PERMISSIONS_SHOWN_KEY = 'balloo-permissions-shown';
 const INSTALL_DISMISSED_KEY = 'balloo-pwa-install-dismissed';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -27,43 +25,57 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-interface PermissionRow {
-  permission: WebPermission;
-  state: PermissionState;
+/** Права, окно по которым уже показывалось при запуске (тик. 1798208484). */
+function getShownPermissions(): string[] {
+  try {
+    const raw = localStorage.getItem(PERMISSIONS_SHOWN_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
-const PERMISSION_STATE_LABELS: Record<PermissionState, string> = {
-  granted: 'Разрешено',
-  denied: 'Запрещено в браузере',
-  prompt: 'Не выдано',
-  busy: 'Занято другим устройством',
-  unsupported: 'Не поддерживается',
-};
+function markPermissionsShown(names: string[]): void {
+  try {
+    const current = new Set(getShownPermissions());
+    names.forEach((n) => current.add(n));
+    localStorage.setItem(PERMISSIONS_SHOWN_KEY, JSON.stringify([...current]));
+  } catch {
+    // localStorage недоступен — не страшно.
+  }
+}
 
 export function PwaStartupGate() {
   const [permRows, setPermRows] = useState<PermissionRow[]>([]);
   const [permOpen, setPermOpen] = useState(false);
+  const [permHighlight, setPermHighlight] = useState<string[]>([]);
   const [installOpen, setInstallOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isIos, setIsIos] = useState(false);
 
-  // ── Права при запуске ────────────────────────────────────────────
+  // ── Права при запуске (тик. 1798208484) ──────────────────────────
+  // Окно показываем ТОЛЬКО для прав, по которым пользователь ещё не принимал
+  // решения (state === 'prompt') и которые мы ещё не показывали. Если все права
+  // решены (granted/denied) — не показываем: одно и то же окно при каждом
+  // запуске раздражает. Недостающее право функция запросит сама (форма).
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const rows = await checkAllPermissions();
       if (cancelled) return;
       setPermRows(rows);
-      const needsAction = rows.some(
-        (r) => r.state === 'prompt' || r.state === 'denied' || r.state === 'busy'
-      );
-      let dismissed = false;
-      try {
-        dismissed = sessionStorage.getItem(PERMISSIONS_DISMISSED_KEY) === '1';
-      } catch {
-        dismissed = false;
+      const undecided = rows
+        .filter((r) => r.state === 'prompt')
+        .map((r) => r.permission.name);
+      const shown = getShownPermissions();
+      const toShow = undecided.filter((n) => !shown.includes(n));
+      if (toShow.length > 0) {
+        markPermissionsShown(toShow);
+        setPermHighlight(toShow);
+        setPermOpen(true);
       }
-      if (needsAction && !dismissed) setPermOpen(true);
     })();
     return () => {
       cancelled = true;
@@ -79,11 +91,6 @@ export function PwaStartupGate() {
 
   const closePermissions = useCallback(() => {
     setPermOpen(false);
-    try {
-      sessionStorage.setItem(PERMISSIONS_DISMISSED_KEY, '1');
-    } catch {
-      // sessionStorage недоступен — просто закрываем.
-    }
   }, []);
 
   // ── Предложение установки PWA на мобильном ──────────────────────
@@ -154,60 +161,12 @@ export function PwaStartupGate() {
   return (
     <>
       {permOpen && permRows.length > 0 && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Права приложения"
-          style={overlayStyle}
-        >
-          <div
-            className="card"
-            style={{ width: 480, maxWidth: '100%', background: 'var(--bg-secondary)', padding: 24 }}
-          >
-            <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>🔐 Права приложения</h3>
-            <p className="text-sm text-muted" style={{ marginBottom: 16 }}>
-              Для работы Balloo не хватает некоторых разрешений браузера.
-            </p>
-            {permRows.map(({ permission, state }) => (
-              <div
-                key={permission.name}
-                className="flex items-center justify-between"
-                style={{ marginBottom: 10, gap: 12 }}
-              >
-                <div>
-                  <strong>{permission.label}</strong>
-                  <div className="text-xs text-muted">{permission.purpose}</div>
-                  {state === 'denied' && (
-                    <div className="text-xs text-muted">
-                      Запрещено — разрешите в настройках сайта (значок слева от адреса).
-                    </div>
-                  )}
-                  {state === 'busy' && (
-                    <div className="text-xs text-muted">
-                      {permissionFailureMessage(permission.name, state)}
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="chip chip--outline">{PERMISSION_STATE_LABELS[state]}</span>
-                  {(state === 'prompt' || state === 'busy') && (
-                    <button
-                      className="btn btn--primary btn--sm"
-                      onClick={() => void handleAllow(permission)}
-                    >
-                      {state === 'busy' ? 'Повторить' : 'Разрешить'}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-            <div className="flex gap-2" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
-              <button className="btn btn--tertiary" onClick={closePermissions}>
-                Закрыть
-              </button>
-            </div>
-          </div>
-        </div>
+        <PermissionListModal
+          rows={permRows}
+          highlight={permHighlight}
+          onAllow={(permission) => void handleAllow(permission)}
+          onClose={closePermissions}
+        />
       )}
 
       {installOpen && (

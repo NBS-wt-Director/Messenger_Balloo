@@ -8,6 +8,7 @@
 // (coturn на 188.73.176.34 — решение 74; учётки вписываются при деплое).
 
 import { useCallStore } from '@/store/callStore';
+import { ensurePermissionsOrForm, type WebPermissionName } from '@/services/permissions';
 
 let pc: RTCPeerConnection | null = null;
 let currentCallId: string | null = null;
@@ -274,6 +275,12 @@ export async function startOutgoingCall(opts: {
   peerName: string;
   callType: 'audio' | 'video';
 }): Promise<void> {
+  // Тик. 1798208484: если прав нет — показываем форму с недостающим правом,
+  // звонок не начинаем.
+  const perms: WebPermissionName[] =
+    opts.callType === 'video' ? ['microphone', 'camera'] : ['microphone'];
+  if (!(await ensurePermissionsOrForm(perms))) return;
+
   resetEngine();
   currentCallId = opts.callId;
 
@@ -325,6 +332,11 @@ export async function startOutgoingCall(opts: {
 export async function acceptIncomingCall(): Promise<void> {
   const { incoming } = useCallStore.getState();
   if (!incoming) return;
+
+  // Тик. 1798208484: если прав нет — показываем форму, звонок не принимаем.
+  const perms: WebPermissionName[] =
+    incoming.callType === 'video' ? ['microphone', 'camera'] : ['microphone'];
+  if (!(await ensurePermissionsOrForm(perms))) return;
 
   resetEngine();
   currentCallId = incoming.callId;
