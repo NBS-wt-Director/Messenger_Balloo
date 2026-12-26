@@ -206,6 +206,55 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     expect(input.value).toBe('https://balloo.su/#/join/xyz789');
   });
 
+  // Тик. 1798236500: сервер (chatService.getChatInfo) отдаёт участников ПЛОСКО
+  // ({ id, username, displayName, ... } без вложенного `user`). Прошлые тесты
+  // мокали вложенную форму — реальный прод падал с «Cannot read properties of
+  // undefined (reading 'id')». Здесь — реальная форма сервера.
+  it('рендерит участников в ПЛОСКОЙ форме сервера (тик. 1798236500)', async () => {
+    h.getChatInfo.mockResolvedValue({
+      id: 'c1',
+      name: 'Рабочая группа',
+      description: null,
+      avatarUrl: null,
+      memberCount: 2,
+      role: 'owner',
+      members: [
+        {
+          id: 'u1',
+          username: 'petr',
+          displayName: 'Пётр',
+          avatarUrl: null,
+          role: 'owner',
+          joinedAt: 1700000000,
+          accountStatus: 'active',
+          online: false,
+          muted: false,
+          mutedUntil: null,
+        },
+        {
+          id: 'u2',
+          username: 'anna',
+          displayName: 'Анна',
+          avatarUrl: null,
+          role: 'member',
+          joinedAt: 1700000001,
+          accountStatus: 'active',
+          online: true,
+          muted: false,
+          mutedUntil: null,
+        },
+      ],
+    });
+    const { container } = renderScreen();
+    await waitFor(() => expect(h.getChatInfo).toHaveBeenCalledWith('c1'));
+    expect(container.textContent).toContain('Рабочая группа');
+    // Экран не упал в loadError
+    expect(container.textContent).not.toContain('Cannot read properties');
+    fireEvent.click(container.querySelector('.settings-nav__item:nth-child(2)')!);
+    await waitFor(() => expect(container.textContent).toContain('Пётр'));
+    expect(container.textContent).toContain('@anna');
+  });
+
   it('«Инагент»: чекбоксы стран и сохранение PUT (тик. 1798055900)', async () => {
     const { container } = renderScreen();
     await waitFor(() => expect(h.getChatInfo).toHaveBeenCalled());

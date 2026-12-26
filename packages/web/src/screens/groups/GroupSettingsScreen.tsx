@@ -211,12 +211,20 @@ function GroupSettingsScreen() {
       setGroupName(info.name ?? '');
       setGroupDescription(info.description ?? '');
       setGroupAvatar(info.avatarUrl ?? null);
-      const list: GroupMember[] = (info.members ?? []).map((m: any) => ({
-        id: m.user.id,
-        user: m.user,
-        role: m.role,
-        joinedAt: Number(m.joinedAt ?? 0),
-      }));
+      // Сервер (chatService.getChatInfo) отдаёт участников ПЛОСКО: { id,
+      // username, displayName, avatarUrl, role, ... } — вложенного `user` нет.
+      // Подстраховка `m.user ?? m` покрывает старые моки/другие источники.
+      // (тикет 1798236500: было m.user.id → «Cannot read properties of
+      // undefined (reading 'id')» на реальном проде.)
+      const list: GroupMember[] = (info.members ?? []).map((m: any) => {
+        const u = m.user ?? m;
+        return {
+          id: u.id,
+          user: u,
+          role: m.role,
+          joinedAt: Number(m.joinedAt ?? 0),
+        };
+      });
       setMembers(list);
       setMemberCount(info.memberCount ?? list.length);
       setMyRole(info.role ?? '');
