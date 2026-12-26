@@ -45,7 +45,12 @@ const toState = (view: GroupCallView): GroupCallState => ({
   type: view.type === 'video' ? 'video' : 'audio',
   status: view.status === 'ended' ? 'ended' : 'ongoing',
   initiatorId: view.initiatorId ?? '',
-  startedAt: view.startedAt ?? Date.now(),
+  // Тик. 1798281147: сервер отдаёт startedAt в unix-СЕКундах (Call.startedAt —
+  // BigInt, см. groupCallService.toGroupCallView), а таймер экрана считает
+  // разницу с Date.now() (миллисекунды). Без перевода таймер показывал
+  // абсурдные значения («499023:…»). Та же convention, что у истории звонков
+  // (CallsScreen: new Date(Number(timestamp) * 1000)).
+  startedAt: view.startedAt ? view.startedAt * 1000 : Date.now(),
   participants: (view.participants ?? []).map((p): GroupCallParticipant => ({
     userId: p.userId,
     displayName: p.displayName || p.userId,

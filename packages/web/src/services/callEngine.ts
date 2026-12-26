@@ -15,6 +15,16 @@ let currentCallId: string | null = null;
 let ws: WebSocket | null = null;
 /** ICE-кандидаты, пришедшие до remote description (буфер до setRemoteDescription). */
 let pendingCandidates: RTCIceCandidateInit[] = [];
+/**
+ * Тик. 1798281147: отложенные сигналы звонящего (SDP-offer / ICE), пришедшие
+ * до того, как наш PC готов их применить: вызываемый ещё не нажал «Ответить»
+ * (currentCallId === null) или `acceptIncomingCall` поднимает медиа (pc === null).
+ * Раньше такие кадры молча отбрасывались → после «Ответить» нечего было
+ * соединять («дозвон идёт, соединения нет»).
+ */
+let pendingRemoteSdp: RTCSessionDescriptionInit | null = null;
+/** callId, к которому относится `pendingRemoteSdp`/`pendingCandidates`. */
+let pendingSignalCallId: string | null = null;
 /** Тик. 1797603504: счётчик попыток переподключения (максимум 3). */
 let retryAttempts = 0;
 const MAX_RETRY_ATTEMPTS = 3;
@@ -249,6 +259,56 @@ async function flushPendingCandidates(): Promise<void> {
   }
 }
 
+/**
+ * Тик. 1798281147: сохранить сигнал звонящего, который пришёл раньше нашего
+ * offer/PC (вызываемый ещё не ответил). Позже `applyPendingSignals` применит
+ * его, как только PeerConnection будет готов.
+ */
+function bufferIncomingSignal(
+  callId: string,
+  data: { sdp?: unknown; candidate?: unknown }
+): void {
+  if (pendingSignalCallId !== callId) {
+    pendingSignalCallId = callId;
+    pendingRemoteSdp = null;
+    pendingCandidates = [];
+  }
+  if (data.sdp) {
+    pendingRemoteSdp = data.sdp as RTCSessionDescriptionInit;
+  } else if (data.candidate) {
+    pendingCandidates.push(data.candidate as RTCIceCandidateInit);
+  }
+}
+
+/**
+ * Тик. 1798281147: применить отложенные сигналы к готовому PC. Для offer —
+ * setRemoteDescription + ответ (иначе соединение не устанавливается);
+ * ICE-кандидаты — в `addIceCandidate` после remote description.
+ */
+async function applyPendingSignals(callId: string): Promise<void> {
+  if (!pc) return;
+  const sdp = pendingSignalCallId === callId ? pendingRemoteSdp : null;
+  pendingRemoteSdp = null;
+  pendingSignalCallId = null;
+
+  if (sdp) {
+    await pc.setRemoteDescription(sdp);
+    await flushPendingCandidates();
+    if (sdp.type === 'offer') {
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sendCallMessage({
+        type: 'call.signal',
+        callId,
+        data: { sdp: pc.localDescription?.toJSON() },
+      });
+    }
+    return;
+  }
+
+  await flushPendingCandidates();
+}
+
 /** Добавить локальные дорожки в pc и запомнить сендеры (тик. 1797603505). */
 function addLocalTracks(connection: RTCPeerConnection, stream: MediaStream): void {
   for (const track of stream.getTracks()) {
@@ -338,8 +398,21 @@ export async function acceptIncomingCall(): Promise<void> {
     incoming.callType === 'video' ? ['microphone', 'camera'] : ['microphone'];
   if (!(await ensurePermissionsOrForm(perms))) return;
 
+  // Тик. 1798281147: offer/ICE звонящего могли прийти до «Ответить» —
+  // сохраняем их поверх resetEngine() ниже (снимок сразу перед сбросом,
+  // чтобы не потерять кадры, пришедшие во время запроса прав).
+  const early =
+    pendingSignalCallId === incoming.callId
+      ? { sdp: pendingRemoteSdp, candidates: [...pendingCandidates] }
+      : { sdp: null as RTCSessionDescriptionInit | null, candidates: [] as RTCIceCandidateInit[] };
+
   resetEngine();
   currentCallId = incoming.callId;
+  // Пока поднимаем медиа, могут прийти новые сигналы (pc ещё null) — их
+  // дописываем к сохранённым ранним.
+  pendingSignalCallId = incoming.callId;
+  pendingRemoteSdp = early.sdp;
+  pendingCandidates = early.candidates;
 
   useCallStore.getState().setIncoming(null);
   useCallStore.getState().setActive({
@@ -363,6 +436,12 @@ export async function acceptIncomingCall(): Promise<void> {
     // Сервер: ringing → ongoing, таймер missed снимается.
     sendCallMessage({ type: 'call.answer', callId: incoming.callId });
 
+    // Тик. 1798281147: применить ранний offer → answer звонящему (иначе
+    // соединение не установится) и отложенные ICE-кандидаты.
+    await applyPendingSignals(incoming.callId).catch((err) =>
+      console.warn('[callEngine] applyPendingSignals failed:', err)
+    );
+
     // Тик. 1797603504: heartbeat + таймер первичного соединения.
     startHeartbeat(incoming.callId);
     startConnectTimeout();
@@ -384,7 +463,18 @@ export async function handleCallSignal(
   from: string,
   data: { sdp?: unknown; candidate?: unknown; hold?: boolean }
 ): Promise<void> {
-  if (!currentCallId || callId !== currentCallId) return;
+  // Тик. 1798281147: звонок ещё не принят (currentCallId null) — offer и
+  // ICE-кандидаты звонящего НЕ отбрасываем, а копим до «Ответить»: иначе
+  // после принятия нечего соединять («дозвон идёт, соединения нет»).
+  if (!currentCallId) {
+    const incoming = useCallStore.getState().incoming;
+    if (incoming && incoming.callId === callId) {
+      bufferIncomingSignal(callId, data);
+    }
+    return;
+  }
+
+  if (callId !== currentCallId) return;
 
   // Тик. 1797603505 п.5: вторая сторона взяла паузу (hold).
   if (typeof data.hold === 'boolean') {
@@ -394,7 +484,12 @@ export async function handleCallSignal(
 
   try {
     if (data.sdp) {
-      if (!pc) pc = createPeerConnection();
+      // Тик. 1798281147: PC ещё не готов (acceptIncomingCall поднимает медиа)
+      // — откладываем сигнал, «пустой» PC без локальных дорожек не создаём.
+      if (!pc) {
+        bufferIncomingSignal(callId, data);
+        return;
+      }
       const description = data.sdp as RTCSessionDescriptionInit;
       await pc.setRemoteDescription(description);
       await flushPendingCandidates();
@@ -681,6 +776,9 @@ export function resetEngine(): void {
   }
   currentCallId = null;
   pendingCandidates = [];
+  // Тик. 1798281147: отложенные сигналы живут только до принятия звонка.
+  pendingRemoteSdp = null;
+  pendingSignalCallId = null;
 
   const store = useCallStore.getState();
   const local = store.localStream;
