@@ -129,7 +129,7 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     await waitFor(() => expect(h.getChatInfo).toHaveBeenCalledWith('c1'));
     expect(container.textContent).toContain('Рабочая группа');
     // Включить вкладку «Участники»
-    fireEvent.click(container.querySelector('.settings-nav__item:nth-child(2)')!);
+    fireEvent.click(container.querySelector('.gs-tab:nth-child(2)')!);
     await waitFor(() => expect(container.textContent).toContain('Пётр'));
     expect(container.textContent).toContain('@petr');
     // Мок-заглушки из старого экрана отсутствуют
@@ -158,7 +158,7 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     const { container } = renderScreen();
     await waitFor(() => expect(h.getChatInfo).toHaveBeenCalled());
     // Вкладка «Участники»
-    fireEvent.click(container.querySelector('.settings-nav__item:nth-child(2)')!);
+    fireEvent.click(container.querySelector('.gs-tab:nth-child(2)')!);
     const addBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Добавить'),
     )!;
@@ -250,7 +250,7 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     expect(container.textContent).toContain('Рабочая группа');
     // Экран не упал в loadError
     expect(container.textContent).not.toContain('Cannot read properties');
-    fireEvent.click(container.querySelector('.settings-nav__item:nth-child(2)')!);
+    fireEvent.click(container.querySelector('.gs-tab:nth-child(2)')!);
     await waitFor(() => expect(container.textContent).toContain('Пётр'));
     expect(container.textContent).toContain('@anna');
   });
@@ -259,7 +259,7 @@ describe('GroupSettingsScreen: реальные данные вместо мок
     const { container } = renderScreen();
     await waitFor(() => expect(h.getChatInfo).toHaveBeenCalled());
     // Вкладка «СМИ» — 6-я в TABS.
-    fireEvent.click(container.querySelector('.settings-nav__item:nth-child(6)')!);
+    fireEvent.click(container.querySelector('.gs-tab:nth-child(6)')!);
     await waitFor(() => expect(h.listLocalizations).toHaveBeenCalledWith('c1'));
     await waitFor(() => expect(container.textContent).toContain('🌍 Локализация — Инагент'));
 

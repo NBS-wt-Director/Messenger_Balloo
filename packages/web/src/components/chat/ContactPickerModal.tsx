@@ -77,7 +77,9 @@ export function ContactPickerModal({ onClose, onPick, title }: ContactPickerModa
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 1000,
+        // Тик. 1798268485: 1300 — поверх оверлея настроек-модалки (.gs-overlay,
+        // z-index 1200): ContactPickerModal открывается из настроек группы.
+        zIndex: 1300,
         padding: 16,
       }}
     >

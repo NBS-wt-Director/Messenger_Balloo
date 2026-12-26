@@ -266,12 +266,10 @@ function CreateGroupScreen() {
         updatedAt: Date.now(),
       });
 
-      navigate(`/group/${created.id}/settings`, {
-        replace: true,
-        // Ответ 201 содержит inviteLink { code, url } (решение 32.1) —
-        // прокидываем его в экран настроек, навигация не меняется.
-        state: created.inviteLink ? { inviteLink: created.inviteLink } : undefined,
-      });
+      // Тик. 1798268485: после создания — открыть НОВЫЙ чат (раньше уводило на
+      // экран настроек, где клиент падал с «Cannot read properties of
+      // undefined (reading 'id')»; настройки теперь модалка в меню чата).
+      navigate(`/chat/${created.id}`, { replace: true });
     } catch (err: any) {
       setError(err.message || 'Ошибка создания группы');
     } finally {

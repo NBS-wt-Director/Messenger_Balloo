@@ -6,12 +6,14 @@
 // добавляет контакт через POST /:id/members. Отложенное (MVP3) — окно-заглушка.
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { ContactPickerModal } from '@/components/chat/ContactPickerModal';
 import { ChatReactionsSection } from '@/components/chat/ChatReactionsSection';
 import InviteQrModal from '@/components/invite/InviteQrModal';
+import '@/styles/group-settings.css';
 
 type SettingsTab =
   | 'general'
@@ -85,8 +87,16 @@ const TABS: Array<{ id: SettingsTab; label: string; icon: string }> = [
   { id: 'danger', label: 'Удалить', icon: '🗑️' },
 ];
 
-function GroupSettingsScreen() {
-  const { chatId } = useParams<{ chatId: string }>();
+export interface GroupSettingsScreenProps {
+  /** Чат, который настраиваем. Без пропса — из маршрута /group/:chatId/settings. */
+  chatId?: string;
+  /** Задано → экран рендерится модалкой (портал в body) поверх чата (тик. 1798268485). */
+  onClose?: () => void;
+}
+
+function GroupSettingsScreen({ chatId: chatIdProp, onClose }: GroupSettingsScreenProps = {}) {
+  const params = useParams<{ chatId: string }>();
+  const chatId = chatIdProp ?? params.chatId;
   const navigate = useNavigate();
   const me = useAuthStore((s) => s.user);
 
@@ -792,27 +802,66 @@ function GroupSettingsScreen() {
     }
   };
 
+  // Escape-закрытие модалки (тик. 1798268485).
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  // Модалка (тик. 1798268485): портал в body + оверлей + заголовок с крестиком.
+  // Без onClose — прежний экранный рендер (маршрут /group/:chatId/settings).
+  const portal = (node: React.ReactNode) =>
+    typeof document !== 'undefined'
+      ? createPortal(
+          <div className="gs-overlay" onClick={() => onClose?.()}>
+            <div
+              className="gs-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Настройки группы"
+              data-testid="group-settings-modal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="gs-header">
+                <span className="gs-title">⚙️ Настройки группы</span>
+                <button className="gs-close" onClick={() => onClose?.()} aria-label="Закрыть">
+                  ✕
+                </button>
+              </div>
+              <div className="gs-body">{node}</div>
+            </div>
+          </div>,
+          document.body,
+        )
+      : node;
+
   if (loading) {
-    return (
-      <div className="page-container" style={{ textAlign: 'center', padding: '3rem' }}>
+    const spinner = (
+      <div className="gs-loading">
         <div className="spinner" />
       </div>
     );
+    return onClose ? portal(spinner) : spinner;
   }
 
   if (loadError) {
-    return (
-      <div className="page-container" style={{ textAlign: 'center', padding: '3rem' }}>
+    const errBox = (
+      <div className="gs-loading">
         <p style={{ color: 'var(--danger)' }}>{loadError}</p>
       </div>
     );
+    return onClose ? portal(errBox) : errBox;
   }
 
-  return (
+  const content = (
     <>
-    <div className="page-layout">
-      {/* Sidebar */}
-      <aside className="settings-sidebar">
+    <div className="gs-layout">
+      {/* Sidebar → в модалке это горизонтальная лента вкладок */}
+      <aside className="gs-sidebar">
         <div className="mb-6">
           <div className="flex items-center gap-3 mb-2">
             {groupAvatar ? (
@@ -842,22 +891,22 @@ function GroupSettingsScreen() {
           </div>
         </div>
 
-        <nav className="settings-nav">
+        <nav className="gs-tabs">
           {TABS.map((tab) => (
             <button
               key={tab.id}
-              className={`settings-nav__item ${activeTab === tab.id ? 'settings-nav__item--active' : ''}`}
+              className={`gs-tab ${activeTab === tab.id ? 'gs-tab--active' : ''}`}
               onClick={() => setActiveTab(tab.id)}
             >
-              <span className="settings-nav__icon">{tab.icon}</span>
-              <span className="settings-nav__label">{tab.label}</span>
+              <span className="gs-tab__icon">{tab.icon}</span>
+              <span className="gs-tab__label">{tab.label}</span>
             </button>
           ))}
         </nav>
       </aside>
 
       {/* Content */}
-      <main className="settings-content">
+      <main className="gs-content">
         {/* --- General --- */}
         {activeTab === 'general' && (
           <div>
@@ -2391,6 +2440,9 @@ function GroupSettingsScreen() {
     )}
     </>
   );
+
+  // Тик. 1798268485: задан onClose → рендер модалкой (портал в body).
+  return onClose ? portal(content) : content;
 }
 
 export default GroupSettingsScreen;

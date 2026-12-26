@@ -26,6 +26,10 @@ import { FileViewer } from '@/components/chat/FileViewer';
 import { ForwardModal } from '@/components/chat/ForwardModal';
 import { ChatHeader } from '@/components/chat/ChatHeader';
 import InviteQrModal from '@/components/invite/InviteQrModal';
+// Тик. 1798268485: настройки группы/канала — модалкой поверх чата (вместо
+// перехода на отдельный экран /group/:id/settings).
+import GroupSettingsScreen from '@/screens/groups/GroupSettingsScreen';
+import ChannelSettingsScreen from '@/screens/channels/ChannelSettingsScreen';
 import {
   ChatInfoPanel,
   MEMBERS_PAGE,
@@ -180,6 +184,8 @@ export const ChatViewScreen: React.FC = () => {
 
   // ── Тик. 1798208484 (п.6): модалка приглашений с QR (меню чата «📨 Пригласить»)
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  // ── Тик. 1798268485: настройки группы/канала модалкой (меню чата «⚙️ …»)
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   /** Группы, где я owner/admin (только они доступны для выбора в модалке). */
   const [invitableGroups, setInvitableGroups] = useState<
     { id: string; name?: string; type?: string; avatarUrl?: string | null }[]
@@ -1035,14 +1041,10 @@ export const ChatViewScreen: React.FC = () => {
               }}
               // Тик. 1798197418: меню администратора — настройки группы/канала
               // для owner/admin (у остальных пункт не показывается).
+              // Тик. 1798268485: модалка поверх чата вместо перехода на экран.
               onSettings={
                 ['owner', 'admin'].includes(myChatRole ?? activeChat.role ?? '')
-                  ? () =>
-                      navigate(
-                        activeChat.type === 'group'
-                          ? `/group/${activeChat.id}/settings`
-                          : `/channel/${activeChat.id}/settings`
-                      )
+                  ? () => setSettingsModalOpen(true)
                   : undefined
               }
               onSelectMessages={() => {
@@ -1351,6 +1353,20 @@ export const ChatViewScreen: React.FC = () => {
                 avatarUrl: (activeChat as any).avatarUrl ?? null,
               }}
               groups={invitableGroups}
+            />
+          )}
+
+          {/* Тик. 1798268485: настройки группы/канала модалкой (меню чата «⚙️ …») */}
+          {settingsModalOpen && activeChat && activeChat.type === 'group' && (
+            <GroupSettingsScreen
+              chatId={activeChat.id}
+              onClose={() => setSettingsModalOpen(false)}
+            />
+          )}
+          {settingsModalOpen && activeChat && activeChat.type === 'channel' && (
+            <ChannelSettingsScreen
+              chatId={activeChat.id}
+              onClose={() => setSettingsModalOpen(false)}
             />
           )}
 
