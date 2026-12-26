@@ -23,7 +23,20 @@
 // Требуется DATABASE_URL в env (как у prisma).
 
 const path = require('path');
-const repoRoot = path.resolve(__dirname, '..');
+// Корень репозитория: ищем вверх от __dirname (локальный запуск из scripts/),
+// а если не нашли (файл примонтирован в /app внутри docker-контейнера) —
+// используем process.cwd() (он равен /app в контейнере).
+function findRepoRoot() {
+  let dir = __dirname;
+  for (let i = 0; i < 6; i += 1) {
+    if (require('fs').existsSync(path.join(dir, 'pnpm-workspace.yaml'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return process.cwd();
+}
+const repoRoot = findRepoRoot();
 process.chdir(repoRoot);
 
 // Подтягиваем env из docker/prod/.env.production если есть (для локального запуска).
