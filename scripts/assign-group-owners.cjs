@@ -37,13 +37,19 @@ try {
 } catch {}
 
 // pnpm workspace: @prisma/client лежит в node_modules пакета-потребителя,
-// а не в корне. Ищем по известным местам.
+// а не в корне. Ищем по известным местам. База поиска — process.cwd() (а не
+// __dirname): скрипт может лежать вне репозитория (docker cp / примонтирован
+// в /app внутри контейнера), а работать должен от корня проекта.
 function loadPrismaClient() {
-  const candidates = [
-    path.join(repoRoot, 'node_modules', '@prisma', 'client'),
-    path.join(repoRoot, 'packages', 'shared', 'node_modules', '@prisma', 'client'),
-    path.join(repoRoot, 'packages', 'server', 'node_modules', '@prisma', 'client'),
-  ];
+  const bases = [process.cwd(), repoRoot];
+  const candidates = [];
+  for (const base of bases) {
+    candidates.push(
+      path.join(base, 'node_modules', '@prisma', 'client'),
+      path.join(base, 'packages', 'shared', 'node_modules', '@prisma', 'client'),
+      path.join(base, 'packages', 'server', 'node_modules', '@prisma', 'client'),
+    );
+  }
   for (const c of candidates) {
     try {
       return require(c);
