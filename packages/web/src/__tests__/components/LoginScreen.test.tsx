@@ -108,6 +108,14 @@ describe('LoginScreen (сценарий авторизации)', () => {
     expect(resetLink).toHaveAttribute('href', '/reset-password');
   });
 
+  it('renders the current full user guide on the download host', () => {
+    renderLogin();
+    const guide = screen.getByRole('link', { name: /открыть полную инструкцию пользователя/i });
+    expect(guide).toHaveAttribute('href', 'https://download.balloo.su/docs/balloo-user-guide.pdf');
+    expect(guide).toHaveAttribute('target', '_blank');
+    expect(guide).toHaveAttribute('rel', 'noreferrer');
+  });
+
   it('renders legal links (rules, privacy, cookies)', () => {
     renderLogin();
     expect(screen.getByRole('link', { name: 'Правила' })).toHaveAttribute('href', '/rules');

@@ -26,6 +26,8 @@ beforeEach(() => {
   cleanup();
   useAuthStore.setState({ user: null, isAuthenticated: false });
   useUIStore.setState({ learningMode: false, notice: null });
+  window.localStorage.removeItem('balloo.learning-guides.v1');
+  window.sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -123,7 +125,8 @@ describe('AppTopbar — активный заголовок', () => {
     renderTopbar();
     fireEvent.click(screen.getByText('Чаты'));
     expect(useUIStore.getState().learningMode).toBe(true);
-    expect(screen.getByRole('dialog', { name: 'Режим обучения' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Обучение: Чаты и переписка' })).toBeTruthy();
+    expect(screen.getByText(/Введите текст в поле внизу/)).toBeTruthy();
   });
 
   it('клик по заголовку показывает бегущую строку, затем возвращает заголовок', () => {
@@ -145,5 +148,26 @@ describe('AppTopbar — активный заголовок', () => {
     fireEvent.click(screen.getByText('Чаты'));
     fireEvent.click(screen.getByText('Понятно'));
     expect(useUIStore.getState().learningMode).toBe(false);
+  });
+
+  it('приглашает пройти обучение и запоминает запуск на устройстве', () => {
+    const { unmount } = renderTopbar();
+    expect(screen.getByRole('complementary', { name: 'Предложение пройти обучение' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Показать' }));
+    expect(screen.getByRole('dialog', { name: 'Обучение: Чаты и переписка' })).toBeTruthy();
+    expect(window.localStorage.getItem('balloo.learning-guides.v1')).toContain('"chat":2');
+    fireEvent.click(screen.getByText('Понятно'));
+    unmount();
+    useUIStore.setState({ learningMode: false });
+    renderTopbar();
+    expect(screen.queryByRole('complementary', { name: 'Предложение пройти обучение' })).toBeNull();
+  });
+
+  it('позже скрывает приглашение, при этом обучение доступно по заголовку', () => {
+    renderTopbar();
+    fireEvent.click(screen.getByRole('button', { name: 'Позже' }));
+    expect(screen.queryByRole('complementary', { name: 'Предложение пройти обучение' })).toBeNull();
+    fireEvent.click(screen.getByText('Чаты'));
+    expect(screen.getByRole('dialog', { name: 'Обучение: Чаты и переписка' })).toBeTruthy();
   });
 });

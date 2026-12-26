@@ -1,61 +1,55 @@
-// LearningHelp — панель режима обучения (тик. 1795292000).
-// Активируется кликом по заголовку в шапке; показывает подсказки по текущему
-// экрану. Закрывается кнопкой или повторным кликом по заголовку.
+// LearningHelp — русская справка для текущего экрана.
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useUIStore } from '@/store/uiStore';
+import type { LearningGuide } from './learningGuides';
+import { markGuideSeen } from './learningGuides';
 
 interface LearningHelpProps {
-  /** Заголовок текущего раздела (для контекстной подсказки) */
-  title?: string;
+  guide: LearningGuide;
 }
 
-const HINTS: { icon: string; text: string }[] = [
-  { icon: '🧭', text: 'Логотип слева — меню разделов экосистемы (Balloo, Admin, Features, Docs и т.д.).' },
-  { icon: '🏷️', text: 'Заголовок по центру — название раздела. Клик по нему открывает эту справку.' },
-  { icon: '⚡', text: 'Кнопки действий рядом с заголовком — быстрые действия текущего экрана.' },
-  { icon: '👤', text: 'Аватар справа — профиль, настройки, смена языка и темы, выход.' },
-  { icon: '🔔', text: 'Колокольчик — уведомления.' },
-];
-
-export function LearningHelp({ title }: LearningHelpProps) {
+export function LearningHelp({ guide }: LearningHelpProps) {
   const setLearningMode = useUIStore((s) => s.setLearningMode);
+
+  useEffect(() => {
+    markGuideSeen(window.localStorage, guide);
+  }, [guide]);
 
   return (
     <div
       className="learning-help"
       role="dialog"
-      aria-label="Режим обучения"
+      aria-modal="true"
+      aria-label={`Обучение: ${guide.title}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) setLearningMode(false);
       }}
     >
       <div className="learning-help__window">
         <div className="learning-help__header">
-          <span className="learning-help__icon">🎓</span>
-          <span className="learning-help__title">
-            Режим обучения{title ? `: ${title}` : ''}
-          </span>
+          <span className="learning-help__icon" aria-hidden="true">🎓</span>
+          <span className="learning-help__title">Обучение: {guide.title}</span>
           <button
             type="button"
             className="btn btn--tertiary btn--sm"
             onClick={() => setLearningMode(false)}
-            aria-label="Закрыть справку"
+            aria-label="Закрыть обучение"
           >
             ✕
           </button>
         </div>
         <ul className="learning-help__list">
-          {HINTS.map((h) => (
-            <li key={h.text} className="learning-help__item">
-              <span className="learning-help__item-icon">{h.icon}</span>
-              <span>{h.text}</span>
+          {guide.hints.map((hint) => (
+            <li key={hint.text} className="learning-help__item">
+              <span className="learning-help__item-icon" aria-hidden="true">{hint.icon}</span>
+              <span>{hint.text}</span>
             </li>
           ))}
         </ul>
         <div className="learning-help__footer">
           <span className="text-muted" style={{ fontSize: 12 }}>
-            Справка закроется при повторном клике по заголовку
+            Это обучение можно открыть снова в любой момент — нажмите на заголовок экрана.
           </span>
           <button
             type="button"

@@ -15,7 +15,7 @@
 //   • активацию режима обучения по клику на заголовок.
 
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Topbar, type RightMenuAuth } from '@balloo/ui';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
@@ -23,6 +23,8 @@ import { useUIStore } from '@/store/uiStore';
 import { useStoriesStore } from '@/store/storiesStore';
 import { NotificationsBell } from '@/components/topbar/NotificationsBell';
 import { LearningHelp } from './LearningHelp';
+import { LearningPrompt } from './LearningPrompt';
+import { getLearningGuide, markGuideSeen } from './learningGuides';
 
 interface AppTopbarProps {
   /** Заголовок раздела (центр, .topbar__title) */
@@ -74,6 +76,8 @@ export function AppTopbar({
   sidebarOpen,
 }: AppTopbarProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const learningGuide = getLearningGuide(pathname);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
@@ -137,10 +141,8 @@ export function AppTopbar({
     const next = !learningMode;
     toggleLearningMode();
     if (next) {
-      showNotice(
-        'Режим обучения включён — нажмите на элементы интерфейса, чтобы узнать их назначение',
-        6000
-      );
+      markGuideSeen(window.localStorage, learningGuide);
+      showNotice('Обучение для текущего экрана открыто. Его можно запустить снова в любой момент.', 6000);
     }
   };
 
@@ -182,7 +184,16 @@ export function AppTopbar({
         leading={leading}
         bugReportSubmit={(payload) => api.createBugReport(payload)}
       />
-      {learningMode && <LearningHelp title={typeof title === 'string' ? title : undefined} />}
+      {!learningMode && (
+        <LearningPrompt
+          guide={learningGuide}
+          onStart={() => {
+            markGuideSeen(window.localStorage, learningGuide);
+            useUIStore.getState().setLearningMode(true);
+          }}
+        />
+      )}
+      {learningMode && <LearningHelp guide={learningGuide} />}
     </>
   );
 }

@@ -23,6 +23,7 @@ const API_BASE =
 const DOWNLOAD_URL = 'https://download.balloo.su';
 const APP_URL = 'https://balloo.su';
 const HISTORY_URL = 'https://history.balloo.su';
+const USER_GUIDE_URL = '/docs/balloo-user-guide.pdf';
 const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=su.balloo';
 const RUSTORE_URL = 'https://www.rustore.ru/catalog/app/su.balloo';
 
@@ -324,6 +325,12 @@ export function DownloadPage() {
             {formatDate(latest.publishedAt)}. <a href={HISTORY_URL}>Что нового</a>
           </>
         )}
+      </p>
+      <p className="page-subtitle">
+        Нужна помощь с началом работы?{' '}
+        <a href={USER_GUIDE_URL} target="_blank" rel="noreferrer">
+          Откройте полную инструкцию пользователя (PDF)
+        </a>.
       </p>
 
       {/* Баннер определения платформы (макет, раздел 2) */}

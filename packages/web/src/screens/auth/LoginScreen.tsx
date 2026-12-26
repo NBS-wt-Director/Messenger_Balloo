@@ -191,6 +191,16 @@ function LoginScreen() {
           <p className="text-center text-xs text-muted">
             {t('auth.v2Note')}
           </p>
+          <p className="text-center text-sm mt-4">
+            <a
+              href="https://download.balloo.su/docs/balloo-user-guide.pdf"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Открыть полную инструкцию пользователя Balloo в PDF"
+            >
+              Полная инструкция пользователя (PDF)
+            </a>
+          </p>
         </div>
       </div>
     </PageChrome>
