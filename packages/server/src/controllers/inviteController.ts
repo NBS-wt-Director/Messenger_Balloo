@@ -55,6 +55,10 @@ export const createInviteCtrl = async (req: AuthenticatedRequest, res: Response,
   } catch (error: any) {
     if (error.message === 'Вы не участник этого чата') {
       res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message === 'Дополнительная группа не найдена') {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else if (typeof error.message === 'string' && error.message.startsWith('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
     } else {
       internalError(res, error, 'inviteController.createInviteCtrl');
     }

@@ -15,7 +15,7 @@ vi.mock('@/services/api', () => ({
   },
 }));
 
-import InviteQrModal from '@/components/invite/InviteQrModal';
+import InviteQrModal, { type InviteQrInviteData } from '@/components/invite/InviteQrModal';
 
 const chat = { id: 'c1', name: 'Команда', type: 'group' };
 const groups = [{ id: 'c2', name: 'Другая группа', type: 'group' }];
@@ -115,5 +115,75 @@ describe('InviteQrModal (тик. 1798208484)', () => {
     fireEvent.click(screen.getByTestId('invite-qr-tab-qr'));
     expect(screen.getByTestId('invite-qr-placeholder')).toBeInTheDocument();
     expect(screen.getByTestId('invite-qr-download')).toBeDisabled();
+  });
+});
+
+// Тик. 1798276619: поделиться самой ссылкой из текстовой вкладки.
+describe('InviteQrModal — ссылка в текстовой вкладке (тик. 1798276619)', () => {
+  const existingInvite: InviteQrInviteData = {
+    id: 'inv1',
+    code: 'ABC123',
+    url: 'https://balloo.su/#/join/ABC123',
+    qrSettings: { theme: 'russian', logo: 'balloo' },
+  };
+
+  it('в режиме существующего приглашения показывает ссылку, копирует её', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    render(<InviteQrModal open onClose={() => {}} chat={chat} invite={existingInvite} />);
+
+    const link = screen.getByTestId('invite-text-link') as HTMLInputElement;
+    expect(link.value).toBe('https://balloo.su/#/join/ABC123');
+    expect(link.readOnly).toBe(true);
+
+    fireEvent.click(screen.getByTestId('invite-text-copy'));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('https://balloo.su/#/join/ABC123')
+    );
+    expect(await screen.findByText('Ссылка скопирована')).toBeInTheDocument();
+    writeText.mockRestore();
+  });
+
+  it('«Поделиться» без Web Share API копирует ссылку (fallback)', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    // В jsdom navigator.share нет — проверяем fallback.
+    expect((navigator as any).share).toBeUndefined();
+    render(<InviteQrModal open onClose={() => {}} chat={chat} invite={existingInvite} />);
+
+    fireEvent.click(screen.getByTestId('invite-text-share'));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('https://balloo.su/#/join/ABC123')
+    );
+    writeText.mockRestore();
+  });
+
+  it('«Поделиться» с Web Share API вызывает navigator.share', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    try {
+      render(<InviteQrModal open onClose={() => {}} chat={chat} invite={existingInvite} />);
+
+      fireEvent.click(screen.getByTestId('invite-text-share'));
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      expect(share.mock.calls[0][0]).toMatchObject({
+        url: 'https://balloo.su/#/join/ABC123',
+      });
+    } finally {
+      delete (navigator as any).share;
+    }
+  });
+
+  it('после создания ссылки ссылка видна в текстовой вкладке', async () => {
+    render(<InviteQrModal open onClose={() => {}} chat={chat} />);
+
+    // До создания блока со ссылкой нет.
+    expect(screen.queryByTestId('invite-text-link')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('invite-qr-create'));
+    await waitFor(() => expect(h.createInvite).toHaveBeenCalledTimes(1));
+
+    // Модалка уходит на QR — возвращаемся на «Текст».
+    fireEvent.click(screen.getByTestId('invite-qr-tab-text'));
+    const link = screen.getByTestId('invite-text-link') as HTMLInputElement;
+    expect(link.value).toBe('https://balloo.su/#/join/ABC123');
   });
 });

@@ -61,7 +61,7 @@ export const previewInvite = async (code: string) => {
 
   const groupIds = resolveGroupIds(invite.chatId, invite.groupIds);
   const groups = await prisma.chat.findMany({
-    where: { id: { in: groupIds } },
+    where: { id: { in: groupIds }, type: { not: 'direct' } },
     select: { id: true, name: true, type: true, avatarUrl: true },
   });
 
@@ -154,6 +154,39 @@ export const createInvite = async (userId: string, input: CreateInviteInput) => 
     throw new Error('Вы не участник этого чата');
   }
 
+  // Тик. 1798276619: мульти-групповая ссылка — дополнительные группы
+  // нормализуем и проверяем: чат существует, это не direct, а создатель —
+  // его владелец или администратор (как в UI модалки приглашений).
+  const extraIds = Array.from(
+    new Set(
+      (Array.isArray(input.groupIds) ? input.groupIds : []).filter(
+        (x): x is string => typeof x === 'string' && x.length > 0 && x !== input.chatId
+      )
+    )
+  );
+  if (extraIds.length > 0) {
+    const chats = await prisma.chat.findMany({
+      where: { id: { in: extraIds } },
+      select: { id: true, type: true },
+    });
+    const byId = new Map(chats.map((c) => [c.id, c]));
+    for (const id of extraIds) {
+      const chat = byId.get(id);
+      if (!chat || chat.type === 'direct') {
+        throw new Error('Дополнительная группа не найдена');
+      }
+      const membership = await prisma.userChat.findUnique({
+        where: { userId_chatId: { userId, chatId: id } },
+        select: { role: true },
+      });
+      if (!membership || !['owner', 'admin'].includes(membership.role)) {
+        throw new Error(
+          'Доступ запрещён: нужны права владельца или администратора дополнительной группы'
+        );
+      }
+    }
+  }
+
   const code = await generateUniqueCode();
   const now = nowSec();
 
@@ -165,7 +198,7 @@ export const createInvite = async (userId: string, input: CreateInviteInput) => 
       maxUses: input.maxUses ?? null,
       expiresAt: input.expiresAt ?? null,
       ttlType: input.ttlType ?? 'permanent',
-      groupIds: input.groupIds && input.groupIds.length ? input.groupIds : undefined,
+      groupIds: extraIds.length ? extraIds : undefined,
       addToContacts: input.addToContacts ?? false,
       message: input.message ?? null,
       qrSettings: (input.qrSettings ?? undefined) as any,
@@ -268,8 +301,16 @@ const processAcceptance = async (invite: InviteRow, userId: string) => {
     throw new Error('Это ваше собственное приглашение');
   }
 
+  // Тик. 1798276619: группа могла быть удалена после создания приглашения —
+  // пропускаем несуществующие и личные (direct) чаты, не роняя всё принятие.
+  const targetChats = await prisma.chat.findMany({
+    where: { id: { in: groupIds } },
+    select: { id: true, name: true, type: true },
+  });
+  const joinable = targetChats.filter((c) => c.type !== 'direct');
+
   const joined: string[] = [];
-  for (const chatId of groupIds) {
+  for (const { id: chatId } of joinable) {
     const existing = await prisma.userChat.findUnique({
       where: { userId_chatId: { userId, chatId } },
     });
@@ -324,10 +365,7 @@ const processAcceptance = async (invite: InviteRow, userId: string) => {
     },
   });
 
-  const chats = await prisma.chat.findMany({
-    where: { id: { in: groupIds } },
-    select: { id: true, name: true, type: true },
-  });
+  const chats = joinable;
 
   // Тик. 1796817226 B1: пригласивший узнаёт о принятии в колокольчике и
   // морзе-тикере подвала. Ошибка уведомления не отменяет вступление.

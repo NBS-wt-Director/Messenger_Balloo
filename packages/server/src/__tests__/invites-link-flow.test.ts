@@ -183,6 +183,88 @@ describe('Invites link flow (тик. 1795270823)', () => {
     expect(foreign.status).toBe(403);
   });
 
+  // Тик. 1798276619: валидация многогрупповой ссылки приглашений.
+  describe('мульти-групповая ссылка: валидация groupIds (1798276619)', () => {
+    it('чужая дополнительная группа → 403', async () => {
+      const foreign = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${invitee.accessToken}`)
+        .send({ type: 'group', name: `Foreign ${Date.now()}` });
+      expect(foreign.status).toBe(201);
+
+      const res = await request(app)
+        .post('/api/invites')
+        .set('Authorization', `Bearer ${inviter.accessToken}`)
+        .send({ chatId: groupId, groupIds: [foreign.body.id] });
+
+      expect(res.status).toBe(403);
+    });
+
+    it('несуществующая дополнительная группа → 400', async () => {
+      const res = await request(app)
+        .post('/api/invites')
+        .set('Authorization', `Bearer ${inviter.accessToken}`)
+        .send({ chatId: groupId, groupIds: ['no-such-chat-id'] });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('direct-чат в groupIds → 400', async () => {
+      const direct = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${inviter.accessToken}`)
+        .send({ type: 'direct', memberIds: [invitee.id] });
+      expect(direct.status).toBe(201);
+
+      const res = await request(app)
+        .post('/api/invites')
+        .set('Authorization', `Bearer ${inviter.accessToken}`)
+        .send({ chatId: groupId, groupIds: [direct.body.id] });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('принятие не падает, если дополнительная группа удалена после создания', async () => {
+      const tmp = await request(app)
+        .post('/api/chats')
+        .set('Authorization', `Bearer ${inviter.accessToken}`)
+        .send({ type: 'group', name: `Temp ${Date.now()}` });
+      expect(tmp.status).toBe(201);
+
+      const created = await request(app)
+        .post('/api/invites')
+        .set('Authorization', `Bearer ${inviter.accessToken}`)
+        .send({ chatId: groupId, groupIds: [tmp.body.id] });
+      expect(created.status).toBe(201);
+
+      // Удаляем группу из БД (связи с InviteLink.groupIds — JSON, не FK).
+      await prisma.chat.delete({ where: { id: tmp.body.id } });
+
+      const joiner = await registerTestUser();
+      const res = await request(app)
+        .post(`/api/invites/accept/${created.body.code}`)
+        .set('Authorization', `Bearer ${joiner.accessToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.joinedChatIds).toEqual(expect.arrayContaining([groupId]));
+      expect(res.body.joinedChatIds).not.toContain(tmp.body.id);
+    });
+
+    it('повтор chatId в groupIds не ломает создание (дедуп)', async () => {
+      const res = await request(app)
+        .post('/api/invites')
+        .set('Authorization', `Bearer ${inviter.accessToken}`)
+        .send({ chatId: groupId, groupIds: [groupId, extraGroupId, extraGroupId] });
+
+      expect(res.status).toBe(201);
+      const list = await request(app)
+        .get('/api/invites')
+        .set('Authorization', `Bearer ${inviter.accessToken}`);
+      const row = list.body.find((i: any) => i.id === res.body.id);
+      expect(row.groupIds).toEqual([groupId, extraGroupId]);
+    });
+  });
+
   it('регистрация с inviteCode засчитывает реферал', async () => {
     const newUser = await registerTestUser();
     // Регистрируем ещё одного и применяем приглашение через сервис напрямую

@@ -98,6 +98,8 @@ export default function InviteQrModal({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [downloading, setDownloading] = useState(false);
+  // Тик. 1798276619: отклик на «Копировать»/«Поделиться» из текстовой вкладки.
+  const [shareHint, setShareHint] = useState('');
 
   // Созданное/сохранённое приглашение текущей сессии модалки
   const [current, setCurrent] = useState<InviteQrInviteData | null>(invite ?? null);
@@ -114,6 +116,7 @@ export default function InviteQrModal({
     setDurationType('permanent');
     setDurationDays(7);
     setFormError('');
+    setShareHint('');
     setCurrent(invite ?? null);
   }, [open, invite]);
 
@@ -244,6 +247,38 @@ export default function InviteQrModal({
     }
   }, [posterOpts, url, current]);
 
+  // Тик. 1798276619: поделиться самой ссылкой из текстовой вкладки.
+  const handleCopyLink = useCallback(async () => {
+    if (!url) return;
+    try {
+      await navigator.clipboard?.writeText(url);
+      setShareHint('Ссылка скопирована');
+    } catch {
+      setShareHint('Не удалось скопировать — выделите ссылку вручную');
+    }
+  }, [url]);
+
+  const handleShareLink = useCallback(async () => {
+    if (!url) return;
+    const shareData = {
+      title: chat.name ? `Приглашение в ${chat.name}` : 'Приглашение в Balloo',
+      text: message.trim() || undefined,
+      url,
+    };
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share(shareData);
+        setShareHint('Ссылка отправлена');
+        return;
+      } catch (err: any) {
+        // Пользователь закрыл системный диалог — не считаем ошибкой.
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    // Нет Web Share API или он недоступен — копируем ссылку.
+    await handleCopyLink();
+  }, [url, chat.name, message, handleCopyLink]);
+
   if (!open) return null;
 
   const modal = (
@@ -289,6 +324,42 @@ export default function InviteQrModal({
         <div className="iq-body">
           {tab === 'text' && (
             <div className="iq-text-tab">
+              {/* Тик. 1798276619: ссылка видна и в текстовой вкладке —
+                  её можно скопировать или отправить (Web Share API). */}
+              {url && (
+                <div className="iq-field">
+                  <label className="iq-label">Ссылка-приглашение</label>
+                  <div className="iq-row">
+                    <input
+                      type="text"
+                      className="iq-input"
+                      style={{ flex: 1, minWidth: 0 }}
+                      value={url}
+                      readOnly
+                      data-testid="invite-text-link"
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                    <button
+                      type="button"
+                      className="iq-btn iq-btn--sm"
+                      data-testid="invite-text-copy"
+                      onClick={() => void handleCopyLink()}
+                    >
+                      📋 Копировать
+                    </button>
+                    <button
+                      type="button"
+                      className="iq-btn iq-btn--sm"
+                      data-testid="invite-text-share"
+                      onClick={() => void handleShareLink()}
+                    >
+                      🔗 Поделиться
+                    </button>
+                  </div>
+                  {shareHint && <div className="iq-hint">{shareHint}</div>}
+                </div>
+              )}
+
               <div className="iq-field">
                 <label className="iq-label">Группы</label>
                 <div className="iq-groups">
