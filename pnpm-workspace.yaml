@@ -9,6 +9,11 @@ allowBuilds:
   electron: false
   electron-winstaller: false
   esbuild: true
+  # mediasoup (SFU групповых звонков, тик. 1798282000): postinstall скачивает
+  # prebuilt mediasoup-worker (linux-x64-kernel6/7) из GitHub Releases.
+  # При недоступной сети падает в локальную сборку (meson/ninja/g++) — поэтому
+  # в Dockerfile.server бинарь берётся заранее, а не собирается в контейнере.
+  mediasoup: true
   prisma: true
   # puppeteer: postinstall скачивает Chromium (~150MB) в ~/.cache/puppeteer.
   # На проде (Dockerfile.server) браузер ставится системным пакетом chromium и

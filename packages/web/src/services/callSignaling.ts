@@ -16,6 +16,11 @@ import { useCallStore } from '@/store/callStore';
 import { useGroupCallStore } from '@/store/groupCallStore';
 import { handleCallSignal, resetEngine } from './callEngine';
 import { refreshGroupCall } from './groupCallService';
+import {
+  handleProducerClosed,
+  handleProducerNew,
+  leaveGroupCallMedia as teardownGroupCallMedia,
+} from './groupCallEngine';
 
 export function handleCallWsEvent(data: any): void {
   const store = useCallStore.getState();
@@ -159,6 +164,31 @@ export function handleCallWsEvent(data: any): void {
         groupStore.patchActive({ status: 'ended' });
       }
       groupStore.setInvite(null);
+      // Тик. 1798282000: звонок завершён — снимаем медиа (транспорты, треки).
+      void teardownGroupCallMedia();
+      break;
+    }
+
+    // ---- Медиастек группового звонка (тик. 1798282000) ----
+
+    case 'call.group.producer.new': {
+      // Участник опубликовал поток — подписываемся на него.
+      if (callId && typeof data.producerId === 'string') {
+        void handleProducerNew(callId, {
+          producerId: data.producerId,
+          userId: String(data.userId ?? ''),
+          kind: data.kind === 'video' ? 'video' : 'audio',
+          displayName: typeof data.displayName === 'string' ? data.displayName : undefined,
+          source: typeof data.source === 'string' ? data.source : null,
+        });
+      }
+      break;
+    }
+
+    case 'call.group.producer.closed': {
+      if (callId && typeof data.producerId === 'string') {
+        void handleProducerClosed(callId, data.producerId);
+      }
       break;
     }
 

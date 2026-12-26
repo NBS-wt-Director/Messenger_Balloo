@@ -701,6 +701,38 @@
   border-top: 1px solid var(--border-color);
 }
 
+.learning-prompt {
+  position: fixed;
+  z-index: 390;
+  top: 72px;
+  right: 20px;
+  width: min(390px, calc(100vw - 32px));
+  padding: 16px;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow);
+}
+
+.learning-prompt p {
+  margin: 6px 0 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.learning-prompt__actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .learning-prompt {
+    top: 60px;
+    right: 8px;
+  }
+}
+
 /* ---------- Modal (окна) ---------- */
 /* Порт из mockups/assets/common.css (источник правды, строки 1064-1143).
    Тик. 1797059089: классы .modal/.modal-overlay использовались ~12 компонентами

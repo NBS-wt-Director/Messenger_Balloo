@@ -17,6 +17,7 @@
 import { PrismaClient } from '@prisma/client';
 import { roomManager } from '../ws/room-manager';
 import { serializeWsMessage, WsOutgoingMessage } from '../ws/types';
+import { closeCallMedia, closeUserMedia } from './groupCallMediaService';
 
 const prisma = new PrismaClient();
 
@@ -367,6 +368,13 @@ export const leaveGroupCall = async (callId: string, userId: string): Promise<Gr
     data: { leftAt: now },
   });
 
+  // Тик. 1798282000: освободить медиа участника (транспорты/transports →
+  // producers/consumers закрываются на сервере, остальные получают
+  // call.group.producer.closed).
+  await closeUserMedia(callId, userId).catch((err) =>
+    console.warn('[group-calls] closeUserMedia failed:', err)
+  );
+
   const remaining = call.participants.filter(
     (p: any) => !p.leftAt && p.userId !== userId
   );
@@ -446,6 +454,32 @@ export const setParticipantMuted = async (
   return toGroupCallView(fresh!);
 };
 
+/**
+ * Тик. 1798282000: обрыв WS-соединения участника (закрыл вкладку, пропала
+ * сеть). В БД он остаётся «в звонке», но медиа недоступны — снимаем его с
+ * активных групповых звонков как leave: если он единственный участник,
+ * звонок завершается, остальные получают `call.group.left`/`ended`.
+ */
+export const handleGroupCallUserDisconnect = async (userId: string): Promise<void> => {
+  try {
+    const active = await prisma.call.findMany({
+      where: {
+        isGroup: true,
+        status: 'ongoing',
+        participants: { some: { userId, leftAt: null } },
+      },
+      select: { id: true },
+    });
+    for (const call of active) {
+      await leaveGroupCall(call.id, userId).catch((err) =>
+        console.warn('[group-calls] disconnect leave failed:', err)
+      );
+    }
+  } catch (err) {
+    console.warn('[group-calls] handleGroupCallUserDisconnect failed:', err);
+  }
+};
+
 /** Завершить групповой звонок (все получают `call.group.ended`). */
 export const endGroupCall = async (
   callId: string,
@@ -461,6 +495,11 @@ export const endGroupCall = async (
     where: { id: callId },
     data: { status: 'ended', endedAt: now },
   });
+
+  // Тик. 1798282000: завершение звонка освобождает медиастек целиком.
+  await closeCallMedia(callId).catch((err) =>
+    console.warn('[group-calls] closeCallMedia failed:', err)
+  );
 
   const activeIds = call.participants.filter((p: any) => !p.leftAt).map((p: any) => p.userId);
   broadcastToParticipants(activeIds, {

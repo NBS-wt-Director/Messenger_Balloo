@@ -5,11 +5,12 @@
 //  - «Покинуть звонок» (leave), «Завершить звонок» (end) — инициатор/админ;
 //  - отключение микрофона участника (mute) — инициатор/админ (37.6).
 //
-// Медиа-транспорт (mediasoup + coturn) поднимается отдельным батчем после
-// шага владельца R3 (тикет 1797603502): до этого экран работает на REST/WS
-// сигнализации и не показывает видеопотоки.
+// Медиастек SFU mediasoup (тик. 1798282000): `groupCallEngine` поднимает
+// send/recv транспорты, публикует мой микрофон/камеру и подписывается на
+// потоки участников — экран показывает видео-плитки и кнопки
+// микрофон/камера/демонстрация экрана.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageChrome } from '@/components/chrome/PageChrome';
 import { useGroupCallStore } from '@/store/groupCallStore';
@@ -21,6 +22,13 @@ import {
   muteParticipant,
   refreshGroupCall,
 } from '@/services/groupCallService';
+import {
+  joinGroupCallMedia,
+  leaveGroupCallMedia,
+  setAudioEnabled,
+  setVideoEnabled,
+  toggleScreenShare,
+} from '@/services/groupCallEngine';
 
 function formatTime(seconds: number): string {
   const hrs = Math.floor(seconds / 3600);
@@ -30,9 +38,61 @@ function formatTime(seconds: number): string {
   return hrs > 0 ? `${hrs}:${mmss}` : mmss;
 }
 
+/** Видео-плитка участника: srcObject = MediaStream с треком consumer. */
+function VideoTile({
+  stream,
+  mirrored = false,
+  title,
+  testId,
+}: {
+  stream: MediaStream | null;
+  mirrored?: boolean;
+  title?: string;
+  testId?: string;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !stream) return;
+    try {
+      if (el.srcObject !== stream) el.srcObject = stream;
+      // jsdom/старые браузеры: play() может отсутствовать или отклоняться.
+      const playing = el.play?.();
+      if (playing && typeof playing.catch === 'function') {
+        playing.catch(() => {
+          /* автозапуск будет повторён после первого жеста */
+        });
+      }
+    } catch {
+      /* srcObject не поддерживается — плитка остаётся с аватаром */
+    }
+  }, [stream]);
+
+  if (!stream) return null;
+
+  return (
+    <video
+      ref={ref}
+      className="call-participant__video group-call__video"
+      data-testid={testId}
+      title={title}
+      autoPlay
+      playsInline
+      muted={mirrored}
+      style={mirrored ? { transform: 'scaleX(-1)' } : undefined}
+    />
+  );
+}
+
 export default function GroupCallScreen() {
   const navigate = useNavigate();
   const active = useGroupCallStore((s) => s.active);
+  const mediaReady = useGroupCallStore((s) => s.mediaReady);
+  const mediaError = useGroupCallStore((s) => s.mediaError);
+  const localStream = useGroupCallStore((s) => s.localStream);
+  const remoteStreams = useGroupCallStore((s) => s.remoteStreams);
+  const remoteProducers = useGroupCallStore((s) => s.remoteProducers);
   const me = useAuthStore((s) => s.user);
 
   const [seconds, setSeconds] = useState(0);
@@ -40,6 +100,9 @@ export default function GroupCallScreen() {
   const [myRole, setMyRole] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [micOn, setMicOn] = useState(true);
+  const [camOn, setCamOn] = useState(false);
+  const [screenOn, setScreenOn] = useState(false);
 
   const isEnded = active?.status === 'ended';
 
@@ -49,6 +112,23 @@ export default function GroupCallScreen() {
     void refreshGroupCall(active.callId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.callId]);
+
+  // Медиастек: подключаем транспорты и подписываемся на потоки (тик. 1798282000).
+  const callId = active?.callId ?? null;
+  useEffect(() => {
+    if (!callId || active?.status === 'ended') return;
+    let cancelled = false;
+    setCamOn(active?.type === 'video');
+    void joinGroupCallMedia(callId, active?.type ?? 'audio').then((res) => {
+      if (cancelled) return;
+      if (!res.ok && res.error) setError(res.error);
+    });
+    return () => {
+      cancelled = true;
+      void leaveGroupCallMedia();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callId]);
 
   // Название чата и моя роль (для права управления звонком).
   useEffect(() => {
@@ -90,6 +170,19 @@ export default function GroupCallScreen() {
     return () => clearTimeout(timer);
   }, [isEnded, navigate]);
 
+  /** userId → его видеопоток (демонстрация экрана важнее камеры). */
+  const videoByUser = useMemo(() => {
+    const map = new Map<string, { producerId: string; source: string | null }>();
+    for (const [producerId, info] of Object.entries(remoteProducers)) {
+      if (info.kind !== 'video') continue;
+      const current = map.get(info.userId);
+      if (!current || (info.source === 'screen' && current.source !== 'screen')) {
+        map.set(info.userId, { producerId, source: info.source ?? null });
+      }
+    }
+    return map;
+  }, [remoteProducers]);
+
   const handleLeave = useCallback(async () => {
     if (!active) return;
     setBusy(true);
@@ -125,6 +218,31 @@ export default function GroupCallScreen() {
     },
     [active]
   );
+
+  const handleMic = useCallback(async () => {
+    const next = !micOn;
+    setAudioEnabled(next);
+    setMicOn(next);
+  }, [micOn]);
+
+  const handleCam = useCallback(async () => {
+    const next = !camOn;
+    const res = await setVideoEnabled(next);
+    if (!res.ok) {
+      setError(res.error ?? 'Не удалось включить камеру');
+      return;
+    }
+    setCamOn(next);
+  }, [camOn]);
+
+  const handleScreen = useCallback(async () => {
+    const res = await toggleScreenShare();
+    if (!res.ok) {
+      setError(res.error ?? 'Не удалось показать экран');
+      return;
+    }
+    setScreenOn(!screenOn);
+  }, [screenOn]);
 
   if (!active) {
     return (
@@ -180,6 +298,15 @@ export default function GroupCallScreen() {
             <span className="chip">
               {active.type === 'video' ? '📹 Видео' : '📞 Аудио'}
             </span>
+            {!isEnded && (
+              <span
+                className="chip"
+                title={mediaError ?? (mediaReady ? 'Медиа подключено' : 'Подключение медиа…')}
+                data-testid="group-call-media-status"
+              >
+                {mediaError ? '⚠️ медиа' : mediaReady ? '🟢 медиа' : '⏳ медиа'}
+              </span>
+            )}
           </div>
         </div>
 
@@ -188,15 +315,32 @@ export default function GroupCallScreen() {
             {active.participants.map((p) => {
               const isMe = p.userId === me?.id;
               const isInitiator = p.userId === active.initiatorId;
+              const video = videoByUser.get(p.userId);
+              // Моя плитка — локальный поток (микрофон/камера/демонстрация),
+              // остальные — MediaStream с трека consumer (тик. 1798282000).
+              const stream = isMe
+                ? localStream
+                : video
+                ? remoteStreams[video.producerId] ?? null
+                : null;
               return (
                 <div key={p.userId} className="group-call__member">
-                  <div className="call-participant__video group-call__video">
-                    <div className="avatar avatar--lg avatar--bordered avatar--ctx-contact">
-                      <div className="avatar__inner">
-                        <span>{p.displayName[0]?.toUpperCase() ?? '?'}</span>
+                  {stream ? (
+                    <VideoTile
+                      stream={stream}
+                      mirrored={isMe}
+                      title={p.displayName}
+                      testId={isMe ? 'group-call-local-video' : `group-call-video-${p.userId}`}
+                    />
+                  ) : (
+                    <div className="call-participant__video group-call__video">
+                      <div className="avatar avatar--lg avatar--bordered avatar--ctx-contact">
+                        <div className="avatar__inner">
+                          <span>{p.displayName[0]?.toUpperCase() ?? '?'}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
                   <div className="call-participant__info">
                     <span className="call-participant__name">
                       {p.displayName}
@@ -205,6 +349,7 @@ export default function GroupCallScreen() {
                     <span className="call-participant__speaking">
                       {isInitiator ? 'инициатор · ' : ''}
                       {p.isMuted ? '🔇 микрофон выключен' : '🎤 микрофон включён'}
+                      {video?.source === 'screen' ? ' · 🖥 демонстрация экрана' : ''}
                     </span>
                   </div>
                   {canManage && !isMe && !isEnded && (
@@ -222,6 +367,12 @@ export default function GroupCallScreen() {
           </div>
         </div>
 
+        {mediaError && (
+          <p className="text-sm text-danger text-center" role="alert" data-testid="group-call-media-error">
+            {mediaError}
+          </p>
+        )}
+
         {error && (
           <p className="text-sm text-danger text-center" role="alert">
             {error}
@@ -229,6 +380,33 @@ export default function GroupCallScreen() {
         )}
 
         <div className="call-overlay__controls">
+          <button
+            type="button"
+            className={`call-control call-control--mute${micOn ? '' : ' call-control--active'}`}
+            onClick={handleMic}
+            title={micOn ? 'Выключить микрофон' : 'Включить микрофон'}
+            aria-label={micOn ? 'Выключить микрофон' : 'Включить микрофон'}
+          >
+            🎤
+          </button>
+          <button
+            type="button"
+            className={`call-control call-control--video${camOn ? '' : ' call-control--active'}`}
+            onClick={handleCam}
+            title={camOn ? 'Выключить камеру' : 'Включить камеру'}
+            aria-label={camOn ? 'Выключить камеру' : 'Включить камеру'}
+          >
+            📹
+          </button>
+          <button
+            type="button"
+            className={`call-control call-control--screen${screenOn ? ' call-control--active' : ''}`}
+            onClick={handleScreen}
+            title={screenOn ? 'Остановить демонстрацию' : 'Демонстрация экрана'}
+            aria-label={screenOn ? 'Остановить демонстрацию' : 'Демонстрация экрана'}
+          >
+            🖥
+          </button>
           <button
             type="button"
             className="call-control call-control--hangup"

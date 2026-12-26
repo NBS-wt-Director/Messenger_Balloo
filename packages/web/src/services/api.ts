@@ -1527,6 +1527,59 @@ export const api = {
   endGroupCall: (callId: string) =>
     request<any>(`/api/calls/group/${encodeURIComponent(callId)}/end`, { method: 'POST' }),
 
+  // Медиастек группового звонка (SFU mediasoup, тик. 1798282000).
+  // Возможности роутера + активные потоки участников.
+  getGroupCallMedia: (callId: string) =>
+    request<any>(`/api/calls/group/${encodeURIComponent(callId)}/media`),
+  // WebRTC-транспорт участника (send — публикация, recv — потребление).
+  createGroupCallTransport: (callId: string, direction: 'send' | 'recv') =>
+    request<any>(`/api/calls/group/${encodeURIComponent(callId)}/transports`, {
+      method: 'POST',
+      data: { direction },
+    }),
+  // DTLS-рукопожатие транспорта.
+  connectGroupCallTransport: (
+    callId: string,
+    transportId: string,
+    dtlsParameters: unknown
+  ) =>
+    request<any>(
+      `/api/calls/group/${encodeURIComponent(callId)}/transports/${encodeURIComponent(transportId)}/connect`,
+      { method: 'POST', data: { dtlsParameters } }
+    ),
+  // Опубликовать свой поток (микрофон/камера/демонстрация экрана).
+  produceGroupCall: (
+    callId: string,
+    transportId: string,
+    data: { kind: 'audio' | 'video'; rtpParameters: unknown; appData?: unknown }
+  ) =>
+    request<any>(
+      `/api/calls/group/${encodeURIComponent(callId)}/transports/${encodeURIComponent(transportId)}/produce`,
+      { method: 'POST', data }
+    ),
+  // Подписаться на поток участника.
+  consumeGroupCall: (
+    callId: string,
+    transportId: string,
+    data: { producerId: string; rtpCapabilities: unknown }
+  ) =>
+    request<any>(
+      `/api/calls/group/${encodeURIComponent(callId)}/transports/${encodeURIComponent(transportId)}/consume`,
+      { method: 'POST', data }
+    ),
+  // Возобновить потребление (трек примонтирован в DOM).
+  resumeGroupCallConsumer: (callId: string, consumerId: string) =>
+    request<any>(
+      `/api/calls/group/${encodeURIComponent(callId)}/consumers/${encodeURIComponent(consumerId)}/resume`,
+      { method: 'POST' }
+    ),
+  // Закрыть свой producer.
+  closeGroupCallProducer: (callId: string, producerId: string) =>
+    request<any>(
+      `/api/calls/group/${encodeURIComponent(callId)}/producers/${encodeURIComponent(producerId)}/close`,
+      { method: 'POST' }
+    ),
+
   // История звонков (тик. 1797603507): сервер отдаёт { calls, pagination }
   getCalls: (filter = 'all', page = 1, limit = 50) =>
     request<any>(`/api/calls?filter=${encodeURIComponent(filter)}&page=${page}&limit=${limit}`),

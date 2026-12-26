@@ -429,6 +429,32 @@ export interface WsCallGroupEnded {
   timestamp: number;
 }
 
+/**
+ * Медиастек группового звонка (тик. 1798282000): участник опубликовал
+ * producer (микрофон/камера/демонстрация) — остальные подписываются через
+ * REST `POST /api/calls/group/:id/transports/:transportId/consume`.
+ */
+export interface WsCallGroupProducerNew {
+  type: 'call.group.producer.new';
+  callId: string;
+  producerId: string;
+  userId: string;
+  kind: 'audio' | 'video';
+  displayName: string;
+  /** 'camera' | 'screen' (appData клиента). */
+  source: string | null;
+  timestamp: number;
+}
+
+/** Поток участника закрыт (выключил камеру/стоп демонстрации/вышел). */
+export interface WsCallGroupProducerClosed {
+  type: 'call.group.producer.closed';
+  callId: string;
+  producerId: string;
+  userId: string;
+  timestamp: number;
+}
+
 export interface WsCallAnswered {
   type: 'call.answered';
   callId: string;
@@ -671,6 +697,8 @@ export type WsOutgoingMessage =
   | WsCallGroupLeft
   | WsCallGroupMuted
   | WsCallGroupEnded
+  | WsCallGroupProducerNew
+  | WsCallGroupProducerClosed
   | WsCallAnswered
   | WsCallDeclined
   | WsCallEnded

@@ -115,6 +115,13 @@ services:
     restart: always
     ports:
       - "127.0.0.1:${SERVER_HOST_PORT:-3100}:3000"
+      # Медиастек групповых звонков (SFU mediasoup, тик. 1798282000):
+      # диапазон RTC-портов наружу (udp + tcp). Границы должны совпадать с
+      # MEDIASOUP_MIN_PORT/MEDIASOUP_MAX_PORT, а на хосте и роутере быть
+      # открытыми (иначе медиа за NAT не пойдёт — см. команды владельцу
+      # в тикете 1798282000).
+      - "${MEDIASOUP_MIN_PORT:-40000}-${MEDIASOUP_MAX_PORT:-40099}:${MEDIASOUP_MIN_PORT:-40000}-${MEDIASOUP_MAX_PORT:-40099}/udp"
+      - "${MEDIASOUP_MIN_PORT:-40000}-${MEDIASOUP_MAX_PORT:-40099}:${MEDIASOUP_MIN_PORT:-40000}-${MEDIASOUP_MAX_PORT:-40099}/tcp"
     environment:
       <<: *common-vars
       # APP_URL / CORS_ORIGIN объявлены у server (не в x-common-variables): якорь
@@ -189,6 +196,19 @@ services:
       #   mkdir -p downloads && chmod 777 downloads
       DOWNLOADS_DIR: /app/downloads
       DOWNLOAD_BASE_URL: ${DOWNLOAD_BASE_URL:-https://download.balloo.su}
+      # Медиастек групповых звонков (SFU mediasoup, тик. 1798282000).
+      # ANNOUNCED_IP — публичный адрес сервера, который mediasoup анонсирует
+      # клиентам в ICE-кандидатах; LISTEN_IP — адрес внутри контейнера.
+      # Пустой/недоступный медиастек не ломает сигнализацию: медиа-эндпоинты
+      # отвечают 503 MEDIASOUP_UNAVAILABLE.
+      MEDIASOUP_ENABLED: ${MEDIASOUP_ENABLED:-1}
+      MEDIASOUP_ANNOUNCED_IP: ${MEDIASOUP_ANNOUNCED_IP:-188.73.176.34}
+      MEDIASOUP_LISTEN_IP: ${MEDIASOUP_LISTEN_IP:-0.0.0.0}
+      MEDIASOUP_MIN_PORT: ${MEDIASOUP_MIN_PORT:-40000}
+      MEDIASOUP_MAX_PORT: ${MEDIASOUP_MAX_PORT:-40099}
+      # Пусто = по числу CPU (максимум 4). Явный дефолт 2 — сервер общий
+      # с БД/Redis/MinIO; пустая строка сломала бы zod-схему config/env.ts.
+      MEDIASOUP_NUM_WORKERS: ${MEDIASOUP_NUM_WORKERS:-2}
     volumes:
       - ./downloads:/app/downloads
     depends_on:

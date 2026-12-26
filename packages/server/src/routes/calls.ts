@@ -16,6 +16,15 @@ import {
   muteParticipantCtrl,
   endGroupCallCtrl,
 } from '../controllers/groupCallController';
+import {
+  getGroupCallMediaCtrl,
+  createTransportCtrl,
+  connectTransportCtrl,
+  produceCtrl,
+  consumeCtrl,
+  resumeConsumerCtrl,
+  closeProducerCtrl,
+} from '../controllers/groupCallMediaController';
 import { authRequired } from '../middleware/auth';
 
 // ============================================================
@@ -65,5 +74,32 @@ router.post('/group/:id/participants/:userId/mute', authRequired, muteParticipan
 
 // POST /api/calls/group/:id/end — завершить звонок
 router.post('/group/:id/end', authRequired, endGroupCallCtrl);
+
+// ============================================================
+// Медиастек группового звонка (SFU mediasoup, тик. 1798282000).
+// REST-сигнализация: возможности роутера, WebRTC-транспорты, публикация
+// (produce) и подписка (consume) на потоки участников.
+// ============================================================
+
+// GET /api/calls/group/:id/media — rtpCapabilities роутера + активные producers
+router.get('/group/:id/media', authRequired, getGroupCallMediaCtrl);
+
+// POST /api/calls/group/:id/transports — создать транспорт (send/recv)
+router.post('/group/:id/transports', authRequired, createTransportCtrl);
+
+// POST /api/calls/group/:id/transports/:transportId/connect — DTLS-рукопожатие
+router.post('/group/:id/transports/:transportId/connect', authRequired, connectTransportCtrl);
+
+// POST /api/calls/group/:id/transports/:transportId/produce — опубликовать поток
+router.post('/group/:id/transports/:transportId/produce', authRequired, produceCtrl);
+
+// POST /api/calls/group/:id/transports/:transportId/consume — подписаться на поток
+router.post('/group/:id/transports/:transportId/consume', authRequired, consumeCtrl);
+
+// POST /api/calls/group/:id/consumers/:consumerId/resume — возобновить потребление
+router.post('/group/:id/consumers/:consumerId/resume', authRequired, resumeConsumerCtrl);
+
+// POST /api/calls/group/:id/producers/:producerId/close — закрыть свой поток
+router.post('/group/:id/producers/:producerId/close', authRequired, closeProducerCtrl);
 
 export { router };

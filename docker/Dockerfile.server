@@ -74,6 +74,20 @@ RUN --mount=type=cache,id=pnpm-server,target=/root/.local/share/pnpm/store,shari
     --mount=type=cache,id=prisma-engines-v2,target=/root/.cache/prisma,sharing=shared \
     CI=true pnpm install --prod --frozen-lockfile || CI=true pnpm install --prod
 
+# Медиастек групповых звонков (SFU mediasoup, тик. 1798282000): пакет тянет
+# prebuilt `mediasoup-worker` (GitHub Releases) через postinstall — он лежит в
+# node_modules/mediasoup/worker/out/Release/. Без бинаря сервер стартует, но
+# любой групповой звонок падает в 503 MEDIASOUP_UNAVAILABLE; при недоступной
+# сети postinstall вместо загрузки пробует собрать воркер из исходников
+# (meson/ninja/g++) — в slim-образе их нет, поэтому проверяем бинарь сразу.
+RUN set -eu; \
+    bin="$(find node_modules/.pnpm -maxdepth 7 -type f -path '*mediasoup/worker/out/Release/mediasoup-worker' | head -n1)"; \
+    if [ -z "$bin" ]; then \
+      echo "ERROR: mediasoup-worker не найден — пересоберите слой без cache-mount (pnpm install --prod)" >&2; \
+      exit 1; \
+    fi; \
+    echo "mediasoup-worker: $bin"
+
 # Copy built artifacts LAST — only invalidates the final small layers
 COPY --from=builder /app/packages/shared/dist packages/shared/dist
 COPY --from=builder /app/packages/server/dist packages/server/dist

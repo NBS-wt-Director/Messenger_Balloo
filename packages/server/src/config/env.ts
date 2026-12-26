@@ -129,6 +129,23 @@ export const envSchema = z.object({
   // Пусто или не задан — авто-вступление отключено.
   NEWS_CHAT_ID: z.string().optional(),
 
+  // --- Групповые звонки: медиастек mediasoup (тик. 1798282000) ---
+  // SFU-роутер живёт в процессе сервера; coturn (1797603502) ретранслирует
+  // медиа за NAT. Пустой/недоступный медиастек не ломает сигнализацию:
+  // медиа-эндпоинты отвечают 503 MEDIASOUP_UNAVAILABLE.
+  MEDIASOUP_ENABLED: z.string().default('1'),
+  // IP, который mediasoup анонсирует клиентам в ICE-кандидатах. На проде —
+  // публичный адрес сервера (188.73.176.34); в контейнере слушает 0.0.0.0.
+  MEDIASOUP_ANNOUNCED_IP: z.string().default('127.0.0.1'),
+  // Адрес, на котором слушает WebRTC-транспорт внутри контейнера.
+  MEDIASOUP_LISTEN_IP: z.string().default('0.0.0.0'),
+  // Диапазон портов RTC (UDP+TCP). Должен совпадать с публикацией портов
+  // в docker-compose и с открытием на файрволе хоста.
+  MEDIASOUP_MIN_PORT: z.string().regex(/^\d+$/).default('40000'),
+  MEDIASOUP_MAX_PORT: z.string().regex(/^\d+$/).default('40099'),
+  // Количество воркеров (по умолчанию — по числу CPU, максимум 4).
+  MEDIASOUP_NUM_WORKERS: z.string().regex(/^\d+$/).optional(),
+
   // --- Канал «Сообщить о баге» (тик. 1796805236) ---
   // Адреса получателей отчётов (через запятую). Пусто — почтовый канал выключен.
   BUG_REPORT_EMAILS: z.string().default('o8eryuhtin@yandex.ru,balloo.Messenger@yandex.ru'),

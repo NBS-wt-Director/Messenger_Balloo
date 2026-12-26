@@ -19,7 +19,21 @@ const config: Config = {
       },
       transpileOnly: true,
     }],
+    // h264-profile-level-id (зависимость mediasoup, тик. 1798282000) —
+    // ESM-only пакет: без трансформации jest падает на `import` в node_modules.
+    '^.+\.js$': ['ts-jest', {
+      tsconfig: {
+        allowJs: true,
+        esModuleInterop: true,
+        module: 'commonjs',
+        target: 'ES2022',
+      },
+      transpileOnly: true,
+    }],
   },
+  // pnpm кладёт пакет в node_modules/.pnpm/<pkg>@<ver>/node_modules/<pkg> —
+  // исключение должно совпадать и на первом, и на втором node_modules.
+  transformIgnorePatterns: ['/node_modules/(?!(\\.pnpm/)?h264-profile-level-id)'],
   setupFiles: ['<rootDir>/src/__tests__/setup.ts'],
   testTimeout: 30000,
   forceExit: true,

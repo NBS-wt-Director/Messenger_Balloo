@@ -6,6 +6,7 @@ import { env } from '../config/env';
 import { WsAuthedRequest, WsIncomingMessage, serializeWsMessage } from './types';
 import { handleWsMessage } from './handlers';
 import { roomManager } from './room-manager';
+import { handleGroupCallUserDisconnect } from '../services/groupCallService';
 
 // ============================================================
 // Инициализация WebSocket сервера
@@ -102,12 +103,16 @@ export function setupWebSocket(server: http.Server): void {
     ws.on('close', (code: number, reason: Buffer) => {
       console.log(`[WS] Connection closed from user ${authedWs.userId}: code=${code}, reason=${reason.toString()}`);
       roomManager.removeConnection(authedWs.userId);
+      // Тик. 1798282000: обрыв сокета — снимаем участника с активных
+      // групповых звонков (медиа уже не доставить).
+      void handleGroupCallUserDisconnect(authedWs.userId);
     });
 
     // Ошибки
     ws.on('error', (error: Error) => {
       console.error(`[WS] Error for user ${authedWs.userId}:`, error.message);
       roomManager.removeConnection(authedWs.userId);
+      void handleGroupCallUserDisconnect(authedWs.userId);
     });
   });
 

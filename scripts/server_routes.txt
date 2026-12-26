@@ -104,6 +104,7 @@ GET /api/blog/posts/:id
 GET /api/bots
 GET /api/calls
 GET /api/calls/group/:id
+GET /api/calls/group/:id/media
 GET /api/calls/group/active/:chatId
 GET /api/channels
 GET /api/channels/:id
@@ -300,10 +301,16 @@ POST /api/calls
 POST /api/calls/:id/cancel
 POST /api/calls/:id/end
 POST /api/calls/group
+POST /api/calls/group/:id/consumers/:consumerId/resume
 POST /api/calls/group/:id/end
 POST /api/calls/group/:id/join
 POST /api/calls/group/:id/leave
 POST /api/calls/group/:id/participants/:userId/mute
+POST /api/calls/group/:id/producers/:producerId/close
+POST /api/calls/group/:id/transports
+POST /api/calls/group/:id/transports/:transportId/connect
+POST /api/calls/group/:id/transports/:transportId/consume
+POST /api/calls/group/:id/transports/:transportId/produce
 POST /api/channels/:id/subscribe
 POST /api/channels/:id/unsubscribe
 POST /api/chats
