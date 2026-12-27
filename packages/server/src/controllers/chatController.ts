@@ -29,7 +29,7 @@ import {
   useChatTemplate as useChatTemplateService,
 } from '../services/chatService';
 import { getChatAttachments as getChatAttachmentsService } from '../services/messageService';
-import { renderHtmlToPdf } from '../services/pdfExportService';
+import { renderHtmlToPdf, renderHtmlToPng } from '../services/pdfExportService';
 import { ensureMutualContacts } from '../services/userService';
 import { notifyInviteAccepted } from '../services/notificationService';
 import { AuthenticatedRequest } from '../middleware/auth';
@@ -825,10 +825,12 @@ export const exportChat = async (req: AuthenticatedRequest, res: Response, next:
       return;
     }
 
-    if (format === 'pdf') {
+    if (format === 'pdf' || format === 'png') {
       // Решение владельца 23.12.2026 (тик. 1798026591, уточнение 32.2):
       // по умолчанию PDF-экспорт доступен всем членам группы; настройкой
       // группы (exportAccess='mods') его можно ограничить модераторами.
+      // Тик. 1798401127 (вопрос 28): PNG-снимок живёт в том же эндпоинте
+      // (format=png) и наследует те же права доступа.
       const settings = await prisma.chatSettings.findUnique({
         where: { chatId },
         select: { exportAccess: true },
@@ -838,10 +840,22 @@ export const exportChat = async (req: AuthenticatedRequest, res: Response, next:
         if (!moderators.includes(member.role)) {
           res.status(403).json({
             error: 'Forbidden',
-            message: 'PDF-экспорт доступен только owner, admin или moderator',
+            message: 'Экспорт доступен только owner, admin или moderator',
           });
           return;
         }
+      }
+
+      if (format === 'png') {
+        // Тик. 1798401127 (вопрос 29): анонимизация по умолчанию ВКЛЮЧЕНА;
+        // отключается только явно (anonymize=false|0) — клиент обязан
+        // предупредить пользователя о юридических рисках.
+        const anonymize = !['false', '0'].includes(String(req.query.anonymize ?? 'true').toLowerCase());
+        const png = await renderHtmlToPng(generateChatHTML(chat, { anonymize }));
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Content-Disposition', `attachment; filename="chat-${chatId}.png"`);
+        res.send(png);
+        return;
       }
 
       const pdf = await renderHtmlToPdf(generateChatHTML(chat));
@@ -1347,28 +1361,59 @@ export const useTemplate = async (req: AuthenticatedRequest, res: Response, next
   }
 };
 
-// Генерация HTML-экспорта чата
-function generateChatHTML(chat: any): string {
-  const chatName = chat.name || 'Без названия';
+// Генерация HTML-экспорта чата.
+// Тик. 1798401127 (вопрос 29): anonymize — анонимизация имён/аватаров/контактов
+// (по умолчанию для PNG-снимка включена на уровне exportChat).
+function generateChatHTML(chat: any, opts: { anonymize?: boolean } = {}): string {
+  const anonymize = opts.anonymize === true;
+  // Имя личного чата часто содержит имя собеседника — при анонимизации скрываем.
+  const chatName = anonymize && chat.type === 'direct'
+    ? 'Личный чат'
+    : (chat.name || 'Без названия');
   const messages = chat.messages || [];
 
+  // Стабильные псевдонимы: «Участник N» по порядку первого появления.
+  const aliasBySender = new Map<string, number>();
+  const aliasNumber = (senderId: string | null): number => {
+    if (!senderId) return 0;
+    let n = aliasBySender.get(senderId);
+    if (!n) {
+      n = aliasBySender.size + 1;
+      aliasBySender.set(senderId, n);
+    }
+    return n;
+  };
+
   const htmlMessages = messages.map((msg: any) => {
-    const senderName = msg.sender?.displayName || msg.sender?.username || 'Unknown';
+    const senderId = msg.senderId ?? msg.sender?.id ?? null;
+    const senderName = anonymize
+      ? `Участник ${aliasNumber(senderId) || '?'}`
+      : (msg.sender?.displayName || msg.sender?.username || 'Unknown');
     const date = new Date(Number(msg.createdAt) || 0).toLocaleString('ru-RU');
     const isOwn = false;
-    const content = escapeHtml(msg.content || '');
+    const content = escapeHtml(anonymize ? maskContacts(msg.content || '') : (msg.content || ''));
     const attachments = (msg.attachments || []).map((a: any) => {
+      const name = anonymize ? maskContacts(a.name || '') : (a.name || '');
       if (a.type === 'image') {
-        return `<div class="attachment"><img src="${escapeHtml(a.url)}" alt="${escapeHtml(a.name || '')}"></div>`;
+        return `<div class="attachment"><img src="${escapeHtml(a.url)}" alt="${escapeHtml(name)}"></div>`;
       }
-      return `<div class="attachment"><a href="${escapeHtml(a.url)}" download>${escapeHtml(a.name || 'Файл')}</a></div>`;
+      return `<div class="attachment"><a href="${escapeHtml(a.url)}" download>${escapeHtml(name || 'Файл')}</a></div>`;
     }).join('');
 
+    // Заглушка-аватар вместо реального: в HTML-экспорте реальных аватаров нет,
+    // при анонимизации участник идентифицируется только номером.
+    const avatarStub = anonymize
+      ? `<div class="avatar-stub">${aliasNumber(senderId) || '?'}</div>`
+      : '';
+
     return `<div class="message ${isOwn ? 'sender' : 'receiver'}">
-      <div class="sender-name">${escapeHtml(senderName)}</div>
-      <div class="message-text">${content}</div>
-      ${attachments}
-      <div class="message-date">${escapeHtml(date)}</div>
+      ${avatarStub}
+      <div class="message-body">
+        <div class="sender-name">${escapeHtml(senderName)}</div>
+        <div class="message-text">${content}</div>
+        ${attachments}
+        <div class="message-date">${escapeHtml(date)}</div>
+      </div>
     </div>`;
   }).join('');
 
@@ -1381,7 +1426,10 @@ function generateChatHTML(chat: any): string {
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: #1a1a2e; color: #e0e0e0; }
     h1 { color: #2db84d; border-bottom: 2px solid #2db84d; padding-bottom: 10px; }
-    .message { margin: 10px 0; padding: 10px; border-radius: 4px; }
+    .anonymize-note { color: #e6b800; font-size: 0.85em; }
+    .message { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; padding: 10px; border-radius: 4px; }
+    .message-body { flex: 1; min-width: 0; }
+    .avatar-stub { flex: 0 0 36px; width: 36px; height: 36px; background: #2db84d33; border: 1px solid #2db84d; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #2db84d; }
     .sender { background: #2db84d20; margin-left: 10%; }
     .receiver { background: #16213e; margin-right: 10%; }
     .sender-name { font-weight: bold; color: #2db84d; font-size: 0.85em; }
@@ -1395,9 +1443,17 @@ function generateChatHTML(chat: any): string {
   <h1>${escapeHtml(chatName)}</h1>
   <p>Экспортировано: ${new Date().toLocaleString('ru-RU')}</p>
   <p>Сообщений: ${messages.length}</p>
+  ${anonymize ? '<p class="anonymize-note">Данные анонимизированы: имена участников скрыты, контакты замаскированы.</p>' : ''}
   ${htmlMessages}
 </body>
 </html>`;
+}
+
+// Маскировка персональных контактов (телефоны, e-mail) в тексте сообщений.
+function maskContacts(str: string): string {
+  return str
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '***@***')
+    .replace(/(?<![\w.])\+?\d[\d\s()\-]{6,14}\d(?![\w.])/g, '***');
 }
 
 function escapeHtml(str: string): string {

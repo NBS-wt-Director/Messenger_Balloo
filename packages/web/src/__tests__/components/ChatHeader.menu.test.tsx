@@ -1,5 +1,6 @@
-// Тик. 1797663652 B-3 — пункты меню чата «📤 Экспорт в PDF» и «🚫 Заблокировать».
-// Экспорт: генератора PDF нет — пункт неактивен и помечен «позже».
+// Тик. 1797663652 B-3 — пункты меню чата «🚫 Заблокировать» и др.
+// Тик. 1798401127 (вопрос 28) — «📸 Снимок чата» (PNG) вместо заглушки «· позже»:
+// без onSnapshot пункт неактивен, с onSnapshot — открывает диалог снимка.
 // Блокировка: в личном чате — реальное действие (onBlock), в группе/канале — «позже».
 
 import { describe, it, expect, vi } from 'vitest';
@@ -24,26 +25,25 @@ function openMenu() {
   fireEvent.click(screen.getByTitle('Меню чата'));
 }
 
-describe('ChatHeader — экспорт в PDF (тик. 1797663652 B-3)', () => {
-  it('пункт неактивен и помечен «позже»', () => {
-    const onExport = vi.fn();
-    render(<ChatHeader chat={directChat} onExport={onExport} exportDisabled />);
+describe('ChatHeader — снимок чата (тик. 1798401127, вопрос 28)', () => {
+  it('без onSnapshot пункт неактивен и помечен «позже»', () => {
+    render(<ChatHeader chat={directChat} />);
     openMenu();
 
-    const item = screen.getByText('📤 Экспорт в PDF · позже');
+    const item = screen.getByText('📸 Снимок чата · позже');
     expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.getAttribute('title')).toBe('Снимок чата пока недоступен');
 
     fireEvent.click(item);
-    expect(onExport).not.toHaveBeenCalled();
   });
 
-  it('без пометки пункт активен и вызывает onExport', () => {
-    const onExport = vi.fn();
-    render(<ChatHeader chat={directChat} onExport={onExport} />);
+  it('с onSnapshot пункт активен и вызывает onSnapshot', () => {
+    const onSnapshot = vi.fn();
+    render(<ChatHeader chat={directChat} onSnapshot={onSnapshot} />);
     openMenu();
 
-    fireEvent.click(screen.getByText('📤 Экспорт в PDF'));
-    expect(onExport).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('📸 Снимок чата (PNG)'));
+    expect(onSnapshot).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -68,7 +68,9 @@ describe('ChatHeader — блокировка (тик. 1797663652 B-3)', () => {
 
   it('в групповом чате пункт неактивен («позже»)', () => {
     const onBlock = vi.fn();
-    render(<ChatHeader chat={groupChat} onBlock={onBlock} blockDisabled />);
+    // Вопрос 22 (тик. 1798401126): у участника без прав админа меню сокращено
+    // до «вложения» 2×2 — блокировку видит только админ (onSettings).
+    render(<ChatHeader chat={groupChat} onBlock={onBlock} blockDisabled onSettings={vi.fn()} />);
     openMenu();
 
     const item = screen.getByText('🚫 Заблокировать · позже');

@@ -25,6 +25,7 @@ import { TextNoteModal } from '@/components/chat/TextNoteModal';
 import { FileViewer } from '@/components/chat/FileViewer';
 import { ForwardModal } from '@/components/chat/ForwardModal';
 import { ChatHeader } from '@/components/chat/ChatHeader';
+import { ChatSnapshotDialog } from '@/components/chat/ChatSnapshotDialog';
 import InviteQrModal from '@/components/invite/InviteQrModal';
 // Тик. 1798268485: настройки группы/канала — модалкой поверх чата (вместо
 // перехода на отдельный экран /group/:id/settings).
@@ -56,7 +57,6 @@ export const ChatViewScreen: React.FC = () => {
     setMessages,
     addMessage,
     updateMessage,
-    deleteMessage,
     setTypingUsers,
   } = useChatStore();
 
@@ -186,6 +186,8 @@ export const ChatViewScreen: React.FC = () => {
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   // ── Тик. 1798268485: настройки группы/канала модалкой (меню чата «⚙️ …»)
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  // Тик. 1798401127 (вопрос 28): диалог «📸 Снимок чата» (PNG) из меню чата.
+  const [snapshotOpen, setSnapshotOpen] = useState(false);
   /** Группы, где я owner/admin (только они доступны для выбора в модалке). */
   const [invitableGroups, setInvitableGroups] = useState<
     { id: string; name?: string; type?: string; avatarUrl?: string | null }[]
@@ -562,6 +564,36 @@ export const ChatViewScreen: React.FC = () => {
                 }
               }
               break;
+            // Тик. 1798401124: сервер рассылает message.deleted всем участникам
+            // чата (баг «события удаления нет вообще» — доклад п.34). Сообщение
+            // не убирается — заменяется плейсхолдером «Сообщение удалено».
+            case 'message.deleted':
+              if (data.chatId === chatId && data.messageId) {
+                const prev = useChatStore
+                  .getState()
+                  .messages[chatId]
+                  ?.find((m) => m.id === data.messageId);
+                updateMessage(chatId, data.messageId, {
+                  deleted: true,
+                  content: '',
+                  originalBody: prev?.content || '',
+                  deletedAt: data.deletedAt ?? null,
+                  deletedById: data.deletedById ?? null,
+                });
+              }
+              break;
+            // Тик. 1798401124: восстановление возвращает текст без перезагрузки.
+            case 'message.restored':
+              if (data.chatId === chatId && data.messageId && data.message) {
+                updateMessage(chatId, data.messageId, {
+                  ...data.message,
+                  deleted: false,
+                  deletedAt: null,
+                  deletedById: null,
+                  originalBody: null,
+                });
+              }
+              break;
           }
         };
 
@@ -768,16 +800,58 @@ export const ChatViewScreen: React.FC = () => {
   );
 
   // Delete message
+  // Тик. 1798401124, этап 1 «скрывать вместо удалять»: сервер делает soft-delete,
+  // поэтому сообщение НЕ убирается из списка — оно становится плейсхолдером
+  // «Сообщение удалено» (иначе восстановить его будет не с чего).
   const handleDelete = useCallback(
     async (messageId: string) => {
+      if (!chatId) return;
       try {
-        await api.deleteMessage(messageId);
-        deleteMessage(chatId!, messageId);
+        const res = await api.deleteMessage(messageId);
+        // Оригинал прячем в originalBody: «показать оригинал» доступен только
+        // автору/owner/admin (модель А), см. MessageBubble.
+        const prev = useChatStore
+          .getState()
+          .messages[chatId]?.find((m) => m.id === messageId);
+        updateMessage(chatId, messageId, {
+          deleted: true,
+          content: '',
+          originalBody: prev?.content || '',
+          deletedAt: res?.deletedAt ?? null,
+          deletedById: res?.deletedById ?? null,
+          canRestore: true,
+          canViewOriginal: true,
+        });
       } catch (error) {
         console.error('Failed to delete:', error);
       }
     },
-    [chatId, deleteMessage]
+    [chatId, updateMessage]
+  );
+
+  // Тик. 1798401124: восстановление удалённого сообщения (автор/owner/admin).
+  // Сервер возвращает оригинал из originalBody — плейсхолдер заменяется без
+  // перезагрузки чата.
+  const handleRestore = useCallback(
+    async (messageId: string) => {
+      if (!chatId) return;
+      try {
+        const res = await api.restoreMessage(messageId);
+        updateMessage(chatId, messageId, {
+          deleted: false,
+          deletedAt: null,
+          deletedById: null,
+          content: res?.content ?? '',
+          originalBody: null,
+          attachments: res?.attachments ?? [],
+          canRestore: false,
+          canViewOriginal: false,
+        });
+      } catch (error) {
+        console.error('Failed to restore:', error);
+      }
+    },
+    [chatId, updateMessage]
   );
 
   // Тик. 1797603513 п.4: закрепить сообщение (модерация чата, messages.moderate).
@@ -1054,11 +1128,10 @@ export const ChatViewScreen: React.FC = () => {
               onPin={() => useChatStore.getState().pinChat(activeChat.id)}
               onMute={() => useChatStore.getState().muteChat(activeChat.id)}
               onArchive={() => api.archiveChat(activeChat.id).catch(() => {})}
-              // Тик. 1797663652 B-3: PDF-экспорта нет (сервер отдаёт только
-              // HTML-выгрузку GET /api/chats/:id/export, генератора PDF в
-              // зависимостях нет) — пункт помечен «позже». Блокировка —
-              // реальное действие для личного чата.
-              exportDisabled
+              // Тик. 1798401127 (вопрос 28): «📸 Снимок чата» — серверный PNG
+              // (format=png, анонимизация по умолчанию включена) вместо
+              // заглушки «позже». Блокировка — реальное действие для личного чата.
+              onSnapshot={() => setSnapshotOpen(true)}
               blockDisabled={activeChat.type !== 'direct' || !activeChat.peer}
               peerBlocked={peerBlocked}
               onBlock={handleToggleBlock}
@@ -1100,7 +1173,11 @@ export const ChatViewScreen: React.FC = () => {
                 onReplyPrivately={handleReplyPrivately}
                 chatType={activeChat?.type}
                 canModerate={canModerate}
+                // Тик. 1798401124 (модель А, вопрос 24): «Удалить»/«Восстановить»
+                // и просмотр оригинала — автор, owner чата и admin (не модератор).
+                canManageDeleted={['owner', 'admin'].includes(myChatRole ?? activeChat?.role ?? '')}
                 onPin={handlePin}
+                onRestore={handleRestore}
               />
 
               {/* Панель режима выделения (тик. 1796458062 B3, решение Q5) */}
@@ -1367,6 +1444,15 @@ export const ChatViewScreen: React.FC = () => {
             <ChannelSettingsScreen
               chatId={activeChat.id}
               onClose={() => setSettingsModalOpen(false)}
+            />
+          )}
+
+          {/* Тик. 1798401127 (вопросы 28–29): снимок чата — PNG с анонимизацией
+              по умолчанию; отключение — только с предупреждением о рисках. */}
+          {snapshotOpen && activeChat && (
+            <ChatSnapshotDialog
+              chatId={activeChat.id}
+              onClose={() => setSnapshotOpen(false)}
             />
           )}
 

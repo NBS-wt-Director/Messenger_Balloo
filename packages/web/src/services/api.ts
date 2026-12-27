@@ -519,8 +519,17 @@ export const api = {
 
   // Export/import (owner decision 23.12.2026, ticket 1798026591, answers 7 and 32.2):
   // chat export json|csv|html|pdf (pdf via puppeteer), members export/import.
-  exportChatUrl: (chatId: string, format: 'json' | 'csv' | 'html' | 'pdf') =>
-    `${API_BASE}/api/chats/${chatId}/export?format=${format}`,
+  // Тик. 1798401127 (вопросы 27–29): png — серверный снимок той же вёрстки,
+  // что и pdf; anonymize по умолчанию включён на сервере, opts.anonymize=false
+  // отключает (клиент обязан предупредить о юридических рисках).
+  exportChatUrl: (
+    chatId: string,
+    format: 'json' | 'csv' | 'html' | 'pdf' | 'png',
+    opts?: { anonymize?: boolean }
+  ) =>
+    `${API_BASE}/api/chats/${chatId}/export?format=${format}${
+      opts?.anonymize === undefined ? '' : `&anonymize=${opts.anonymize ? 'true' : 'false'}`
+    }`,
   exportChatMembersUrl: (chatId: string, format: 'json' | 'csv') =>
     `${API_BASE}/api/chats/${chatId}/export/members?format=${format}`,
   importChatMembers: (chatId: string, data: { format: 'json' | 'csv'; data: unknown }) =>
@@ -734,9 +743,28 @@ export const api = {
       data: { content },
     }),
 
+  // Тик. 1798401124: удаление — soft-delete, ответ несёт метки удаления
+  // (deletedAt/deletedById) для обновления стора без перезагрузки.
   deleteMessage: (messageId: string) =>
-    request<{ success: boolean }>(`/api/messages/${messageId}`, {
+    request<{
+      message: string;
+      id: string;
+      chatId: string;
+      deleted: boolean;
+      deletedAt?: string | null;
+      deletedById?: string | null;
+    }>(`/api/messages/${messageId}`, {
       method: 'DELETE',
+    }),
+
+  /**
+   * Тик. 1798401124: восстановление удалённого сообщения (soft-delete,
+   * модель А — автор / owner чата / admin). Возвращает восстановленное
+   * сообщение в той же форме, что история сообщений.
+   */
+  restoreMessage: (messageId: string) =>
+    request<any>(`/api/messages/${messageId}/restore`, {
+      method: 'POST',
     }),
 
   // Закрепление сообщения (тик. 1797603513 п.4): право messages.moderate

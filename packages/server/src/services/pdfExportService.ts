@@ -54,6 +54,23 @@ export const renderHtmlToPdf = async (html: string): Promise<Buffer> => {
   }
 };
 
+/**
+ * Тик. 1798401127 (вопросы 27–29): PNG-снимок того же HTML-рендера, что и PDF
+ * (page.screenshot вместо page.pdf). Полная высота документа, retina-плотность.
+ */
+export const renderHtmlToPng = async (html: string): Promise<Buffer> => {
+  const browser = await getBrowser();
+  const page = await browser.newPage();
+  try {
+    await page.setViewport({ width: 900, height: 1200, deviceScaleFactor: 2 });
+    await page.setContent(html, { waitUntil: 'load', timeout: 20000 });
+    const png = await page.screenshot({ type: 'png', fullPage: true });
+    return Buffer.from(png);
+  } finally {
+    await page.close();
+  }
+};
+
 /** Закрывает общий браузер (используется в тестах/при остановке сервера). */
 export const closePdfBrowser = async (): Promise<void> => {
   if (!browserPromise) return;
