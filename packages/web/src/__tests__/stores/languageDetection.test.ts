@@ -43,8 +43,8 @@ describe('автоопределение языка (@balloo/ui getInitialLangua
     expect(await languageForBrowser(['de-DE', 'fr-FR', 'ru-RU'])).toBe('fr');
   });
 
-  it('неподдерживаемые языки → запасной en', async () => {
-    expect(await languageForBrowser(['de-DE', 'nl-NL'])).toBe('en');
+  it('неподдерживаемые языки → запасной ru (вопрос 11 → «а», тик. 1798401123)', async () => {
+    expect(await languageForBrowser(['de-DE', 'nl-NL'])).toBe('ru');
   });
 
   it('сохранённый выбор пользователя важнее браузера', async () => {

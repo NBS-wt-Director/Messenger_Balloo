@@ -68,8 +68,9 @@ function getInitialTheme(): Theme {
   return DEFAULT_THEME;
 }
 
-// Язык по умолчанию, если браузер не говорит ни на одном из языков контракта
-const DEFAULT_LANGUAGE: Language = 'en';
+// Язык по умолчанию, если браузер не говорит ни на одном из языков контракта.
+// ru — продукт российский, аудитория русскоязычная (вопрос 11 → «а», тик. 1798401123)
+const DEFAULT_LANGUAGE: Language = 'ru';
 
 // Load saved language from cookie or use default
 function getInitialLanguage(): Language {
