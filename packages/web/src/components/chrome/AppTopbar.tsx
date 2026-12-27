@@ -77,6 +77,8 @@ export function AppTopbar({
 }: AppTopbarProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  // тик. 1798401128: на правовых/служебных страницах гайда нет (null) —
+  // обучение там не показывается и по клику на заголовок.
   const learningGuide = getLearningGuide(pathname);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
@@ -138,6 +140,8 @@ export function AppTopbar({
       onTitleClick();
       return;
     }
+    // тик. 1798401128: без гайда (правовые/служебные страницы) обучение не открываем.
+    if (!learningGuide) return;
     const next = !learningMode;
     toggleLearningMode();
     if (next) {
@@ -184,7 +188,7 @@ export function AppTopbar({
         leading={leading}
         bugReportSubmit={(payload) => api.createBugReport(payload)}
       />
-      {!learningMode && (
+      {!learningMode && learningGuide && (
         <LearningPrompt
           guide={learningGuide}
           onStart={() => {
@@ -193,7 +197,7 @@ export function AppTopbar({
           }}
         />
       )}
-      {learningMode && <LearningHelp guide={learningGuide} />}
+      {learningMode && learningGuide && <LearningHelp guide={learningGuide} />}
     </>
   );
 }
