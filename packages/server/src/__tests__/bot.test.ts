@@ -66,7 +66,7 @@ describe('Bot API', () => {
       expect(Array.isArray(res.body)).toBe(true);
     });
 
-    it('список содержит токен созданного бота', async () => {
+    it('НЕ содержит токенов ботов (утечка закрыта, тик. 1798401121)', async () => {
       const user = await registerTestUser();
 
       const created = await request(app)
@@ -74,6 +74,8 @@ describe('Bot API', () => {
         .set('Authorization', `Bearer ${user.accessToken}`)
         .send({ name: 'ListTokenBot' });
       expect(created.status).toBe(201);
+      // Токен выдаётся владельцу только при создании
+      expect(typeof created.body.token).toBe('string');
 
       const res = await request(app)
         .get('/api/bots')
@@ -82,7 +84,7 @@ describe('Bot API', () => {
       expect(res.status).toBe(200);
       const bot = res.body.find((b: { id: string }) => b.id === created.body.id);
       expect(bot).toBeDefined();
-      expect(bot.token).toBe(created.body.token);
+      expect(bot.token).toBeUndefined();
     });
 
     it('отклоняет без авторизации', async () => {

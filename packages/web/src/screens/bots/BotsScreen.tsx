@@ -9,7 +9,9 @@ interface Bot {
   id: string;
   name: string;
   description?: string;
-  token: string;
+  // Токен приходит только в ответе на создание (утечка в списках закрыта,
+  // тик. 1798401121) — в списках его нет
+  token?: string;
   webhookUrl?: string;
   createdAt: number;
 }
@@ -44,7 +46,7 @@ export default function BotsScreen() {
     if (!botName) return;
     try {
       setCreating(true);
-      await api.createBot({
+      const created = await api.createBot({
         name: botName,
         description: botDescription,
         webhookUrl: webhookUrl || undefined,
@@ -52,7 +54,11 @@ export default function BotsScreen() {
       setBotName('');
       setBotDescription('');
       setWebhookUrl('');
-      await fetchBots();
+      // Токен виден только что созданного бота — показываем сразу.
+      // Без перезагрузки списка: fetchBots отдаёт ботов без токенов и затёр бы его
+      if (created && created.id) {
+        setBots((prev) => [created, ...prev.filter((b) => b.id !== created.id)]);
+      }
     } catch {
       // ошибка
     } finally {
@@ -131,14 +137,20 @@ export default function BotsScreen() {
                 <div className="bot-list-item__avatar">🤖</div>
                 <div className="bot-list-item__info">
                   <span className="bot-list-item__name">{bot.name}</span>
-                  <code className="bot-list-item__token">{maskToken(bot.token)}</code>
+                  {bot.token ? (
+                    <code className="bot-list-item__token">{maskToken(bot.token)}</code>
+                  ) : (
+                    <code className="bot-list-item__token">••••••••</code>
+                  )}
                 </div>
-                <button
-                  className="btn btn--tertiary btn--sm"
-                  onClick={() => copyToken(bot.token)}
-                >
-                  📋 Копировать токен
-                </button>
+                {bot.token ? (
+                  <button
+                    className="btn btn--tertiary btn--sm"
+                    onClick={() => copyToken(bot.token!)}
+                  >
+                    📋 Копировать токен
+                  </button>
+                ) : null}
               </div>
             ))}
           </div>

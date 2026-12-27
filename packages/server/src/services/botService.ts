@@ -16,14 +16,19 @@ export interface BotResponse {
   description: string | null;
   avatarUrl: string | null;
   isPublic: boolean;
-  token: string;
   creatorId: string;
   createdAt: number;
   updatedAt: number;
 }
 
+// Токен отдаётся ТОЛЬКО владельцу и только при создании (тик. 1798401121,
+// вопрос 34: утечка токенов в списках)
+export interface CreatedBotResponse extends BotResponse {
+  token: string;
+}
+
 // Создать бота
-export const createBot = async (creatorId: string, data: CreateBotData): Promise<BotResponse> => {
+export const createBot = async (creatorId: string, data: CreateBotData): Promise<CreatedBotResponse> => {
   const bot = await prisma.bot.create({
     data: {
       creatorId,
@@ -52,7 +57,7 @@ export const createBot = async (creatorId: string, data: CreateBotData): Promise
   };
 };
 
-// Получить все публичные боты
+// Получить все публичные боты (без токенов — тик. 1798401121)
 export const getBots = async (): Promise<BotResponse[]> => {
   const bots = await prisma.bot.findMany({
     where: { isPublic: true },
@@ -62,7 +67,6 @@ export const getBots = async (): Promise<BotResponse[]> => {
       description: true,
       avatarUrl: true,
       isPublic: true,
-      token: true,
       creatorId: true,
       createdAt: true,
       updatedAt: true,
@@ -77,7 +81,7 @@ export const getBots = async (): Promise<BotResponse[]> => {
   }));
 };
 
-// Получить одного бота по ID
+// Получить одного бота по ID (без токена — тик. 1798401121)
 export const getBot = async (botId: string): Promise<BotResponse | null> => {
   const bot = await prisma.bot.findUnique({
     where: { id: botId },
@@ -87,7 +91,6 @@ export const getBot = async (botId: string): Promise<BotResponse | null> => {
       description: true,
       avatarUrl: true,
       isPublic: true,
-      token: true,
       creatorId: true,
       createdAt: true,
       updatedAt: true,
