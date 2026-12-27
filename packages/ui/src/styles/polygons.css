@@ -1,0 +1,58 @@
+/* polygons.css — reusable clip-path polygons instead of rounded corners.
+   Concept «no rounding» (ticket 1798401125, owner decisions 28.12.2026,
+   questions 20-21): border-radius is not used anywhere, the global token
+   --radius is 0. Where a form must look soft, it gets a polygon via
+   clip-path instead of a rounded corner:
+   - .poly-8  — octagon with 45-degree corner cuts (the default soft shape);
+   - .poly-16 — hexadecagon (rounded-corner look) for large tiles per mockup.
+   --poly-cut / --poly-cut-lg — cut depth, equal on X and Y so the cut edge
+   is 45 degrees; override on the element to scale the bevel. */
+
+:root {
+  /* Global radius token: every border-radius value goes through it (= none). */
+  --radius: 0;
+
+  --poly-cut: 8px;
+  --poly-cut-lg: 16px;
+
+  /* Octagon: one 45-degree chamfer per corner. */
+  --poly-8-clip: polygon(
+    var(--poly-cut) 0,
+    calc(100% - var(--poly-cut)) 0,
+    100% var(--poly-cut),
+    100% calc(100% - var(--poly-cut)),
+    calc(100% - var(--poly-cut)) 100%,
+    var(--poly-cut) 100%,
+    0 calc(100% - var(--poly-cut)),
+    0 var(--poly-cut)
+  );
+
+  /* Hexadecagon: each corner approximated by a quarter-circle of 3 chords
+     (radius = --poly-cut-lg, circle centre at the inner corner). */
+  --poly-16-clip: polygon(
+    var(--poly-cut-lg) 0,
+    calc(100% - var(--poly-cut-lg)) 0,
+    calc(100% - var(--poly-cut-lg) * 0.5) calc(var(--poly-cut-lg) * 0.134),
+    calc(100% - var(--poly-cut-lg) * 0.134) calc(var(--poly-cut-lg) * 0.5),
+    100% var(--poly-cut-lg),
+    100% calc(100% - var(--poly-cut-lg)),
+    calc(100% - var(--poly-cut-lg) * 0.134) calc(100% - var(--poly-cut-lg) * 0.5),
+    calc(100% - var(--poly-cut-lg) * 0.5) calc(100% - var(--poly-cut-lg) * 0.134),
+    calc(100% - var(--poly-cut-lg)) 100%,
+    var(--poly-cut-lg) 100%,
+    calc(var(--poly-cut-lg) * 0.5) calc(100% - var(--poly-cut-lg) * 0.134),
+    calc(var(--poly-cut-lg) * 0.134) calc(100% - var(--poly-cut-lg) * 0.5),
+    0 calc(100% - var(--poly-cut-lg)),
+    0 var(--poly-cut-lg),
+    calc(var(--poly-cut-lg) * 0.134) calc(var(--poly-cut-lg) * 0.5),
+    calc(var(--poly-cut-lg) * 0.5) calc(var(--poly-cut-lg) * 0.134)
+  );
+}
+
+.poly-8 {
+  clip-path: var(--poly-8-clip);
+}
+
+.poly-16 {
+  clip-path: var(--poly-16-clip);
+}

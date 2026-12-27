@@ -29,6 +29,7 @@ export function Button({
     justifyContent: 'center',
     gap: 8,
     border: 'none',
+    borderRadius: 'var(--radius)',
     cursor: disabled || loading ? 'not-allowed' : 'pointer',
     fontWeight: 600,
     fontFamily: 'var(--font-primary)',
@@ -45,10 +46,12 @@ export function Button({
     tertiary: { background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border-color)' },
   };
 
+  // Soft shape instead of rounded corners: octagon clip-path (.poly-8 from
+  // @balloo/ui polygons.css, ticket 1798401125). --poly-cut scales the bevel.
   const sizes: Record<string, React.CSSProperties> = {
-    sm: { padding: '6px 12px', fontSize: 12, borderRadius: 4 },
-    md: { padding: '10px 20px', fontSize: 14, borderRadius: 4 },
-    lg: { padding: '14px 28px', fontSize: 16, borderRadius: 4 },
+    sm: { padding: '6px 12px', fontSize: 12, '--poly-cut': '4px' } as React.CSSProperties,
+    md: { padding: '10px 20px', fontSize: 14, '--poly-cut': '6px' } as React.CSSProperties,
+    lg: { padding: '14px 28px', fontSize: 16, '--poly-cut': '8px' } as React.CSSProperties,
   };
 
   return (
@@ -56,7 +59,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       onClick={onClick}
-      className={className}
+      className={className ? `poly-8 ${className}` : 'poly-8'}
       style={{ ...baseStyle, ...variants[variant], ...sizes[size] }}
     >
       {loading && <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />}
