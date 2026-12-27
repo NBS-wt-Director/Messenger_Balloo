@@ -6,6 +6,7 @@ import {
   getMessages,
   updateMessage,
   deleteMessage,
+  restoreMessage,
   addReaction,
   removeReaction,
   getReactions,
@@ -42,9 +43,15 @@ router.get('/chats/:chatId/messages/search', authRequired, searchMessages);
 router.put('/messages/:id', authRequired, updateMessage);
 
 // ============================================================
-// DELETE /api/messages/:id — удаление сообщения
+// DELETE /api/messages/:id — удаление сообщения (soft-delete, тик. 1798401124)
 // ============================================================
 router.delete('/messages/:id', authRequired, deleteMessage);
+
+// ============================================================
+// POST /api/messages/:id/restore — восстановление удалённого сообщения
+// (тик. 1798401124: автор / owner чата / admin)
+// ============================================================
+router.post('/messages/:id/restore', authRequired, restoreMessage);
 
 // ============================================================
 // POST /api/messages/:id/reactions — реакция на сообщение

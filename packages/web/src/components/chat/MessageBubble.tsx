@@ -56,6 +56,14 @@ interface MessageBubbleProps {
   canModerate?: boolean;
   /** Тик. 1797603513 п.4: закрепить сообщение (сервер снимает предыдущий пин). */
   onPin?: (messageId: string) => void;
+  /**
+   * Тик. 1798401124 (модель А, вопрос 24): пользователь — owner/admin чата.
+   * Вместе с авторством (isOwn) даёт права «Удалить»/«Восстановить» и
+   * просмотр оригинала удалённого.
+   */
+  canManageDeleted?: boolean;
+  /** Тик. 1798401124: восстановить удалённое сообщение. */
+  onRestore?: (messageId: string) => void;
 }
 
 /** Вложения сообщения: сервер отдаёт массив, legacy — одиночный объект. */
@@ -114,10 +122,15 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
   chatType,
   canModerate,
   onPin,
+  canManageDeleted,
+  onRestore,
 }) => {
   const { t } = useI18n();
   const [showActions, setShowActions] = useState(false);
   const [showEditHistory, setShowEditHistory] = useState(false);
+  // Тик. 1798401124: раскрыт ли оригинал удалённого сообщения
+  // (только для автора/owner/admin — сервер отдаёт originalBody лишь им).
+  const [showOriginal, setShowOriginal] = useState(false);
   // Раскрыт ли collapsible-блок вложений (макет chats.html:245-255)
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   // Тик. 1796458062 B4: подробности пересылки (кто, откуда, когда) — по клику
@@ -146,11 +159,51 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
 
   const isEdited = message.editCount ? message.editCount > 0 : false;
   const isDeleted = message.deleted;
+  // Тик. 1798401124 (модель А, вопрос 24): «Удалить»/«Восстановить» и
+  // просмотр оригинала — только автор сообщения, owner чата и admin.
+  const canManage = isOwn || Boolean(canManageDeleted);
 
   // Render message content based on type
   const renderContent = () => {
     if (isDeleted) {
-      return <div style={{ fontStyle: 'italic', color: 'var(--text-muted)' }}>Сообщение удалено</div>;
+      return (
+        <div>
+          <div style={{ fontStyle: 'italic', color: 'var(--text-muted)' }}>Сообщение удалено</div>
+          {/* Оригинал видят только автор/owner/admin (сервер отдаёт originalBody
+              лишь им) — раскрывается по кнопке, в потоке не светится. */}
+          {canManage && message.originalBody ? (
+            <div style={{ marginTop: 6 }}>
+              <button
+                className="text-xs"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  color: 'var(--text-secondary)',
+                  textDecoration: 'underline',
+                }}
+                onClick={() => setShowOriginal((v) => !v)}
+              >
+                {showOriginal ? 'Скрыть оригинал' : 'Показать оригинал'}
+              </button>
+              {showOriginal && (
+                <div
+                  style={{
+                    marginTop: 4,
+                    fontStyle: 'italic',
+                    color: 'var(--text-secondary)',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {message.originalBody}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
+      );
     }
 
     switch (message.type) {
@@ -763,8 +816,8 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
               </button>
             )}
             {/* Тик. 1797603513 п.4: модерация чужих сообщений админом чата
-                (право messages.moderate): закрепить и удалить. Серверный guard
-                — messageService.pinMessage/deleteMessage через hasChatPermission. */}
+                (право messages.moderate): закрепить. Серверный guard —
+                messageService.pinMessage через hasChatPermission. */}
             {!isOwn && canModerate && onPin && (
               <button
                 className="message__action-btn"
@@ -775,7 +828,10 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
                 📌
               </button>
             )}
-            {!isOwn && canModerate && (
+            {/* Тик. 1798401124 (модель А, вопрос 24): удалить чужое сообщение
+                может только owner/admin чата (не модератор) — сервер отвечает
+                403 на широкий messages.moderate-guard. */}
+            {!isOwn && canManage && (
               <button
                 className="message__action-btn"
                 title="Удалить"
@@ -799,6 +855,21 @@ export const MessageBubble = React.memo<MessageBubbleProps>(({
             {isOwn && (
               <button className="message__action-btn" title="Удалить" onClick={() => onDelete?.(message.id)}>🗑</button>
             )}
+          </div>
+        )}
+
+        {/* Тик. 1798401124: у удалённого сообщения остаётся одно действие —
+            «Восстановить» (автор/owner/admin, модель А). */}
+        {showActions && isDeleted && canManage && onRestore && (
+          <div className="message__actions">
+            <button
+              className="message__action-btn"
+              title="Восстановить"
+              data-testid="restore-message-btn"
+              onClick={() => onRestore(message.id)}
+            >
+              🔄
+            </button>
           </div>
         )}
 

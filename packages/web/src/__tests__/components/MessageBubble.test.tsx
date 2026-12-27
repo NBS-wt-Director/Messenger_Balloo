@@ -669,4 +669,80 @@ describe('MessageBubble', () => {
       expect(onReact).toHaveBeenCalledWith('msg1', '👍');
     });
   });
+
+  // Тик. 1798401124, этап 1 «скрывать вместо удалять» (модель А, вопрос 24):
+  // «Восстановить» и просмотр оригинала — только автор/owner/admin.
+  describe('удалённые сообщения (soft-delete)', () => {
+    const deletedMsg: MessageWithSender = {
+      ...baseMessage,
+      deleted: true,
+      content: '',
+      originalBody: 'Секретный текст',
+    };
+
+    /** Наведение на сообщение — без него панель действий скрыта. */
+    function renderHovered(ui: React.ReactElement) {
+      const view = render(ui);
+      fireEvent.mouseEnter(view.container.firstElementChild!);
+      return view;
+    }
+
+    it('автор видит «Восстановить» и может восстановить', () => {
+      const onRestore = vi.fn();
+      renderHovered(<MessageBubble message={deletedMsg} isOwn onRestore={onRestore} />);
+      const btn = screen.getByTestId('restore-message-btn');
+      fireEvent.click(btn);
+      expect(onRestore).toHaveBeenCalledWith('msg1');
+    });
+
+    it('чужое удалённое сообщение без прав: «Восстановить» не показывается', () => {
+      renderHovered(<MessageBubble message={deletedMsg} isOwn={false} onRestore={vi.fn()} />);
+      expect(screen.queryByTestId('restore-message-btn')).toBeNull();
+    });
+
+    it('owner/admin (canManageDeleted) может восстановить чужое сообщение', () => {
+      const onRestore = vi.fn();
+      renderHovered(
+        <MessageBubble message={deletedMsg} isOwn={false} canManageDeleted onRestore={onRestore} />
+      );
+      fireEvent.click(screen.getByTestId('restore-message-btn'));
+      expect(onRestore).toHaveBeenCalledWith('msg1');
+    });
+
+    it('«Показать оригинал» раскрывает originalBody', () => {
+      render(<MessageBubble message={deletedMsg} isOwn />);
+      expect(screen.queryByText('Секретный текст')).toBeNull();
+      fireEvent.click(screen.getByText('Показать оригинал'));
+      expect(screen.getByText('Секретный текст')).toBeInTheDocument();
+    });
+
+    it('чужой без прав не видит оригинал даже при originalBody', () => {
+      render(<MessageBubble message={deletedMsg} isOwn={false} />);
+      expect(screen.queryByText('Показать оригинал')).toBeNull();
+      expect(screen.queryByText('Секретный текст')).toBeNull();
+    });
+
+    it('«Удалить» чужого доступен owner/admin, но не модератору (canModerate)', () => {
+      const onDelete = vi.fn();
+      const mod = renderHovered(
+        <MessageBubble
+          message={baseMessage}
+          isOwn={false}
+          canModerate
+          onDelete={onDelete}
+          onPin={vi.fn()}
+        />
+      );
+      expect(screen.queryByTitle('Удалить')).toBeNull();
+      // Закрепить у модератора остаётся (messages.moderate).
+      expect(screen.getByTitle('Закрепить')).toBeInTheDocument();
+      mod.unmount();
+
+      renderHovered(
+        <MessageBubble message={baseMessage} isOwn={false} canManageDeleted onDelete={onDelete} />
+      );
+      fireEvent.click(screen.getByTitle('Удалить'));
+      expect(onDelete).toHaveBeenCalledWith('msg1');
+    });
+  });
 });

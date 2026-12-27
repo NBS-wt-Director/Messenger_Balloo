@@ -4,6 +4,7 @@ import {
   getMessages as getMessagesService,
   updateMessage as updateMessageService,
   deleteMessage as deleteMessageService,
+  restoreMessage as restoreMessageService,
   addReaction as addReactionService,
   removeReaction as removeReactionService,
   getReactions as getReactionsService,
@@ -175,7 +176,7 @@ export const updateMessage = async (req: AuthenticatedRequest, res: Response, ne
 };
 
 // ============================================================
-// DELETE /api/messages/:id — удаление сообщения
+// DELETE /api/messages/:id — удаление сообщения (soft-delete, тик. 1798401124)
 // ============================================================
 
 export const deleteMessage = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -197,6 +198,36 @@ export const deleteMessage = async (req: AuthenticatedRequest, res: Response, ne
       res.status(403).json({ error: 'Forbidden', message: error.message });
     } else {
       internalError(res, error, 'messageController.deleteMessage');
+    }
+  }
+};
+
+// ============================================================
+// POST /api/messages/:id/restore — восстановление удалённого сообщения
+// (тик. 1798401124: автор / owner чата / admin — модель А, вопрос 24)
+// ============================================================
+
+export const restoreMessage = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = req.user!.id;
+    const { id: messageId } = req.params;
+
+    if (!messageId) {
+      res.status(400).json({ error: 'Bad Request', message: 'Message ID обязателен' });
+      return;
+    }
+
+    const data = await restoreMessageService(userId, messageId);
+    res.json(data);
+  } catch (error: any) {
+    if (error.message.includes('не найдено')) {
+      res.status(404).json({ error: 'Not Found', message: error.message });
+    } else if (error.message.includes('Доступ запрещён')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message });
+    } else if (error.message.includes('не удалено')) {
+      res.status(400).json({ error: 'Bad Request', message: error.message });
+    } else {
+      internalError(res, error, 'messageController.restoreMessage');
     }
   }
 };

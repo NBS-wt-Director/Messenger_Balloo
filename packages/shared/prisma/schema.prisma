@@ -541,6 +541,14 @@ model Message {
   replyToId       String?      @db.VarChar(25) // messageId
   editCount       Int          @default(0)
   deleted         Boolean      @default(false)
+  // Тик. 1798401124, этап 1 «скрывать вместо удалять» (вопросы 23–25):
+  // soft-delete вместо перезаписи content. Оригинал текста сохраняется в
+  // originalBody (в т.ч. JSON-тело опроса); медиа-вложения не трогаются —
+  // строки message_attachments остаются на месте. deletedById — без FK
+  // (переживает удаление аккаунта, как forwardedFrom*).
+  deletedAt       DateTime?
+  deletedById     String?      @db.VarChar(25)
+  originalBody    String?      @db.Text
   pinned          Boolean      @default(false)
   status          MessageStatus @default(sent)
   createdAt       BigInt      @default(0)

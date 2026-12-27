@@ -417,3 +417,89 @@ describe('WebSocket: индикатор «печатает»', () => {
     }
   });
 });
+
+// ============================================================
+// Удаление/восстановление сообщения (тик. 1798401124, этап 1 «скрывать
+// вместо удалять»): события удаления раньше не было вообще — баг из доклада
+// п.34 (у второго участника сообщение исчезало только после перезагрузки).
+// ============================================================
+
+describe('WebSocket: удаление и восстановление сообщения', () => {
+  it('DELETE /api/messages/:id рассылает message.deleted участникам чата', async () => {
+    const alice = await registerTestUser();
+    const bob = await registerTestUser();
+    const chatId = await createChatWithTwoMembers(alice, bob);
+
+    const aliceSock = await connect(alice);
+    const bobSock = await connect(bob);
+    try {
+      aliceSock.send({ type: 'chat.join', chatId });
+      bobSock.send({ type: 'chat.join', chatId });
+      await aliceSock.waitFor('chat.joined');
+      await bobSock.waitFor('chat.joined');
+
+      const sent = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${alice.accessToken}`)
+        .send({ type: 'text', content: `deleted-${Date.now()}` });
+      expect(sent.status).toBe(201);
+      const messageId = sent.body.id;
+      await bobSock.waitFor('message.received');
+
+      const del = await request(app)
+        .delete(`/api/messages/${messageId}`)
+        .set('Authorization', `Bearer ${alice.accessToken}`);
+      expect(del.status).toBe(200);
+
+      const evt = await bobSock.waitFor('message.deleted');
+      expect(evt.chatId).toBe(chatId);
+      expect(evt.messageId).toBe(messageId);
+      expect(evt.deletedAt).toBeTruthy();
+    } finally {
+      aliceSock.close();
+      bobSock.close();
+    }
+  });
+
+  it('restore рассылает message.restored с восстановленным текстом', async () => {
+    const alice = await registerTestUser();
+    const bob = await registerTestUser();
+    const chatId = await createChatWithTwoMembers(alice, bob);
+
+    const aliceSock = await connect(alice);
+    const bobSock = await connect(bob);
+    try {
+      aliceSock.send({ type: 'chat.join', chatId });
+      bobSock.send({ type: 'chat.join', chatId });
+      await aliceSock.waitFor('chat.joined');
+      await bobSock.waitFor('chat.joined');
+
+      const content = `restored-${Date.now()}`;
+      const sent = await request(app)
+        .post(`/api/chats/${chatId}/messages`)
+        .set('Authorization', `Bearer ${alice.accessToken}`)
+        .send({ type: 'text', content });
+      const messageId = sent.body.id;
+      await bobSock.waitFor('message.received');
+
+      await request(app)
+        .delete(`/api/messages/${messageId}`)
+        .set('Authorization', `Bearer ${alice.accessToken}`);
+      await bobSock.waitFor('message.deleted');
+
+      const restore = await request(app)
+        .post(`/api/messages/${messageId}/restore`)
+        .set('Authorization', `Bearer ${alice.accessToken}`);
+      expect(restore.status).toBe(200);
+
+      const evt = await bobSock.waitFor('message.restored');
+      expect(evt.chatId).toBe(chatId);
+      expect(evt.messageId).toBe(messageId);
+      expect(evt.message.content).toBe(content);
+      expect(evt.message.deleted).toBe(false);
+    } finally {
+      aliceSock.close();
+      bobSock.close();
+    }
+  });
+});

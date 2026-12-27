@@ -93,6 +93,28 @@ async function assertChatMember(userId: string, chatId: string): Promise<void> {
 }
 
 // ============================================================
+// Тик. 1798401124, этап 1 «скрывать вместо удалять» (вопросы 23–25)
+// ============================================================
+
+/**
+ * Модель А (вопрос 24, решение владельца 28.12.2026): восстанавливать/скрывать
+ * и видеть оригинал удалённого — только автор сообщения, owner чата и admin
+ * (роль участника чата). Глобальный админ внутри чужого чата прав не имеет
+ * (как и в chat-rights-unified: он не участник).
+ */
+export const canManageDeletedMessage = async (
+  userId: string,
+  message: { senderId: string; chatId: string }
+): Promise<boolean> => {
+  if (message.senderId === userId) return true;
+  const membership = await prisma.userChat.findUnique({
+    where: { userId_chatId: { userId, chatId: message.chatId } },
+    select: { role: true },
+  });
+  return membership?.role === 'owner' || membership?.role === 'admin';
+};
+
+// ============================================================
 // Вспомогательная функция: форматирование sender
 // ============================================================
 
@@ -443,8 +465,10 @@ export const getMessages = async ({ chatId, userId, cursor, limit = 50, before, 
   // IDOR-защита: читать историю может только участник чата
   await assertChatMember(userId, chatId);
 
-  // Фильтры
-  const where: Record<string, unknown> = { chatId, deleted: false };
+  // Фильтры. Тик. 1798401124: удалённые НЕ выпадают из истории — они отдаются
+  // плейсхолдером «Сообщение удалено» (поиск по content их и так не найдёт:
+  // content у soft-deleted обнулён).
+  const where: Record<string, unknown> = { chatId };
 
   if (cursor) {
     // cursor — это messageId, ищем сообщения ДО этого сообщения
@@ -586,53 +610,77 @@ export const getMessages = async ({ chatId, userId, cursor, limit = 50, before, 
     };
   };
 
+  // Тик. 1798401124 (модель А, вопрос 24): оригинал удалённого и право
+  // восстановления — только автору сообщения, owner/admin чата. Роль зрителя
+  // одна на весь чат, авторство — на каждое сообщение.
+  const viewerMembership = await prisma.userChat.findUnique({
+    where: { userId_chatId: { userId, chatId } },
+    select: { role: true },
+  });
+  const viewerIsChatAdmin =
+    viewerMembership?.role === 'owner' || viewerMembership?.role === 'admin';
+
   return {
-    messages: sliced.map((msg) => ({
-      id: msg.id,
-      chatId: msg.chatId,
-      senderId: msg.senderId,
-      sender: formatSender(msg.sender),
-      type: msg.type,
-      content: msg.content,
-      replyToId: msg.replyToId,
-      forwardedFrom: formatForwardedFrom(msg),
-      replyTo: msg.replyTo
-        ? {
-            id: msg.replyTo.id,
-            type: msg.replyTo.type,
-            content: msg.replyTo.content,
-            sender: formatSender(msg.replyTo.sender),
-          }
-        : null,
-      attachments: msg.attachments.map((att) => ({
-        id: att.id,
-        type: att.type,
-        url: att.url,
-        thumbnail: att.thumbnail,
-        size: Number(att.size),
-        name: att.name,
-        width: att.width,
-        height: att.height,
-        duration: att.duration,
-        data: att.data ?? undefined,
-        responses: responsesFor(att),
-      })),
-      // Тик. 1795094089 (A2): форма идентична getReactions() ниже — клиент
-      // получает один и тот же объект и из истории, и из точечного запроса.
-      reactions: msg.reactions.map((r) => ({
-        id: r.id,
-        messageId: r.messageId,
-        userId: r.userId,
-        user: formatSender(r.user),
-        emoji: r.emoji,
-        createdAt: r.createdAt,
-      })),
-      editCount: msg.editCount,
-      deleted: msg.deleted,
-      status: msg.status,
-      createdAt: msg.createdAt,
-      updatedAt: msg.updatedAt,
-    })),
+    messages: sliced.map((msg) => {
+      const canManage = msg.deleted && (msg.senderId === userId || viewerIsChatAdmin);
+      return {
+        id: msg.id,
+        chatId: msg.chatId,
+        senderId: msg.senderId,
+        sender: formatSender(msg.sender),
+        type: msg.type,
+        // Soft-deleted: вместо текста клиент рисует плейсхолдер, оригинал
+        // уходит в originalBody и отдаётся только имеющим право (ниже).
+        content: msg.deleted ? null : msg.content,
+        replyToId: msg.replyToId,
+        forwardedFrom: formatForwardedFrom(msg),
+        replyTo: msg.replyTo
+          ? {
+              id: msg.replyTo.id,
+              type: msg.replyTo.type,
+              // У удалённого replyTo content обнулён в БД — цитата не утекает.
+              content: msg.replyTo.content,
+              sender: formatSender(msg.replyTo.sender),
+            }
+          : null,
+        // Вложения удалённого сообщения — часть его оригинала: чужим не отдаём
+        // (медиа-строки в БД целы, показ возвращается восстановлением).
+        attachments: (msg.deleted && !canManage ? [] : msg.attachments).map((att) => ({
+          id: att.id,
+          type: att.type,
+          url: att.url,
+          thumbnail: att.thumbnail,
+          size: Number(att.size),
+          name: att.name,
+          width: att.width,
+          height: att.height,
+          duration: att.duration,
+          data: att.data ?? undefined,
+          responses: responsesFor(att),
+        })),
+        // Тик. 1795094089 (A2): форма идентична getReactions() ниже — клиент
+        // получает один и тот же объект и из истории, и из точечного запроса.
+        reactions: msg.reactions.map((r) => ({
+          id: r.id,
+          messageId: r.messageId,
+          userId: r.userId,
+          user: formatSender(r.user),
+          emoji: r.emoji,
+          createdAt: r.createdAt,
+        })),
+        editCount: msg.editCount,
+        deleted: msg.deleted,
+        deletedAt: msg.deletedAt ?? null,
+        deletedById: msg.deletedById ?? null,
+        // Оригинал — только автору/owner/admin; остальные получают плейсхолдер.
+        originalBody: canManage ? msg.originalBody : undefined,
+        canRestore: canManage,
+        canViewOriginal: canManage,
+        status: msg.status,
+        createdAt: msg.createdAt,
+        updatedAt: msg.updatedAt,
+      };
+    }),
     pagination: {
       hasMore,
       nextCursor: hasMore ? sliced[sliced.length - 1]?.id : null,
@@ -823,27 +871,168 @@ export const deleteMessage = async (userId: string, messageId: string) => {
     throw new Error('Сообщение не найдено');
   }
 
-  // Проверка: только автор или модератор чата может удалить.
-  // Тик. 1797603513: единый guard — messages.moderate по chat_admin_permissions.
-  const isAuthor = message.senderId === userId;
-  const canModerate = isAuthor || (await hasChatPermission(message.chatId, userId, 'messages.moderate'));
-
-  if (!canModerate) {
+  // Тик. 1798401124 (модель А, вопрос 24): скрывать может только автор,
+  // owner чата или admin — модераторы правом удаления больше не обладают.
+  const canManage = await canManageDeletedMessage(userId, message);
+  if (!canManage) {
     throw new Error('Доступ запрещён');
   }
 
-  const now = BigInt(Math.floor(Date.now() / 1000));
+  // Уже удалено — идемпотентно: повторное удаление ничего не меняет.
+  if (message.deleted) {
+    return {
+      message: 'Сообщение удалено',
+      id: messageId,
+      chatId: message.chatId,
+      deleted: true,
+      deletedAt: message.deletedAt,
+      deletedById: message.deletedById,
+    };
+  }
 
-  await prisma.message.update({
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const deletedAt = new Date();
+
+  // Soft-delete (этап 1 «скрывать вместо удалять»): оригинал переносится в
+  // originalBody, content обнуляется, чтобы текст не утёк через цитаты/поиск.
+  // Вложения (message_attachments) не трогаются — медиа остаётся на месте.
+  const updated = await prisma.message.update({
     where: { id: messageId },
     data: {
       deleted: true,
-      content: '[Удалено]',
+      deletedAt,
+      deletedById: userId,
+      originalBody: message.originalBody ?? message.content,
+      content: null,
       updatedAt: now,
     },
   });
 
-  return { message: 'Сообщение удалено' };
+  // Тик. 1798401124: WS message.deleted всем участникам чата (баг «события
+  // удаления нет вообще» — доклад п.34). Ошибку рассылки не поднимаем:
+  // сообщение уже помечено удалённым (то же правило, что у message.received).
+  try {
+    const event = serializeWsMessage({
+      type: 'message.deleted',
+      chatId: message.chatId,
+      messageId,
+      deletedAt: updated.deletedAt,
+    });
+    roomManager.broadcastToRoom(message.chatId, event);
+  } catch (err) {
+    console.error('[messages] broadcast message.deleted failed:', err);
+  }
+
+  return {
+    message: 'Сообщение удалено',
+    id: messageId,
+    chatId: message.chatId,
+    deleted: true,
+    deletedAt: updated.deletedAt,
+    deletedById: updated.deletedById,
+  };
+};
+
+/**
+ * Тик. 1798401124: восстановление удалённого сообщения (модель А, вопрос 24).
+ * Оригинал возвращается из originalBody; тем же правом (автор/owner/admin)
+ * ограничено и само восстановление. Физического удаления нет — восстановить
+ * можно любое soft-deleted сообщение.
+ */
+export const restoreMessage = async (userId: string, messageId: string) => {
+  const message = await prisma.message.findUnique({
+    where: { id: messageId },
+    include: {
+      sender: {
+        include: {
+          publicProfile: { select: { displayName: true } },
+        },
+      },
+    },
+  });
+
+  if (!message) {
+    throw new Error('Сообщение не найдено');
+  }
+
+  const canManage = await canManageDeletedMessage(userId, message);
+  if (!canManage) {
+    throw new Error('Доступ запрещён');
+  }
+
+  if (!message.deleted) {
+    throw new Error('Сообщение не удалено');
+  }
+
+  const now = BigInt(Math.floor(Date.now() / 1000));
+
+  const restored = await prisma.message.update({
+    where: { id: messageId },
+    data: {
+      deleted: false,
+      deletedAt: null,
+      deletedById: null,
+      content: message.originalBody ?? message.content,
+      originalBody: null,
+      updatedAt: now,
+    },
+    include: {
+      sender: {
+        include: {
+          publicProfile: { select: { displayName: true } },
+        },
+      },
+      attachments: true,
+    },
+  });
+
+  // Полный объект сообщения — та же форма, что в истории (без originalBody:
+  // сообщение снова обычное). Клиенты заменяют плейсхолдер без перезагрузки.
+  const payload = {
+    id: restored.id,
+    chatId: restored.chatId,
+    senderId: restored.senderId,
+    sender: formatSender(restored.sender),
+    type: restored.type,
+    content: restored.content,
+    replyToId: restored.replyToId,
+    attachments: restored.attachments.map((att) => ({
+      id: att.id,
+      type: att.type,
+      url: att.url,
+      thumbnail: att.thumbnail,
+      size: Number(att.size),
+      name: att.name,
+      width: att.width,
+      height: att.height,
+      duration: att.duration,
+      data: att.data ?? undefined,
+    })),
+    editCount: restored.editCount,
+    deleted: false,
+    deletedAt: null,
+    deletedById: null,
+    status: restored.status,
+    createdAt: restored.createdAt,
+    updatedAt: restored.updatedAt,
+  };
+
+  try {
+    const event = serializeWsMessage({
+      type: 'message.restored',
+      chatId: restored.chatId,
+      messageId,
+      message: payload,
+    });
+    roomManager.broadcastToRoom(restored.chatId, event);
+  } catch (err) {
+    console.error('[messages] broadcast message.restored failed:', err);
+  }
+
+  return {
+    message: 'Сообщение восстановлено',
+    ...payload,
+  };
 };
 
 // ============================================================
@@ -1399,7 +1588,7 @@ export const getMessageHistory = async (
 ): Promise<{ id: string; oldText: string; newText: string; editedAt: number }[]> => {
   const message = await prisma.message.findUnique({
     where: { id: messageId },
-    select: { chatId: true, deleted: true },
+    select: { chatId: true, senderId: true, deleted: true },
   });
 
   if (!message) {
@@ -1407,6 +1596,12 @@ export const getMessageHistory = async (
   }
 
   await assertChatMember(userId, message.chatId);
+
+  // Тик. 1798401124: правки удалённого сообщения раскрывают оригинал текста —
+  // видеть их может только автор/owner/admin (модель А, вопрос 24).
+  if (message.deleted && !(await canManageDeletedMessage(userId, message))) {
+    return [];
+  }
 
   const edits = await prisma.messageEdit.findMany({
     where: { messageId },

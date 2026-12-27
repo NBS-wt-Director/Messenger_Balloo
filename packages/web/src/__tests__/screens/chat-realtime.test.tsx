@@ -210,4 +210,44 @@ describe('ChatViewScreen — realtime-доставка (тик. 1793791062)', ()
       expect(mockStore.updateMessage).toHaveBeenCalledWith('c1', 'm7', { status: 'read' })
     );
   });
+
+  it('message.deleted заменяет сообщение плейсхолдером без перезагрузки (тик. 1798401124)', async () => {
+    renderChat();
+    const sock = await openSocket();
+
+    deliver(sock, {
+      type: 'message.deleted',
+      chatId: 'c1',
+      messageId: 'm7',
+      deletedAt: '2026-12-28T00:00:00.000Z',
+    });
+
+    await waitFor(() =>
+      expect(mockStore.updateMessage).toHaveBeenCalledWith(
+        'c1',
+        'm7',
+        expect.objectContaining({ deleted: true, deletedAt: '2026-12-28T00:00:00.000Z' })
+      )
+    );
+  });
+
+  it('message.restored возвращает текст сообщения в стор (тик. 1798401124)', async () => {
+    renderChat();
+    const sock = await openSocket();
+
+    deliver(sock, {
+      type: 'message.restored',
+      chatId: 'c1',
+      messageId: 'm7',
+      message: { id: 'm7', chatId: 'c1', content: 'Вернулось', deleted: false },
+    });
+
+    await waitFor(() =>
+      expect(mockStore.updateMessage).toHaveBeenCalledWith(
+        'c1',
+        'm7',
+        expect.objectContaining({ deleted: false, content: 'Вернулось' })
+      )
+    );
+  });
 });

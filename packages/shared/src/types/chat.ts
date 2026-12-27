@@ -43,6 +43,15 @@ export interface Message {
   status: MessageStatus;
   createdAt: number; // Unix timestamp in seconds
   updatedAt: number; // Unix timestamp in seconds
+  // Тик. 1798401124, этап 1 «скрывать вместо удалять»: soft-delete.
+  // Сервер отдаёт deletedAt/deletedById всем участникам, originalBody — только
+  // автору/owner/admin (модель А, вопрос 24); canRestore/canViewOriginal —
+  // готовые флаги прав для клиента.
+  deletedAt?: string | number | null;
+  deletedById?: string | null;
+  originalBody?: string | null;
+  canRestore?: boolean;
+  canViewOriginal?: boolean;
 }
 
 export interface Attachment {

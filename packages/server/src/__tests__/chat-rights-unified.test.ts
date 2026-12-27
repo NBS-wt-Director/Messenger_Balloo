@@ -97,7 +97,7 @@ describe('Единый guard chat_admin_permissions (тик. 1797603513)', () =>
     expect(res.status).toBe(403);
   });
 
-  it('модератор с messages.moderate: удаление чужого сообщения → 200, закреп → 200; addMember → 403', async () => {
+  it('модератор с messages.moderate: удаление чужого сообщения → 403 (только автор/owner/admin), закреп → 200; addMember → 403', async () => {
     const owner = await registerTestUser();
     const chat = await createGroup(owner.accessToken, 'Guard moderator');
     const author = await registerTestUser();
@@ -111,7 +111,11 @@ describe('Единый guard chat_admin_permissions (тик. 1797603513)', () =>
     const del = await request(app)
       .delete(`/api/messages/${messageId}`)
       .set('Authorization', `Bearer ${mod.accessToken}`);
-    expect(del.status).toBe(200);
+    // Тик. 1798401124 (модель А, вопрос 24, решение владельца 28.12.2026):
+    // скрывать/восстанавливать сообщения и видеть оригинал удалённого может
+    // только автор, owner чата и admin — модератор удаления лишён (прежде
+    // здесь был 200 по широкому messages.moderate-guard).
+    expect(del.status).toBe(403);
 
     const messageId2 = await sendMessage(author.accessToken, chat, 'Второе сообщение');
     const pin = await request(app)

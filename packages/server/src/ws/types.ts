@@ -268,6 +268,32 @@ export interface WsMessageReadUpdate {
   readAt: bigint;
 }
 
+/**
+ * Тик. 1798401124 (этап 1 «скрывать вместо удалять», вопрос 23): сообщение
+ * удалено (soft-delete). Раньше событие не шлось вообще — у второго участника
+ * сообщение исчезало только после перезагрузки (баг из доклада п.34).
+ * Рассылается ВСЕМ участникам чата (broadcastToRoom без исключений).
+ */
+export interface WsMessageDeleted {
+  type: 'message.deleted';
+  chatId: string;
+  messageId: string;
+  /** Время удаления (ISO-строка после JSON-сериализации Date). */
+  deletedAt: Date | string | null;
+}
+
+/**
+ * Тик. 1798401124: удалённое сообщение восстановлено автором/owner/admin.
+ * Несёт полный объект сообщения (та же форма, что у message.received.message),
+ * чтобы клиенты вернули текст без перезагрузки.
+ */
+export interface WsMessageRestored {
+  type: 'message.restored';
+  chatId: string;
+  messageId: string;
+  message: Record<string, any>;
+}
+
 export interface WsTypingIndicator {
   type: 'typing.indicator';
   chatId: string;
@@ -681,6 +707,8 @@ export type WsOutgoingMessage =
   | WsMessageSent
   | WsMessageReceived
   | WsMessageReadUpdate
+  | WsMessageDeleted
+  | WsMessageRestored
   | WsTypingIndicator
   | WsPresenceUpdateBroadcast
   | WsStoryViewBroadcast

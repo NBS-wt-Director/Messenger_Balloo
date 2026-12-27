@@ -40,6 +40,14 @@ interface MessageListProps {
   canModerate?: boolean;
   /** Тик. 1797603513 п.4: закрепить сообщение (модерация). */
   onPin?: (messageId: string) => void;
+  /**
+   * Тик. 1798401124 (модель А, вопрос 24): пользователь — owner/admin чата.
+   * Вместе с авторством (isOwn) даёт права «Удалить»/«Восстановить» и
+   * просмотр оригинала удалённого.
+   */
+  canManageDeleted?: boolean;
+  /** Тик. 1798401124: восстановить удалённое сообщение. */
+  onRestore?: (messageId: string) => void;
   onScrollToBottom?: () => void;
 }
 
@@ -66,6 +74,8 @@ export const MessageList = React.memo<MessageListProps>(({
   chatType,
   canModerate,
   onPin,
+  canManageDeleted,
+  onRestore,
   onScrollToBottom,
 }) => {
   const messages = useChatStore((s) => s.messages[chatId] || []);
@@ -126,13 +136,15 @@ export const MessageList = React.memo<MessageListProps>(({
                 chatType={chatType}
                 canModerate={canModerate}
                 onPin={onPin}
+                canManageDeleted={canManageDeleted}
+                onRestore={onRestore}
               />
             );
           })}
         </div>
       );
     },
-    [groupedMessages, onReact, onOpenReactionPicker, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment, onShowAttachmentDetails, selectionMode, selectedIds, onToggleSelect, onCreateChat, onReplyPrivately, chatType, canModerate, onPin]
+    [groupedMessages, onReact, onOpenReactionPicker, onReply, onEdit, onDelete, onForward, onFileView, onRespondAttachment, onShowAttachmentDetails, selectionMode, selectedIds, onToggleSelect, onCreateChat, onReplyPrivately, chatType, canModerate, onPin, canManageDeleted, onRestore]
   );
 
   // Count total items (groups)
