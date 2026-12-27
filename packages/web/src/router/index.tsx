@@ -80,11 +80,13 @@ const ForKassaScreen = lazy(() => import('@/screens/landing/ForKassaScreen').the
 const DonateScreen = lazy(() => import('@/screens/donate/DonateScreen').then((m) => ({ default: m.DonateScreen })));
 
 // Hiring screens
-const VacanciesScreen = lazy(() => import('@/screens/hiring/VacanciesScreen'));
-const VacancyScreen = lazy(() => import('@/screens/hiring/VacancyScreen'));
-const ApplicationScreen = lazy(() => import('@/screens/hiring/ApplicationScreen'));
-const MyApplicationsScreen = lazy(() => import('@/screens/hiring/MyApplicationsScreen'));
-const InterviewScreen = lazy(() => import('@/screens/hiring/InterviewScreen'));
+// тик. 1798401122: маршруты /hiring/* скрыты до переноса на command.balloo.su
+// (экраны на DEMO-моках с выдуманными зарплатами; вопрос 35 → «б»)
+// const VacanciesScreen = lazy(() => import('@/screens/hiring/VacanciesScreen'));
+// const VacancyScreen = lazy(() => import('@/screens/hiring/VacancyScreen'));
+// const ApplicationScreen = lazy(() => import('@/screens/hiring/ApplicationScreen'));
+// const MyApplicationsScreen = lazy(() => import('@/screens/hiring/MyApplicationsScreen'));
+// const InterviewScreen = lazy(() => import('@/screens/hiring/InterviewScreen'));
 
 // Features screens — тикет №55
 const FeaturesListScreen = lazy(() => import('@/screens/features/FeaturesListScreen').then((m) => ({ default: m.FeaturesListScreen })));
@@ -671,30 +673,31 @@ export const router = createHashRouter([
         element: <EditPageScreen />,
       },
       // --- Hiring ---
-      {
-        path: 'hiring/vacancies',
-        element: <VacanciesScreen />,
-      },
-      {
-        path: 'hiring/vacancy/:id',
-        element: <VacancyScreen />,
-      },
-      {
-        path: 'hiring/apply/:id',
-        element: <ApplicationScreen />,
-      },
-      {
-        path: 'hiring/applications',
-        element: <MyApplicationsScreen />,
-      },
-      {
-        path: 'hiring/application/:id',
-        element: <InterviewScreen />,
-      },
-      {
-        path: 'hiring/why-us',
-        element: <VacanciesScreen />,
-      },
+      // тик. 1798401122: скрыто до переноса на command.balloo.su (вопрос 35 → «б»)
+      // {
+      //   path: 'hiring/vacancies',
+      //   element: <VacanciesScreen />,
+      // },
+      // {
+      //   path: 'hiring/vacancy/:id',
+      //   element: <VacancyScreen />,
+      // },
+      // {
+      //   path: 'hiring/apply/:id',
+      //   element: <ApplicationScreen />,
+      // },
+      // {
+      //   path: 'hiring/applications',
+      //   element: <MyApplicationsScreen />,
+      // },
+      // {
+      //   path: 'hiring/application/:id',
+      //   element: <InterviewScreen />,
+      // },
+      // {
+      //   path: 'hiring/why-us',
+      //   element: <VacanciesScreen />,
+      // },
     ],
   },
 

@@ -26,8 +26,9 @@ export function sectionTitleForPath(pathname: string): string {
   if (path === '/knowledge/create') return 'Новая страница';
   if (path === '/group/create') return 'Новая группа';
   if (path === '/channel/create') return 'Новый канал';
-  if (path === '/hiring/vacancies' || path === '/hiring/why-us') return 'Вакансии';
-  if (path === '/hiring/applications') return 'Мои отклики';
+  // тик. 1798401122: /hiring/* скрыты до переноса на command.balloo.su (вопрос 35)
+  // if (path === '/hiring/vacancies' || path === '/hiring/why-us') return 'Вакансии';
+  // if (path === '/hiring/applications') return 'Мои отклики';
 
   // Префиксные правила
   if (path.startsWith('/chat/') && path.endsWith('/poll')) return 'Опрос';
@@ -40,10 +41,11 @@ export function sectionTitleForPath(pathname: string): string {
   if (path.startsWith('/stories/')) return 'Истории';
   if (path.startsWith('/polls/')) return 'Опросы';
   if (path.startsWith('/knowledge/page/') || path.startsWith('/knowledge/edit/')) return 'База знаний';
-  if (path.startsWith('/hiring/vacancy/')) return 'Вакансия';
-  if (path.startsWith('/hiring/apply/')) return 'Отклик';
-  if (path.startsWith('/hiring/application/')) return 'Собеседование';
-  if (path.startsWith('/hiring/')) return 'Вакансии';
+  // тик. 1798401122: /hiring/* скрыты (вопрос 35)
+  // if (path.startsWith('/hiring/vacancy/')) return 'Вакансия';
+  // if (path.startsWith('/hiring/apply/')) return 'Отклик';
+  // if (path.startsWith('/hiring/application/')) return 'Собеседование';
+  // if (path.startsWith('/hiring/')) return 'Вакансии';
 
   return 'Balloo';
 }
