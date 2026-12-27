@@ -12,6 +12,15 @@
 // Секции «Недавние» и «Хранилище» из макета не реализованы: сервер не имеет
 // GET /api/files/recent и сущности квоты хранилища (проверено по роутам и
 // mockups/data_schema.json); mock-карточки с выдуманными файлами не рисуем.
+//
+// Сетка 4×4 (вопрос 22, тик. 1798401126, решение владельца 28.12.2026):
+// действия панели реорганизованы в строгую сетку 4×4 (16 ячеек) по образцу
+// ThemePickerGrid/LanguagePickerGrid из @balloo/ui: ячейки 1–7 — быстрая
+// отправка файлов, 8–15 — формы вложений, 16 — «⋯ Скоро» (заглушка, как
+// в сетке тем и панели ввода). Раздельные секции «Быстрая отправка» /
+// «Добавить» упразднены: макет mockups/components/attachment-panel показывает
+// одну сетку без секций. Позиции ячеек задаёт PANEL_CELLS (grid-column/grid-row
+// инлайном), внешний вид — chat.css (.grid4).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/services/api';
@@ -67,34 +76,71 @@ function fileAttachmentType(mime: string, name?: string): PendingFile['type'] {
   return 'file';
 }
 
-const QUICK_ACTIONS: Array<{ icon: string; label: string; accept: string | null; hint?: string; capture?: string }> = [
-  { icon: '🖼', label: 'Фото', accept: 'image/*' },
-  { icon: '🎥', label: 'Видео', accept: 'video/*' },
-  { icon: '📄', label: 'Документ', accept: '.pdf,.doc,.docx,.txt,.md,.csv,.json,.log,.xls,.xlsx,.rtf' },
-  { icon: '📸', label: 'Скриншот', accept: null, hint: 'Вставьте скриншот из буфера: Ctrl+V' },
-  { icon: '🎵', label: 'Аудио', accept: 'audio/*' },
-  { icon: '📦', label: 'Файл', accept: null },
-  { icon: '📷', label: 'С камеры', accept: 'image/*', capture: 'environment' },
-];
+/** Ячейка сетки 4×4: файловое действие, форма вложения или «⋯ Скоро». */
+type PanelCellDef =
+  | {
+      kind: 'file';
+      icon: string;
+      label: string;
+      /** Принимаемые типы (null — выбор без фильтра). */
+      accept: string | null;
+      hint?: string;
+      capture?: string;
+      /** Информационная ячейка без действия («Скриншот»: только подсказка Ctrl+V). */
+      static?: boolean;
+    }
+  | {
+      kind: 'non-file';
+      icon: string;
+      label: string;
+      type?: NonFileAttachmentType;
+      action?: 'note';
+      disabled?: boolean;
+    }
+  | { kind: 'soon'; icon: string; label: string };
 
-// Не-файловые вложения (тик. 1795677071): форма открывается модалкой,
-// результат кладётся в общий массив. Геолокация/контакт пока не реализованы —
-// показываем неактивными, чтобы не было мёртвых кнопок с ложным поведением.
-const NON_FILE_ACTIONS: Array<{
-  icon: string;
-  label: string;
-  type?: NonFileAttachmentType;
-  action?: 'note';
-  disabled?: boolean;
-}> = [
-  { icon: '📊', label: 'Опрос', type: 'poll' },
-  { icon: '🎯', label: 'Квиз', type: 'quiz' },
-  { icon: '☑️', label: 'Активный список', type: 'list_active' },
-  { icon: '📋', label: 'Пассивный список', type: 'list_passive' },
-  { icon: '🙋', label: 'Персонали', type: 'personali' },
-  { icon: '📝', label: 'Текст', action: 'note' },
-  { icon: '📍', label: 'Геолокация', disabled: true },
-  { icon: '👤', label: 'Контакт', type: 'contact' },
+/**
+ * Сетка 4×4 панели (вопрос 22): ячейки 1–7 — файлы (бывшая «Быстрая
+ * отправка»), 8–15 — не-файловые формы (бывшее «Добавить», тик. 1795677071),
+ * 16 — «⋯ Скоро». Нумерация 1…16 задаёт позицию в сетке.
+ */
+const PANEL_CELLS: Array<PanelCellDef & { cell: number }> = [
+  // Файлы (быстрая отправка) — ячейки 1–7.
+  { cell: 1, kind: 'file', icon: '🖼', label: 'Фото', accept: 'image/*' },
+  { cell: 2, kind: 'file', icon: '🎥', label: 'Видео', accept: 'video/*' },
+  {
+    cell: 3,
+    kind: 'file',
+    icon: '📄',
+    label: 'Документ',
+    accept: '.pdf,.doc,.docx,.txt,.md,.csv,.json,.log,.xls,.xlsx,.rtf',
+  },
+  {
+    cell: 4,
+    kind: 'file',
+    icon: '📸',
+    label: 'Скриншот',
+    accept: null,
+    hint: 'Вставьте скриншот из буфера: Ctrl+V',
+    static: true,
+  },
+  { cell: 5, kind: 'file', icon: '🎵', label: 'Аудио', accept: 'audio/*' },
+  // «Файл» — выбор любого файла (тот же input, что у drop-зоны).
+  { cell: 6, kind: 'file', icon: '📦', label: 'Файл', accept: null },
+  { cell: 7, kind: 'file', icon: '📷', label: 'С камеры', accept: 'image/*', capture: 'environment' },
+  // Не-файловые вложения (тик. 1795677071): форма открывается модалкой,
+  // результат кладётся в общий массив. Геолокация пока не реализована —
+  // ячейка неактивна («скоро»), чтобы не было мёртвой кнопки с ложным поведением.
+  { cell: 8, kind: 'non-file', icon: '📊', label: 'Опрос', type: 'poll' },
+  { cell: 9, kind: 'non-file', icon: '🎯', label: 'Квиз', type: 'quiz' },
+  { cell: 10, kind: 'non-file', icon: '☑️', label: 'Активный список', type: 'list_active' },
+  { cell: 11, kind: 'non-file', icon: '📋', label: 'Пассивный список', type: 'list_passive' },
+  { cell: 12, kind: 'non-file', icon: '🙋', label: 'Персонали', type: 'personali' },
+  { cell: 13, kind: 'non-file', icon: '📝', label: 'Текст', action: 'note' },
+  { cell: 14, kind: 'non-file', icon: '📍', label: 'Геолокация', disabled: true },
+  { cell: 15, kind: 'non-file', icon: '👤', label: 'Контакт', type: 'contact' },
+  // Ячейка 16 — заглушка «⋯ Скоро» (как .input-area__btn--soon в панели ввода).
+  { cell: 16, kind: 'soon', icon: '⋯', label: 'Скоро' },
 ];
 
 export function AttachmentPanel({
@@ -318,54 +364,67 @@ export function AttachmentPanel({
             />
           </div>
 
-          {/* Быстрая отправка */}
-          <div className="text-xs font-bold text-muted" style={{ marginBottom: 8 }}>
-            ⚡ Быстрая отправка
-          </div>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: 8,
-              marginBottom: 16,
-            }}
-          >
-            {QUICK_ACTIONS.map((qa) => (
-              <div
-                key={qa.label}
-                role="button"
-                tabIndex={0}
-                title={qa.hint ?? `Выберите: ${qa.label}`}
-                onClick={() => {
-                  if (qa.capture) {
-                    cameraInputRef.current?.click();
-                  } else if (qa.accept !== null) {
-                    openQuickPicker(qa.accept);
+          {/* Сетка 4×4 (вопрос 22): 15 действий + «⋯ Скоро» в ячейке 16.
+              Позиция ячейки — инлайн grid-column/grid-row по её номеру
+              (1…16), как в ThemePickerGrid/LanguagePickerGrid. */}
+          <div className="grid4" data-testid="attach-grid" style={{ marginBottom: 16 }}>
+            {PANEL_CELLS.map((c) => {
+              const style = {
+                gridColumn: ((c.cell - 1) % 4) + 1,
+                gridRow: Math.ceil(c.cell / 4),
+              };
+              const inert =
+                c.kind === 'soon' ||
+                (c.kind === 'file' && 'static' in c && c.static === true) ||
+                (c.kind === 'non-file' && c.disabled === true);
+              const handleClick = () => {
+                if (c.kind === 'file') {
+                  if (c.capture) cameraInputRef.current?.click();
+                  else if (c.accept !== null) openQuickPicker(c.accept);
+                  // «Файл» (accept: null) — выбор без фильтра, тот же input,
+                  // что у drop-зоны.
+                  else fileInputRef.current?.click();
+                } else if (c.kind === 'non-file') {
+                  if (c.disabled) return;
+                  if (c.type) onNonFileAction?.(c.type);
+                  else if (c.action === 'note') {
+                    // Тикет 1795560006: модалка текстовой заметки.
+                    onTextNote?.();
                   }
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && (() => {
-                  if (qa.capture) cameraInputRef.current?.click();
-                  else if (qa.accept !== null) openQuickPicker(qa.accept);
-                })()}
-                style={{
-                  textAlign: 'center',
-                  padding: '14px 8px',
-                  cursor: (qa.accept !== null || qa.capture) ? 'pointer' : 'default',
-                  ...(qa.capture ? { background: 'rgba(45,184,77,0.08)', borderColor: 'var(--accent)' } : {}),
-                }}
-                className="card card--hover"
-              >
-                <div style={{ fontSize: 24, marginBottom: 6 }}>{qa.icon}</div>
-                <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
-                  {qa.label}
-                </div>
-                {qa.hint && (
-                  <div className="text-xs text-muted" style={{ marginTop: 4 }}>
-                    {qa.hint}
-                  </div>
-                )}
-              </div>
-            ))}
+                }
+              };
+              return (
+                <button
+                  key={c.cell}
+                  type="button"
+                  className={`grid4__cell${c.kind === 'soon' ? ' grid4__cell--soon' : ''}`}
+                  style={style}
+                  disabled={inert}
+                  title={
+                    c.kind === 'soon'
+                      ? 'Скоро'
+                      : c.kind === 'file'
+                        ? (c.hint ?? `Выберите: ${c.label}`)
+                        : c.disabled
+                          ? `${c.label} — скоро`
+                          : c.label
+                  }
+                  onClick={handleClick}
+                  data-testid={`attach-cell-${c.cell}`}
+                >
+                  {c.kind === 'soon' ? (
+                    '⋯'
+                  ) : (
+                    <>
+                      <span className="grid4__icon" aria-hidden="true">
+                        {c.icon}
+                      </span>
+                      <span>{c.label}</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
             <input
               ref={quickInputRef}
               type="file"
@@ -387,56 +446,6 @@ export function AttachmentPanel({
                 e.target.value = '';
               }}
             />
-          </div>
-
-          {/* Не-файловые вложения (замечание 1.1.18) */}
-          <div className="text-xs font-bold text-muted" style={{ marginBottom: 8 }}>
-            ➕ Добавить
-          </div>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: 8,
-              marginBottom: 16,
-            }}
-          >
-            {NON_FILE_ACTIONS.map((na) => {
-              const handleClick = () => {
-                if (na.disabled) return;
-                if (na.type) {
-                  onNonFileAction?.(na.type);
-                } else if (na.action === 'note') {
-                  // Тикет 1795560006: модалка текстовой заметки.
-                  onTextNote?.();
-                }
-              };
-              return (
-                <div
-                  key={na.label}
-                  role="button"
-                  tabIndex={na.disabled ? -1 : 0}
-                  aria-disabled={na.disabled || undefined}
-                  title={na.disabled ? `${na.label} — скоро` : na.label}
-                  onClick={handleClick}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleClick();
-                  }}
-                  style={{
-                    textAlign: 'center',
-                    padding: '14px 8px',
-                    cursor: na.disabled ? 'not-allowed' : 'pointer',
-                    opacity: na.disabled ? 0.45 : 1,
-                  }}
-                  className={na.disabled ? 'card' : 'card card--hover'}
-                >
-                  <div style={{ fontSize: 24, marginBottom: 6 }}>{na.icon}</div>
-                  <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>
-                    {na.label}
-                  </div>
-                </div>
-              );
-            })}
           </div>
 
           {error && (

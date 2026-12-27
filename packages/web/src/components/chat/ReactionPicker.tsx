@@ -1,7 +1,14 @@
-// ReactionPicker — picker реакций (быстрый выбор эмодзи).
+// ReactionPicker — picker реакций сеткой 4×4 (вопрос 22, тик. 1798401126).
 // Тик. 1797324754 (решение п.5): набор берётся из API чата (chatId) —
-// быстрые 10 + «ещё» (остальные); при недоступности API — прежний
-// захардкоженный набор (fallback).
+// при недоступности API остаётся прежний захардкоженный набор (fallback).
+//
+// Вопрос 22 (решение владельца 28.12.2026): базовый вид — сетка 4×4 РОВНО
+// 16 ячеек (по образцу ThemePickerGrid/LanguagePickerGrid из @balloo/ui:
+// позиции ячеек — инлайн grid-column/grid-row, ячейка — кнопка). Набор
+// больше 16 эмодзи листается страницами ←/→ внутри пикера; если эмодзи
+// меньше 16 — оставшиеся ячейки пустые (сетка остаётся 4×4). Прежние
+// «быстрые 10 + «+» со второй строкой» (тик. 1797603547) заменены листанием.
+// Внешний вид — chat.css (.grid4, .reaction-float).
 
 import React, { useState, useRef, useEffect } from 'react';
 import { api } from '@/services/api';
@@ -15,13 +22,18 @@ interface ReactionPickerProps {
   chatId?: string;
 }
 
-const FALLBACK_QUICK = ['👍', '❤', '🔥', '😂', '😮', '😢', '🤮', '👎', '🎉', '💯'];
-const FALLBACK_MORE = ['😍', '🤩', '😎', '🤔', '🙏', '💪', '🚀', '⭐', '✅', '❌'];
+/** Ячеек в сетке — ровно 16 (4×4). */
+export const REACTION_PAGE_SIZE = 16;
+
+/** Fallback-набор (20 эмодзи = 2 страницы 4×4): прежние quick 10 + «ещё» 10. */
+const FALLBACK_EMOJIS = [
+  '👍', '❤', '🔥', '😂', '😮', '😢', '🤮', '👎', '🎉', '💯',
+  '😍', '🤩', '😎', '🤔', '🙏', '💪', '🚀', '⭐', '✅', '❌',
+];
 
 export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messageId, anchorElement, onClose, chatId }) => {
-  const [showMore, setShowMore] = useState(false);
-  const [quickEmojis, setQuickEmojis] = useState<string[]>(FALLBACK_QUICK);
-  const [moreEmojis, setMoreEmojis] = useState<string[]>(FALLBACK_MORE);
+  const [emojis, setEmojis] = useState<string[]>(FALLBACK_EMOJIS);
+  const [page, setPage] = useState(0);
   const pickerRef = useRef<HTMLDivElement>(null);
 
   // Набор чата из API; ошибка/отсутствие — остаётся fallback-набор.
@@ -32,10 +44,8 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
       try {
         const res = await api.getChatReactions(chatId);
         if (cancelled || !res?.emojis?.length) return;
-        const all = res.emojis.map((e) => e.emoji);
-        setQuickEmojis(all.slice(0, 10));
-        setMoreEmojis(all.slice(10));
-        setShowMore(false);
+        setEmojis(res.emojis.map((e: { emoji: string }) => e.emoji));
+        setPage(0);
       } catch {
         // fallback — прежний захардкоженный набор
       }
@@ -71,6 +81,12 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
   // Без якоря позиционировать не от чего — не рисуем в (0,0)
   if (!anchorElement) return null;
 
+  const pageCount = Math.max(1, Math.ceil(emojis.length / REACTION_PAGE_SIZE));
+  const pageEmojis = emojis.slice(
+    page * REACTION_PAGE_SIZE,
+    page * REACTION_PAGE_SIZE + REACTION_PAGE_SIZE
+  );
+
   return (
     <div
       ref={pickerRef}
@@ -79,94 +95,85 @@ export const ReactionPicker: React.FC<ReactionPickerProps> = ({ onSelect, messag
         position: 'fixed',
         top: position.top,
         left: position.left,
-        display: 'flex',
-        gap: '2px',
-        padding: '6px 8px',
+        padding: '8px',
         background: 'var(--bg-secondary)',
         border: '1px solid var(--border-color)',
         zIndex: 1000,
         boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-        flexWrap: 'wrap',
-        /* Тик. 1797603547: одна строка = 10 быстрых эмодзи + «+». */
-        maxWidth: '380px',
       }}
     >
-      {quickEmojis.map((emoji) => (
-        <button
-          key={emoji}
-          className="reaction-float__btn"
-          style={{
-            fontSize: '20px',
-            padding: '6px 8px',
-            cursor: 'pointer',
-            borderRadius: '4px',
-            transition: 'all 0.15s ease',
-            background: 'transparent',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'scale(1.3)';
-            e.currentTarget.style.background = 'var(--bg-hover)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'scale(1)';
-            e.currentTarget.style.background = 'transparent';
-          }}
-          onClick={() => {
-            onSelect(messageId, emoji);
-            onClose();
-          }}
-        >
-          {emoji}
-        </button>
-      ))}
-      {moreEmojis.length > 0 && (
-        <button
-          className="reaction-float__more"
-          title={showMore ? 'Свернуть' : 'Ещё эмодзи'}
-          aria-expanded={showMore}
-          style={{
-            fontSize: '14px',
-            padding: '6px 8px',
-            cursor: 'pointer',
-            color: 'var(--text-muted)',
-            background: 'transparent',
-          }}
-          onClick={() => setShowMore((v) => !v)}
-        >
-          {showMore ? '−' : '+'}
-        </button>
-      )}
-      {/* Тик. 1797603547: вторая строка открывается в ТОМ ЖЕ поповере (не отдельным
-          меню); повторный клик по «+» сворачивает её. */}
-      {showMore &&
-        moreEmojis.map((emoji) => (
+      {/* Сетка 4×4: ровно 16 ячеек (пустые — если набор меньше 16). */}
+      <div className="grid4" role="group" aria-label="Реакции" data-testid="reaction-grid">
+        {Array.from({ length: REACTION_PAGE_SIZE }, (_, i) => {
+          const cell = i + 1;
+          const emoji = pageEmojis[i];
+          const style = {
+            gridColumn: ((cell - 1) % 4) + 1,
+            gridRow: Math.ceil(cell / 4),
+          };
+          if (emoji === undefined) {
+            return (
+              <button
+                key={`empty-${cell}`}
+                type="button"
+                className="grid4__cell grid4__cell--empty"
+                style={style}
+                disabled
+                aria-hidden="true"
+                data-testid={`reaction-cell-${cell}`}
+              />
+            );
+          }
+          return (
+            <button
+              key={`${page}-${cell}`}
+              type="button"
+              className="grid4__cell grid4__cell--emoji"
+              style={style}
+              title={emoji}
+              data-testid={`reaction-cell-${cell}`}
+              data-emoji={emoji}
+              onClick={() => {
+                onSelect(messageId, emoji);
+                onClose();
+              }}
+            >
+              {emoji}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Листание страниц (вопрос 22): показывается только когда эмодзи
+          больше 16. Кнопки «←»/«→», а не «◀»/«▶»: ◀ занята кнопкой
+          сворачивания сайдбара (MainLayout, см. LanguagePickerGrid). */}
+      {pageCount > 1 && (
+        <div className="grid4__nav">
           <button
-            key={`more-${emoji}`}
-            className="reaction-float__btn"
-            style={{
-              fontSize: '20px',
-              padding: '6px 8px',
-              cursor: 'pointer',
-              borderRadius: '4px',
-              transition: 'all 0.15s ease',
-              background: 'transparent',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.3)';
-              e.currentTarget.style.background = 'var(--bg-hover)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.background = 'transparent';
-            }}
-            onClick={() => {
-              onSelect(messageId, emoji);
-              onClose();
-            }}
+            type="button"
+            className="grid4__nav-btn"
+            disabled={page === 0}
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            aria-label="Предыдущая страница реакций"
+            data-testid="reaction-page-prev"
           >
-            {emoji}
+            <span aria-hidden="true">←</span>
           </button>
-        ))}
+          <span className="grid4__page" data-testid="reaction-page-indicator">
+            {page + 1} / {pageCount}
+          </span>
+          <button
+            type="button"
+            className="grid4__nav-btn"
+            disabled={page >= pageCount - 1}
+            onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+            aria-label="Следующая страница реакций"
+            data-testid="reaction-page-next"
+          >
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

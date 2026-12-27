@@ -3,6 +3,8 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const uploadFile = vi.fn();
 const sendMessage = vi.fn();
@@ -235,5 +237,53 @@ describe('AttachmentPanel', () => {
       await waitFor(() => expect(screen.getByText('📎 Выбрано: 16')).toBeInTheDocument());
       expect(screen.getByText(/Сообщение будет платным: 21 баллов/)).toBeInTheDocument();
     });
+  });
+});
+
+// Вопрос 22 (тик. 1798401126, решение владельца 28.12.2026): действия
+// панели реорганизованы в строгую сетку 4×4 — 15 действий + «⋯ Скоро».
+describe('AttachmentPanel — сетка 4×4 (вопрос 22)', () => {
+  it('CSS: сетка из 4 колонок (.grid4 в chat.css)', () => {
+    // jsdom не применяет CSS-файлы — 4-колоночный контракт проверяем
+    // по исходнику chat.css (как в тестах LanguagePickerGrid/MessageInput).
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/chat.css'), 'utf8');
+    expect(css).toContain('.grid4 {');
+    expect(css).toContain('grid-template-columns: repeat(4, minmax(0, 1fr));');
+  });
+
+  it('ровно 16 ячеек: 15 действий + заглушка; позиции заданы явно', () => {
+    renderPanel();
+
+    const cells = screen.getAllByTestId(/^attach-cell-\d+$/);
+    expect(cells.length).toBe(16);
+
+    // Ячейка 1 — «Фото» (строка 1, колонка 1).
+    const cell1 = screen.getByTestId('attach-cell-1') as HTMLElement;
+    expect(cell1.textContent).toContain('Фото');
+    expect(cell1.style.gridColumn).toBe('1');
+    expect(cell1.style.gridRow).toBe('1');
+
+    // Ячейка 8 — «Опрос» (строка 2, колонка 4).
+    const cell8 = screen.getByTestId('attach-cell-8') as HTMLElement;
+    expect(cell8.textContent).toContain('Опрос');
+    expect(cell8.style.gridColumn).toBe('4');
+    expect(cell8.style.gridRow).toBe('2');
+
+    // Ячейка 16 — строка 4, колонка 4.
+    const cell16 = screen.getByTestId('attach-cell-16') as HTMLElement;
+    expect(cell16.style.gridColumn).toBe('4');
+    expect(cell16.style.gridRow).toBe('4');
+  });
+
+  it('заглушки неактивны: «⋯ Скоро» в ячейке 16 и «Геолокация» в ячейке 14', () => {
+    renderPanel();
+
+    const soon = screen.getByTestId('attach-cell-16') as HTMLButtonElement;
+    expect(soon.disabled).toBe(true);
+    expect(soon.textContent).toBe('⋯');
+
+    const geo = screen.getByTestId('attach-cell-14') as HTMLButtonElement;
+    expect(geo.disabled).toBe(true);
+    expect(geo.textContent).toContain('Геолокация');
   });
 });

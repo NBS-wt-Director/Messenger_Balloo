@@ -1,6 +1,15 @@
 // ChatHeader — шапка окна чата (P34: по макету chats.html)
 // Аватар-октагон с двойной рамкой, имя + статус, кнопки 📎 📞 📹 ⋮,
-// dropdown-меню чата: вложения, закрепить, заглушить, архив, экспорт PDF, блокировка.
+// dropdown-меню чата: вложения, закрепить, заглушить, архив, снимок чата (PNG), блокировка.
+//
+// Меню чата — сетка 4×4 (вопрос 22, тик. 1798401126, решение владельца
+// 28.12.2026): p2p-чаты и админы групп/каналов видят все 16 ячеек
+// (действия + «⋯ Скоро»), остальные участники — только «вложения» 2×2
+// в центре (колонки 2–3, строки 2–3), остальные ячейки скрыты.
+// Сигнал админа — onSettings: ChatViewScreen передаёт его только owner/admin
+// (тик. 1798197418). Позиции ячеек задаются инлайн grid-column/grid-row
+// (по образцу ThemePickerGrid/LanguagePickerGrid из @balloo/ui), внешний
+// вид — chat.css (.grid4, .chat-menu-grid).
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { UserChat } from '@/store/chatStore';
@@ -26,14 +35,14 @@ interface ChatHeaderProps {
   onPin?: () => void;
   onMute?: () => void;
   onArchive?: () => void;
-  onExport?: () => void;
-  onBlock?: () => void;
   /**
-   * Тик. 1797663652 B-3: генератора PDF в проекте нет (сервер отдаёт только
-   * HTML-выгрузку GET /api/chats/:id/export) — пункт помечен «позже» и
-   * неактивен. Решение зафиксировано в тикете.
+   * Тик. 1798401127 (вопрос 28): «📸 Снимок чата (PNG)» — серверный PNG-снимок
+   * (GET /api/chats/:id/export?format=png) вместо заглушки «· позже». Клик
+   * открывает диалог снимка (опция анонимизации + предупреждение при отключении).
+   * Без колбэка пункт помечен «позже» и неактивен.
    */
-  exportDisabled?: boolean;
+  onSnapshot?: () => void;
+  onBlock?: () => void;
   /**
    * Тик. 1797663652 B-3: сервер знает только блокировку user↔user
    * (POST/DELETE /api/users/:id/block) — в группе/канале пункт неактивен.
@@ -97,9 +106,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onPin,
   onMute,
   onArchive,
-  onExport,
+  onSnapshot,
   onBlock,
-  exportDisabled,
   blockDisabled,
   peerBlocked,
   onNameClick,
@@ -182,12 +190,15 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     { label: chat.pinned ? '📌 Открепить чат' : '📌 Закрепить чат', action: onPin },
     { label: chat.muted ? '🔇 Включить уведомления' : '🔇 Заглушить', action: onMute },
     { label: '📦 В архив', action: onArchive },
-    // Тик. 1797663652 B-3: PDF-экспорта нет — пункт честно помечен «позже».
+    // Тик. 1798401127 (вопрос 28): «Снимок чата» — серверный PNG-снимок
+    // (format=png, та же вёрстка, что и PDF) вместо заглушки «· позже».
     {
-      label: exportDisabled ? '📤 Экспорт в PDF · позже' : '📤 Экспорт в PDF',
-      action: onExport,
-      disabled: exportDisabled,
-      hint: exportDisabled ? 'Экспорт в PDF пока не реализован' : undefined,
+      label: onSnapshot ? '📸 Снимок чата (PNG)' : '📸 Снимок чата · позже',
+      action: onSnapshot,
+      disabled: !onSnapshot,
+      hint: onSnapshot
+        ? 'PNG-снимок чата (анонимизация по умолчанию включена)'
+        : 'Снимок чата пока недоступен',
     },
     // Тик. 1797663652 B-3: блокировка собеседника — реальное действие
     // (POST/DELETE /api/users/:id/block) в личном чате; в группе/канале
@@ -202,6 +213,26 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       hint: blockDisabled ? 'Блокировка доступна только в личном чате' : undefined,
     },
   ];
+
+  // Вопрос 22: полный набор ячеек — p2p и админы групп/каналов; для остальных
+  // участников меню сокращено до «вложения» 2×2 в центре.
+  const fullMenu = chat.type === 'direct' || Boolean(onSettings);
+
+  type MenuCell =
+    | { kind: 'item'; cell: number; item: (typeof menuItems)[number] }
+    | { kind: 'soon'; cell: number };
+
+  // Ячейки 1…16: пункты меню по порядку, остаток сетки — «⋯ Скоро»
+  // (заглушки, как в сетке тем и панели ввода).
+  const menuCells: MenuCell[] = fullMenu
+    ? [
+        ...menuItems.slice(0, 16).map((item, i) => ({ kind: 'item' as const, cell: i + 1, item })),
+        ...Array.from({ length: Math.max(0, 16 - menuItems.length) }, (_, i) => ({
+          kind: 'soon' as const,
+          cell: menuItems.length + i + 1,
+        })),
+      ]
+    : [];
 
   return (
     <div className="chat-header">
@@ -289,7 +320,9 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           ⋮
         </button>
 
-        {/* Dropdown-меню чата (как в макете: topbar__dropdown справа) */}
+        {/* Dropdown-меню чата — сетка 4×4 (вопрос 22): все 16 ячеек для p2p и
+            админов групп/каналов; для остальных участников — «вложения» 2×2
+            в центре (колонки 2–3, строки 2–3), остальные ячейки скрыты. */}
         <div
           className="topbar__dropdown"
           style={{
@@ -297,26 +330,72 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             top: '100%',
             right: 0,
             left: 'auto',
+            width: 'min(360px, calc(100vw - 24px))',
+            padding: '8px 0 0',
           }}
         >
-          {menuItems.map((item, i) => (
-            <React.Fragment key={i}>
-              {item.danger && <div className="topbar__dropdown-divider" />}
-              <div
-                className={`topbar__dropdown-item${item.danger ? ' text-danger' : ''}`}
-                title={item.hint}
-                aria-disabled={item.disabled ? true : undefined}
-                style={item.disabled ? { opacity: 0.5, cursor: 'default' } : undefined}
+          <div className="grid4 chat-menu-grid" data-testid="chat-menu-grid">
+            {fullMenu ? (
+              menuCells.map((c) => {
+                const style = {
+                  gridColumn: ((c.cell - 1) % 4) + 1,
+                  gridRow: Math.ceil(c.cell / 4),
+                };
+                if (c.kind === 'soon') {
+                  return (
+                    <button
+                      key={c.cell}
+                      type="button"
+                      className="grid4__cell grid4__cell--soon"
+                      style={style}
+                      disabled
+                      title="Скоро"
+                      data-testid={`chat-menu-cell-${c.cell}`}
+                    >
+                      ⋯
+                    </button>
+                  );
+                }
+                const { item } = c;
+                return (
+                  <button
+                    key={c.cell}
+                    type="button"
+                    className={`grid4__cell${item.danger ? ' grid4__cell--danger text-danger' : ''}`}
+                    style={style}
+                    disabled={item.disabled}
+                    title={item.hint}
+                    aria-disabled={item.disabled ? true : undefined}
+                    data-testid={`chat-menu-cell-${c.cell}`}
+                    onClick={() => {
+                      if (item.disabled) return;
+                      item.action?.();
+                      setMenuOpen(false);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })
+            ) : (
+              // Вопрос 22: участник без прав админа — одна кнопка «вложения»
+              // 2×2 в центре сетки (колонки 2–3, строки 2–3), остальные
+              // ячейки скрыты.
+              <button
+                type="button"
+                className="grid4__cell grid4__cell--wide"
+                style={{ gridColumn: '2 / span 2', gridRow: '2 / span 2' }}
+                title="Прикреплённые вложения этого чата"
+                data-testid="chat-menu-cell-attachments"
                 onClick={() => {
-                  if (item.disabled) return;
-                  item.action?.();
+                  onViewAttachments?.();
                   setMenuOpen(false);
                 }}
               >
-                {item.label}
-              </div>
-            </React.Fragment>
-          ))}
+                📎 Прикреплённые вложения
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -1418,3 +1418,145 @@
 .message__reaction--added {
   animation: reaction-bounce 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+
+/* ---------- Сетки 4×4 — первая волна (вопрос 22, тик. 1798401126) ----------
+   Решение владельца 28.12.2026: панель вложений, пикер реакций и меню чата
+   становятся сетками 4×4 (по образцу ThemePickerGrid/LanguagePickerGrid из
+   @balloo/ui: 4 колонки, позиции ячеек задаёт компонент инлайном через
+   grid-column/grid-row, ячейка — кнопка (Tab + Enter/Space), «скоро»-ячейки
+   неактивны с «⋯»). Скругления не используются (--radius: 0). */
+.grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.grid4__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.grid4__cell:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.grid4__cell:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* Иконка ячейки (панель вложений; макет mockups/components/attachment-panel:
+   квадрат с фоном --bg-tertiary и рамкой). */
+.grid4__icon {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+}
+
+/* Ячейка только с эмодзи (пикер реакций). */
+.grid4__cell--emoji {
+  min-height: 48px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+/* «⋯ Скоро»: неактивная ячейка-заглушка (как .input-area__btn--soon). */
+.grid4__cell--soon {
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: 14px;
+  letter-spacing: 2px;
+}
+
+.grid4__cell--soon:hover {
+  background: var(--bg-hover);
+}
+
+/* Пустая ячейка (пикер реакций: набор меньше 16 — сетка остаётся 4×4). */
+.grid4__cell--empty {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* Опасное действие (меню чата: блокировка). */
+.grid4__cell--danger {
+  color: var(--danger);
+}
+
+/* Кнопка 2×2 (меню чата для участника: «вложения» в центре; позицию —
+   grid-column/grid-row — задаёт компонент). */
+.grid4__cell--wide {
+  min-height: 100%;
+  font-size: 13px;
+}
+
+/* Листание страниц (пикер реакций при наборе больше 16 эмодзи). */
+.grid4__nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.grid4__nav-btn {
+  padding: 2px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.grid4__nav-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.grid4__nav-btn:disabled {
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.grid4__page {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Пикер реакций: сетка фиксированной ширины (4 ячейки по 52px + зазоры). */
+.reaction-float .grid4 {
+  width: 232px;
+}
+
+/* Меню чата: сетка 4×4 в dropdown-контейнере (topbar__dropdown). */
+.chat-menu-grid {
+  padding: 0 8px 8px;
+}
