@@ -638,7 +638,7 @@ path: mockups/blog-balloo-su/
 - **Пузыри сообщений**: прямые углы с угловыми срезами (`--bubble-sender`, `--bubble-receiver`)
 - **Акцент**: `--accent: #2db84d` (зелёный)
 - **Шрифт**: Inter / Manrope
-- **3 темы**: dark (по умолчанию), light, russian
+- **4 темы**: dark (по умолчанию), light, russian, ural
 
 ### Правило 3: Нумерация объектов
 

@@ -42,7 +42,7 @@
 
 ### 1.3. i18n и константы
 1. `src/constants/languages.ts` — 20 языков
-2. `src/constants/themes.ts` — dark, light, russian
+2. `src/constants/themes.ts` — dark, light, russian, ural
 3. `src/i18n/translations.ts` — базовые переводы (ru, en)
 
 ### 1.4. Prisma schema

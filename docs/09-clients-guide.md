@@ -41,7 +41,7 @@
 | Desktop | Electron |
 | Backend | Node.js / TypeScript, Express, WebSocket |
 | База данных | PostgreSQL 16, Prisma, Flyway |
-| Стили | CSS custom properties, Glassmorphism, 3 темы (dark/light/russian) |
+| Стили | CSS custom properties, Glassmorphism, 4 темы (dark/light/russian/ural) |
 
 ---
 

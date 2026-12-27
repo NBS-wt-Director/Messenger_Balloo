@@ -391,9 +391,9 @@ interface AccountStore {
 
 ### 2FA-настройки (`TwoFactorSetup`)
 - Экраны: `1_01_30` (balloo.su), `1_08_11` (mobile), `1_09_09` (desktop).
-- **Включение:** Запрос на отправку email-кода → `POST /auth/2fa/send-code` → ввод кода из email → `POST /auth/2fa/verify`.
+- **Включение:** Запрос на отправку кода → `POST /auth/2fa/send-code` → ввод кода (push/email) → `POST /auth/2fa/verify`.
 - **Отключение:** подтверждение email-кодом.
-- **Механика:** Сервер генерирует одноразовый код, отправляет на email пользователя. Backup-коды не нужны. TOTP/Google Authenticator не используется.
+- **Механика:** Сервер генерирует одноразовый код входа (13 цифр): если есть browser-push подписка — push на доверенное устройство, иначе письмо на email. TOTP (Google Authenticator) и backup-коды (10 штук) — рабочий фолбэк.
 
 ### Календарь command (`CalendarView`)
 - Экран `1_03_22` (command.balloo.su).

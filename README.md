@@ -27,9 +27,9 @@ Balloo — это полнофункциональный мессенджер с
 ### Ключевые особенности
 
 - **20 языков**: русский + 14 языков народов РФ + китайский, хинди, белорусский, английский, французский
-- **3 темы**: dark (по умолчанию), light, russian (флаг РФ + драгметаллы)
+- **4 темы**: dark (по умолчанию), light, russian (флаг РФ + драгметаллы), ural (Уральская)
 - **Multi-platform**: Web, Desktop (Electron), Mobile (React Native + Expo)
-- **Безопасность**: 2FA (TOTP), OAuth (Yandex, VK, Mail.ru), JWT (access 15 мин / refresh 30 дней)
+- **Безопасность**: 2FA (одноразовый код входа push/email; TOTP и backup-коды — фолбэк), OAuth (Yandex, VK, Mail.ru), JWT (HS256, access 15 мин / refresh 30 дней)
 - **Платежи**: донаты через ЮKassa (сейчас в режиме anonymous — ЮKassa-ключи не введены, решение №4)
 - **CDN**: MinIO (self-hosted, S3)
 - **Push**: Self-hosted Web Push (VAPID)

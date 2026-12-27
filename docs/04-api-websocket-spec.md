@@ -166,7 +166,7 @@
 | Method | Path | Описание |
 |--------|------|----------|
 | GET | `/attachments?chatId={chatId}&type={type}&page={page}&q={query}` | Список вложений чата с пагинацией и поиском |
-| POST | `/attachments/upload` | Загрузка файла (до 50 МБ) |
+| POST | `/attachments/upload` | Загрузка файла (до 50 МБ — вложения сообщений; медиа в историях — до 100 МБ) |
 | GET | `/attachments/:id` | Скачать файл |
 | GET | `/attachments/:id/preview` | Превью (для PDF, DOCX, фото) |
 | POST | `/attachments/yandex-disk` | Загрузка файла на Yandex Disk пользователя |

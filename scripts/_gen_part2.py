@@ -36,7 +36,7 @@ function generateUserInstructionHTML() {
   h.push('<div class="section" style="margin-top:22px;"><h2>1. Что такое Balloo?</h2>');
   h.push('<p>Balloo \\u2014 это современный российский мессенджер нового поколения, объединяющий мгновенный обмен сообщениями, голосовые и видеозвонки, сторис, блог-платформу, базу знаний для компаний и систему найма.</p>');
   h.push('<p>Проект создан для российского и СНГ-рынка с поддержкой 20 языков, включая 15 языков народов Российской Федерации.</p>');
-  h.push('<div class="cards"><div class="card"><h4>\\u{1F4AC} Мгновенные сообщения</h4><p>Текст, фото, видео, голосовые, файлы до 50 МБ, реакции, ответы, закрепление, редактирование</p></div><div class="card"><h4>\\u{1F465} Группы и каналы</h4><p>Группы до 200 000 участников, каналы, роли, модерация</p></div><div class="card"><h4>\\u{1F4DE} Звонки</h4><p>Голосовые и видеозвонки через WebRTC, групповые до 30 человек, HD-качество</p></div></div></div>');
+  h.push('<div class="cards"><div class="card"><h4>\\u{1F4AC} Мгновенные сообщения</h4><p>Текст, фото, видео, голосовые, файлы в сообщениях до 50 МБ, реакции, ответы, закрепление, редактирование</p></div><div class="card"><h4>\\u{1F465} Группы и каналы</h4><p>Группы и каналы, роли, модерация</p></div><div class="card"><h4>\\u{1F4DE} Звонки</h4><p>Голосовые и видеозвонки через WebRTC, групповые звонки, HD-качество</p></div></div></div>');
 
   // Section 2: Установка
   h.push('<div class="section"><h2>2. Установка и запуск</h2>');
@@ -52,9 +52,9 @@ function generateUserInstructionHTML() {
   h.push(screenshotImg('login', 'Экран входа'));
   h.push('<div class="step"><div class="step-number">1</div><div class="step-content"><h4>Откройте Balloo</h4><p>Перейдите на balloo.su</p></div></div>');
   h.push(screenshotImg('register', 'Регистрация'));
-  h.push('<div class="step"><div class="step-number">2</div><div class="step-content"><h4>Выберите способ регистрации</h4><p>Email, номер телефона (SMS), Yandex ID, VK ID, Mail.ru ID</p></div></div>');
+  h.push('<div class="step"><div class="step-number">2</div><div class="step-content"><h4>Выберите способ регистрации</h4><p>Email, Yandex ID, VK ID, Mail.ru ID</p></div></div>');
   h.push('<div class="step"><div class="step-number">3</div><div class="step-content"><h4>Заполните профиль</h4><p>Отображаемое имя, аватарка (восьмиугольная), bio до 250 символов</p></div></div>');
-  h.push('<div class="step"><div class="step-number">4</div><div class="step-content"><h4>Настройте 2FA</h4><p>TOTP, SMS, Email + backup-коды</p></div></div>');
+  h.push('<div class="step"><div class="step-number">4</div><div class="step-content"><h4>Настройте проверку входа</h4><p>Одноразовый код (push на доверенное устройство или email); TOTP и backup-коды \\u2014 фолбэк</p></div></div>');
   h.push('</div>');
 
   // Section 4: Экраны
@@ -71,7 +71,7 @@ function generateUserInstructionHTML() {
 
   // Section 5: Группы
   h.push('<div class="section"><h2>5. Группы и каналы</h2>');
-  h.push('<div class="cards"><div class="card"><h4>\\u{1F465} Группа</h4><p>До 200 000 участников. Все могут писать сообщения.</p></div><div class="card"><h4>\\u{1F4E2} Канал</h4><p>Неограниченная аудитория. Только админы пишут.</p></div><div class="card"><h4>\\u{1F517} Invite-ссылки</h4><p>Лимит использований, срок действия</p></div></div>');
+  h.push('<div class="cards"><div class="card"><h4>\\u{1F465} Группа</h4><p>Все участники могут писать сообщения.</p></div><div class="card"><h4>\\u{1F4E2} Канал</h4><p>Объявления и новости, роли и модерация.</p></div><div class="card"><h4>\\u{1F517} Invite-ссылки</h4><p>Лимит использований, срок действия</p></div></div>');
   h.push('<h3>5.1 Роли</h3><table><tr><th>Действие</th><th>Owner</th><th>Admin</th><th>Mod</th><th>Member</th></tr><tr><td>Удалять</td><td>\\u2705</td><td>\\u2705</td><td>\\u2705</td><td>\\u274C</td></tr><tr><td>Добавлять</td><td>\\u2705</td><td>\\u2705</td><td>\\u274C</td><td>\\u274C</td></tr><tr><td>Настройки</td><td>\\u2705</td><td>\\u2705</td><td>\\u274C</td><td>\\u274C</td></tr><tr><td>Писать</td><td>\\u2705</td><td>\\u2705</td><td>\\u2705</td><td>\\u2705*</td></tr></table>');
   h.push(screenshotImg('group-create', 'Создание группы'));
   h.push(screenshotImg('group-settings', 'Настройки группы'));
@@ -100,9 +100,9 @@ function generateUserInstructionHTML() {
 
   # Section 9: Безопасность
   h.push('<div class="section"><h2>9. Безопасность</h2>');
-  h.push('<div class="highlight"><p>\\u{1F512} Многоуровневая защита: bcrypt (12 итераций), JWT EdDSA (Ed25519), TLS 1.3, 2FA.</p></div>');
-  h.push('<h3>9.1 2FA</h3><ul><li><strong>TOTP</strong> — Google Authenticator, Authy (30 сек)</li><li><strong>SMS</strong> — 6 цифр на телефон</li><li><strong>Email</strong> — код на почту</li></ul>');
-  h.push('<p>10 backup-кодов при включении 2FA.</p>');
+  h.push('<div class="highlight"><p>\\u{1F512} Многоуровневая защита: bcrypt (12 итераций), JWT (HS256), TLS 1.3, проверка входа.</p></div>');
+  h.push('<h3>9.1 Проверка входа</h3><ul><li><strong>Одноразовый код входа (13 цифр)</strong> \\u2014 push на доверенное устройство или письмо на email</li><li><strong>TOTP</strong> \\u2014 код приложения (Google Authenticator и аналоги), фолбэк</li><li><strong>Backup-коды</strong> \\u2014 резервные коды восстановления</li></ul>');
+  h.push('<p>10 backup-кодов при включении проверки входа.</p>');
   h.push(screenshotImg('two-factor', 'Настройка 2FA'));
   h.push('<h3>9.2 Устройства</h3><p>Список всех сессий: тип, название, платформа, IP. Завершение удалённо.</p>');
   h.push(screenshotImg('my-devices', 'Управление устройствами'));
@@ -128,7 +128,7 @@ function generateUserInstructionHTML() {
   h.push('<div class="section"><h2>12. FAQ</h2>');
   h.push('<h3>Удалить аккаунт?</h3><p>Настройки \\u2192 Аккаунт \\u2192 Удалить. Данные удаляются через 30 дней.</p>');
   h.push('<h3>Сменить username?</h3><p>Раз в 30 дней. 3-32 символа, латиница + цифры + _.</p>');
-  h.push('<h3>Макс. размер файла?</h3><p>50 МБ. JPG, PNG, GIF, WEBP, SVG, MP4, WEBM, MOV, MP3, WAV, FLAC, PDF, DOCX, ZIP.</p>');
+  h.push('<h3>Макс. размер файла?</h3><p>До 50 МБ в сообщениях, до 100 МБ \\u2014 видео в историях. JPG, PNG, GIF, WEBP, SVG, MP4, WEBM, MOV, MP3, WAV, FLAC, PDF, DOCX, ZIP.</p>');
   h.push('<h3>Перенести историю из Telegram/WhatsApp?</h3><p>В v1 — нет. В v2+ — планируется.</p>');
   h.push('<h3>Экспорт данных?</h3><p>Настройки \\u2192 Аккаунт \\u2192 Экспорт. Профиль, контакты, чаты, группы.</p>');
   h.push('<h3>Взлом аккаунта?</h3><p>Смените пароль, завершите сессии, включите 2FA.</p>');

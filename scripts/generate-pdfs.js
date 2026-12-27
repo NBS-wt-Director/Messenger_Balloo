@@ -198,7 +198,7 @@ function generateUserInstructionHTMLLegacy() {
   h.push('<div class="section" style="margin-top:22px;"><h2>1. Что такое Balloo?</h2>');
   h.push('<p>Balloo \u2014 это современный российский мессенджер нового поколения, объединяющий мгновенный обмен сообщениями, голосовые и видеозвонки, сторис, блог-платформу, базу знаний для компаний и систему найма.</p>');
   h.push('<p>Проект создан для российского и СНГ-рынка с поддержкой 20 языков, включая 15 языков народов Российской Федерации.</p>');
-  h.push('<div class="cards"><div class="card"><h4>\u{1F4AC} Мгновенные сообщения</h4><p>Текст, фото, видео, голосовые, файлы до 50 МБ, реакции, ответы, закрепление, редактирование</p></div><div class="card"><h4>\u{1F465} Группы и каналы</h4><p>Группы до 200 000 участников, каналы, роли, модерация</p></div><div class="card"><h4>\u{1F4DE} Звонки</h4><p>Голосовые и видеозвонки через WebRTC, групповые до 30 человек, HD-качество</p></div></div></div>');
+  h.push('<div class="cards"><div class="card"><h4>\u{1F4AC} Мгновенные сообщения</h4><p>Текст, фото, видео, голосовые, файлы в сообщениях до 50 МБ, реакции, ответы, закрепление, редактирование</p></div><div class="card"><h4>\u{1F465} Группы и каналы</h4><p>Группы и каналы, роли, модерация</p></div><div class="card"><h4>\u{1F4DE} Звонки</h4><p>Голосовые и видеозвонки через WebRTC, групповые звонки, HD-качество</p></div></div></div>');
 
   // Section 2: Установка
   h.push('<div class="section"><h2>2. Установка и запуск</h2>');
@@ -214,9 +214,9 @@ function generateUserInstructionHTMLLegacy() {
   h.push(screenshotImg('login', 'Экран входа'));
   h.push('<div class="step"><div class="step-number">1</div><div class="step-content"><h4>Откройте Balloo</h4><p>Перейдите на balloo.su</p></div></div>');
   h.push(screenshotImg('register', 'Регистрация'));
-  h.push('<div class="step"><div class="step-number">2</div><div class="step-content"><h4>Выберите способ регистрации</h4><p>Email, номер телефона (SMS), Yandex ID, VK ID, Mail.ru ID</p></div></div>');
+  h.push('<div class="step"><div class="step-number">2</div><div class="step-content"><h4>Выберите способ регистрации</h4><p>Email, Yandex ID, VK ID, Mail.ru ID</p></div></div>');
   h.push('<div class="step"><div class="step-number">3</div><div class="step-content"><h4>Заполните профиль</h4><p>Отображаемое имя, аватарка (восьмиугольная), bio до 250 символов</p></div></div>');
-  h.push('<div class="step"><div class="step-number">4</div><div class="step-content"><h4>Настройте 2FA</h4><p>TOTP, SMS, Email + backup-коды</p></div></div>');
+  h.push('<div class="step"><div class="step-number">4</div><div class="step-content"><h4>Настройте проверку входа</h4><p>Одноразовый код (push на доверенное устройство или email); TOTP и backup-коды \u2014 фолбэк</p></div></div>');
   h.push('</div>');
 
   // Section 4: Экраны
@@ -233,7 +233,7 @@ function generateUserInstructionHTMLLegacy() {
 
   // Section 5: Группы
   h.push('<div class="section"><h2>5. Группы и каналы</h2>');
-  h.push('<div class="cards"><div class="card"><h4>\u{1F465} Группа</h4><p>До 200 000 участников. Все могут писать сообщения.</p></div><div class="card"><h4>\u{1F4E2} Канал</h4><p>Неограниченная аудитория. Только админы пишут.</p></div><div class="card"><h4>\u{1F517} Invite-ссылки</h4><p>Лимит использований, срок действия</p></div></div>');
+  h.push('<div class="cards"><div class="card"><h4>\u{1F465} Группа</h4><p>Все участники могут писать сообщения.</p></div><div class="card"><h4>\u{1F4E2} Канал</h4><p>Объявления и новости, роли и модерация.</p></div><div class="card"><h4>\u{1F517} Invite-ссылки</h4><p>Лимит использований, срок действия</p></div></div>');
   h.push('<h3>5.1 Роли</h3><table><tr><th>Действие</th><th>Owner</th><th>Admin</th><th>Mod</th><th>Member</th></tr><tr><td>Удалять</td><td>\u2705</td><td>\u2705</td><td>\u2705</td><td>\u274C</td></tr><tr><td>Добавлять</td><td>\u2705</td><td>\u2705</td><td>\u274C</td><td>\u274C</td></tr><tr><td>Настройки</td><td>\u2705</td><td>\u2705</td><td>\u274C</td><td>\u274C</td></tr><tr><td>Писать</td><td>\u2705</td><td>\u2705</td><td>\u2705</td><td>\u2705*</td></tr></table>');
   h.push(screenshotImg('group-create', 'Создание группы'));
   h.push(screenshotImg('group-settings', 'Настройки группы'));
@@ -261,9 +261,9 @@ function generateUserInstructionHTMLLegacy() {
   h.push('</div>');
 
   h.push('<div class="section"><h2>9. Безопасность</h2>');
-  h.push('<div class="highlight"><p>\u{1F512} Многоуровневая защита: bcrypt (12 итераций), JWT EdDSA (Ed25519), TLS 1.3, 2FA.</p></div>');
-  h.push('<h3>9.1 2FA</h3><ul><li><strong>TOTP</strong> — Google Authenticator, Authy (30 сек)</li><li><strong>SMS</strong> — 6 цифр на телефон</li><li><strong>Email</strong> — код на почту</li></ul>');
-  h.push('<p>10 backup-кодов при включении 2FA.</p>');
+  h.push('<div class="highlight"><p>\u{1F512} Многоуровневая защита: bcrypt (12 итераций), JWT (HS256), TLS 1.3, проверка входа.</p></div>');
+  h.push('<h3>9.1 Проверка входа</h3><ul><li><strong>Одноразовый код входа (13 цифр)</strong> \u2014 push на доверенное устройство или письмо на email</li><li><strong>TOTP</strong> \u2014 код приложения (Google Authenticator и аналоги), фолбэк</li><li><strong>Backup-коды</strong> \u2014 резервные коды восстановления</li></ul>');
+  h.push('<p>10 backup-кодов при включении проверки входа.</p>');
   h.push(screenshotImg('two-factor', 'Настройка 2FA'));
   h.push('<h3>9.2 Устройства</h3><p>Список всех сессий: тип, название, платформа, IP. Завершение удалённо.</p>');
   h.push(screenshotImg('my-devices', 'Управление устройствами'));
@@ -286,7 +286,7 @@ function generateUserInstructionHTMLLegacy() {
   h.push('<div class="section"><h2>12. FAQ</h2>');
   h.push('<h3>Удалить аккаунт?</h3><p>Настройки \u2192 Аккаунт \u2192 Удалить. Данные удаляются через 30 дней.</p>');
   h.push('<h3>Сменить username?</h3><p>Раз в 30 дней. 3-32 символа, латиница + цифры + _.</p>');
-  h.push('<h3>Макс. размер файла?</h3><p>50 МБ. JPG, PNG, GIF, WEBP, SVG, MP4, WEBM, MOV, MP3, WAV, FLAC, PDF, DOCX, ZIP.</p>');
+  h.push('<h3>Макс. размер файла?</h3><p>До 50 МБ в сообщениях, до 100 МБ \u2014 видео в историях. JPG, PNG, GIF, WEBP, SVG, MP4, WEBM, MOV, MP3, WAV, FLAC, PDF, DOCX, ZIP.</p>');
   h.push('<h3>Перенести историю из Telegram/WhatsApp?</h3><p>В v1 — нет. В v2+ — планируется.</p>');
   h.push('<h3>Экспорт данных?</h3><p>Настройки \u2192 Аккаунт \u2192 Экспорт. Профиль, контакты, чаты, группы.</p>');
   h.push('<h3>Взлом аккаунта?</h3><p>Смените пароль, завершите сессии, включите 2FA.</p>');
@@ -687,7 +687,23 @@ function generateUserInstructionHTML() {
     ['«Пригласить» в системном меню', 'Использует возможности браузера для отправки ссылки.', 'Если системный диалог закрыли, приглашение не отправлено.'],
   ]));
 
-  h.push('<div class="section"><h2>17. Отключённые и неподключённые команды</h2><p>Чтобы было понятно, что именно делает каждая кнопка, важно различать готовые действия и визуальные заготовки. Серые ячейки «⋯ Скоро», «⇄» и кнопки экспорта чата в PDF не выполняют действие. В некоторых текущих экранах есть активные на вид, но неподключённые кнопки: «Подписаться» в просмотре канала, отдельные действия AI/камеры аватара, «Отправить код снова» регистрации, «Ответить/Голос» у комментариев возможностей, пересылка голосования и перенос встречи. Их нажатие не должно считаться выполненной операцией.</p><p>Если кнопка, описанная как рабочая, не реагирует или возвращает ошибку, сообщите через 🐞-форму точное название, страницу и шаги. Не отправляйте пароль, коды входа, QR-сеанса или токен бота.</p></div>');
+  h.push(section('17. Баланс', 'Экран «Баланс» (меню аватара → «Баланс») показывает текущий баланс в баллах. Баллы начисляются при регистрации; в текущей версии платных услуг нет, поэтому пополнять баланс не нужно.', [
+    ['«Баланс» в меню аватара', 'Открывает экран баланса с текущим числом баллов.', 'Доступен авторизованному пользователю; значение также видно в меню аватара.'],
+    ['Баланс в баллах', 'Показывает число баллов и правильное склонение слова «балл».', 'Начисление происходит при регистрации аккаунта.'],
+    ['«❤️ Поддержать проект»', 'Переходит на страницу поддержки проекта (донатов).', 'Платёжные действия могут быть недоступны; не считайте просмотр страницы оплатой.'],
+  ]));
+
+  h.push(section('18. Боты', 'Экран «Боты» — создание и управление ботами через Balloo Bot API. Полный секретный токен показывается только сразу после создания бота.', [
+    ['«Имя бота»', 'Обязательное поле формы создания бота.', 'Без имени кнопка создания отключена.'],
+    ['«Описание»', 'Необязательное пояснение, что делает бот.', 'Можно оставить пустым.'],
+    ['«Webhook URL»', 'Необязательный адрес, на который Bot API передаёт обновления бота.', 'Указывайте только свой HTTPS-адрес.'],
+    ['«Создать бота»', 'Отправляет имя, описание и webhook URL, создаёт бота и показывает его токен.', 'Неактивна без имени или во время запроса.'],
+    ['Список «Мои боты»', 'Показывает созданных ботов: имя и замаскированный токен (скрыты все символы, кроме последних четырёх).', 'В списке полный токен не отображается — это защита от утечки.'],
+    ['«📋 Копировать токен»', 'Копирует секретный токен бота в буфер обмена.', 'Кнопка есть только у бота, чей токен показан (сразу после создания). Не публикуйте токен и не отправляйте его посторонним.'],
+    ['«📚 Полная документация API →»', 'Открывает справочник Bot API.', 'Пример запроса на экране: POST /api/v1/bots/{token}/sendMessage с chat_id и text.'],
+  ]));
+
+  h.push('<div class="section"><h2>19. Отключённые и неподключённые команды</h2><p>Чтобы было понятно, что именно делает каждая кнопка, важно различать готовые действия и визуальные заготовки. Серые ячейки «⋯ Скоро», «⇄» и кнопки экспорта чата в PDF не выполняют действие. В некоторых текущих экранах есть активные на вид, но неподключённые кнопки: «Подписаться» в просмотре канала, отдельные действия AI/камеры аватара, «Отправить код снова» регистрации, «Ответить/Голос» у комментариев возможностей, пересылка голосования и перенос встречи. Их нажатие не должно считаться выполненной операцией.</p><p>Если кнопка, описанная как рабочая, не реагирует или возвращает ошибку, сообщите через 🐞-форму точное название, страницу и шаги. Не отправляйте пароль, коды входа, QR-сеанса или токен бота.</p></div>');
   h.push('<div class="cta-box"><h3>Нужна актуальная версия?</h3><p>Откройте Balloo в браузере или посетите официальную страницу загрузок.</p><div class="email">balloo.su · download.balloo.su</div></div>');
   h.push('<div class="pdf-footer">Инструкция пользователя Balloo · Русская версия · 27 декабря 2026</div></body></html>');
   return h.join('');
@@ -705,27 +721,27 @@ function generateUserAdsHTML() {
   h.push('<div class="meta">Рекламный буклет</div></div>');
   h.push('<div class="page">');
   h.push('<div class="hero"><h1>Почему <span class="accent">Balloo</span>?</h1><p>Российский мессенджер, созданный для вас. Приватность, скорость, красота.</p></div>');
-  h.push('<div class="stat-row"><div class="stat-box"><div class="number">20</div><div class="label">Языков</div></div><div class="stat-box"><div class="number">50МБ</div><div class="label">Макс. файл</div></div><div class="stat-box"><div class="number">200K</div><div class="label">Участников в группе</div></div></div>');
-  h.push('<div class="section"><h2>Ключевые функции</h2><div class="cards"><div class="card"><h4>\u{1F4AC} Сообщения</h4><p>Текст, фото, видео, голосовые, файлы, реакции, ответы</p></div><div class="card"><h4>\u{1F4DE} Звонки</h4><p>WebRTC, групповые до 30 человек, HD</p></div><div class="card"><h4>\u{1F4E2} Каналы</h4><p>Неограниченная аудитория</p></div><div class="card"><h4>\u{1F4F8} Сторис</h4><p>24 часа, реакции, просмотры</p></div><div class="card"><h4>\u{1F4CA} Опросы</h4><p>Один или множественный выбор</p></div><div class="card"><h4>\u{1F4DD} Блог</h4><p>Каналы, подписки, поиск</p></div></div></div>');
-  h.push('<div class="section"><h2>Безопасность</h2><div class="highlight"><p>\u{1F512} bcrypt, JWT EdDSA, 2FA (TOTP/SMS/Email), TLS 1.3</p></div></div>');
-  h.push('<div class="section"><h2>Уникальное</h2><div class="two-col"><div class="info-box"><h4>\u{1F30D} 20 языков</h4><p>15 языков народов РФ</p></div><div class="info-box"><h4>\u{1F3E2} Экосистема</h4><p>Мессенджер + блог + hiring</p></div><div class="info-box"><h4>\u{1F3A8} Темы</h4><p>dark, light, russian</p></div><div class="info-box"><h4>\u{1F4F1} Кроссплатформа</h4><p>Web, Desktop, Mobile</p></div></div></div>');
+  h.push('<div class="stat-row"><div class="stat-box"><div class="number">20</div><div class="label">Языков</div></div><div class="stat-box"><div class="number">50 МБ</div><div class="label">Файл в сообщении</div></div><div class="stat-box"><div class="number">100 МБ</div><div class="label">Видео в истории</div></div></div>');
+  h.push('<div class="section"><h2>Ключевые функции</h2><div class="cards"><div class="card"><h4>\u{1F4AC} Сообщения</h4><p>Текст, фото, видео, голосовые, файлы, реакции, ответы</p></div><div class="card"><h4>\u{1F4DE} Звонки</h4><p>WebRTC, групповые звонки, HD</p></div><div class="card"><h4>\u{1F4E2} Каналы</h4><p>Объявления, роли, модерация</p></div><div class="card"><h4>\u{1F4F8} Сторис</h4><p>24 часа, реакции, просмотры</p></div><div class="card"><h4>\u{1F4CA} Опросы</h4><p>Один или множественный выбор</p></div><div class="card"><h4>\u{1F4DD} Блог</h4><p>Каналы, подписки, поиск</p></div></div></div>');
+  h.push('<div class="section"><h2>Безопасность</h2><div class="highlight"><p>\u{1F512} bcrypt, JWT (HS256), TLS 1.3. Проверка входа: одноразовый код (push на доверенное устройство или email), TOTP и backup-коды \u2014 фолбэк.</p></div></div>');
+  h.push('<div class="section"><h2>Уникальное</h2><div class="two-col"><div class="info-box"><h4>\u{1F30D} 20 языков</h4><p>15 языков народов РФ</p></div><div class="info-box"><h4>\u{1F3E2} Экосистема</h4><p>Мессенджер + блог + hiring</p></div><div class="info-box"><h4>\u{1F3A8} Темы</h4><p>russian, dark, light, ural</p></div><div class="info-box"><h4>\u{1F4F1} Кроссплатформа</h4><p>Web, Desktop, Mobile</p></div></div></div>');
   h.push('<div class="section"><h2>Для бизнеса</h2><ul><li>command.balloo.su — портал сотрудников</li><li>features.balloo.su — фич-реквесты</li><li>admin.balloo.su — админ-панель</li></ul></div>');
   h.push(screenshotImg('calls', 'Звонки'));
   h.push(screenshotImg('story-create', 'Сторис'));
   h.push(screenshotImg('profile', 'Профиль'));
   h.push('<div class="section"><h2>Как начать за 3 шага</h2>');
   h.push('<div class="step"><div class="step-number">1</div><div class="step-content"><h4>Откройте balloo.su</h4><p>Веб-версия работает в браузере без установки: десктоп, планшет, телефон</p></div></div>');
-  h.push('<div class="step"><div class="step-number">2</div><div class="step-content"><h4>Создайте аккаунт</h4><p>Email, телефон, Yandex ID, VK ID или Mail.ru ID \u2014 на выбор</p></div></div>');
+  h.push('<div class="step"><div class="step-number">2</div><div class="step-content"><h4>Создайте аккаунт</h4><p>Email, Yandex ID, VK ID или Mail.ru ID \u2014 на выбор</p></div></div>');
   h.push('<div class="step"><div class="step-number">3</div><div class="step-content"><h4>Начните общаться</h4><p>Найдите контакты, создайте группу или канал, включите 2FA</p></div></div>');
   h.push(screenshotImg('register', 'Регистрация в Balloo'));
   h.push('</div>');
   h.push('<div class="section"><h2>Приватность под вашим контролем</h2>');
-  h.push('<div class="highlight"><p>\u{1F512} Пароли \u2014 bcrypt, сессии \u2014 JWT EdDSA, транспорт \u2014 TLS 1.3. Двухфакторная аутентификация: TOTP, SMS, Email + backup-коды.</p></div>');
+  h.push('<div class="highlight"><p>\u{1F512} Пароли \u2014 bcrypt, сессии \u2014 JWT (HS256), транспорт \u2014 TLS 1.3. Проверка входа: одноразовый код (push на доверенное устройство или email), TOTP и backup-коды \u2014 фолбэк.</p></div>');
   h.push('<ul><li>Кто видит номер телефона, аватар, статус «в сети» \u2014 настраивается отдельно</li><li>Блокировка пользователей и жалобы на спам</li><li>Архив чатов и очистка истории</li><li>Активные устройства с возможностью завершить сессию</li></ul>');
   h.push(screenshotImg('privacy_settings', 'Настройки приватности'));
   h.push('</div>');
-  h.push('<div class="section"><h2>20 языков и 3 темы оформления</h2>');
-  h.push('<div class="two-col"><div class="info-box"><h4>\u{1F30D} Языки интерфейса</h4><p>Русский + 14 языков народов РФ, а также английский, китайский, хинди, французский, белорусский</p></div><div class="info-box"><h4>\u{1F3A8} Темы</h4><p>dark \u2014 по умолчанию, light и russian (флаг РФ + драгметаллы)</p></div><div class="info-box"><h4>\u{1F4F1} Кроссплатформа</h4><p>Web, Desktop (Windows/macOS/Linux), мобильные приложения</p></div><div class="info-box"><h4>\u{1F4E5} Файлы</h4><p>До 50 МБ в сообщении, предпросмотр изображений и документов</p></div></div>');
+  h.push('<div class="section"><h2>20 языков и 4 темы оформления</h2>');
+  h.push('<div class="two-col"><div class="info-box"><h4>\u{1F30D} Языки интерфейса</h4><p>Русский + 14 языков народов РФ, а также английский, китайский, хинди, французский, белорусский</p></div><div class="info-box"><h4>\u{1F3A8} Темы</h4><p>Наша (по умолчанию), Тёмная, Светлая, Уральская</p></div><div class="info-box"><h4>\u{1F4F1} Кроссплатформа</h4><p>Web, Desktop (Windows/macOS/Linux), мобильные приложения</p></div><div class="info-box"><h4>\u{1F4E5} Файлы</h4><p>До 50 МБ в сообщении, до 100 МБ \u2014 видео в истории; предпросмотр изображений и документов</p></div></div>');
   h.push(screenshotImg('settings', 'Настройки приложения'));
   h.push('</div>');
   h.push('<div class="cta-box"><h3>Попробуйте Balloo!</h3><p>Бесплатно. Без рекламы.</p><div class="email">\u{1F310} balloo.su \u2022 \u{1F4E7} o8eryuhtin@yandex.ru</div></div>');
@@ -751,7 +767,7 @@ function generateInvestorAdsHTML() {
   h.push('<div class="section"><h2>3. Решение</h2><div class="cards"><div class="card"><h4>\u{1F1F7}\u{1F1FA} Self-hosted</h4><p>Соответствие 152-ФЗ</p></div><div class="card"><h4>\u{1F30D} 20 языков</h4><p>15 языков народов РФ</p></div><div class="card"><h4>\u{1F3E2} Экосистема</h4><p>Всё в одном продукте</p></div></div></div>');
   h.push(screenshotImg('chats', 'Мессенджер Balloo'));
   h.push('<div class="section"><h2>4. Бизнес-модель</h2><table><tr><th>Источник</th><th>Описание</th><th>Год 1</th><th>Год 3</th></tr><tr><td>Донаты</td><td>free/silver/gold/platinum</td><td>\u20BD 2.4M</td><td>\u20BD 12M</td></tr><tr><td>Enterprise</td><td>Self-hosted лицензии</td><td>\u20BD 8M</td><td>\u20BD 45M</td></tr><tr><td>Реклама</td><td>Каналы, сторис</td><td>\u20BD 5M</td><td>\u20BD 28M</td></tr><tr><td>Hiring</td><td>Вакансии, профили</td><td>\u20BD 3M</td><td>\u20BD 15M</td></tr><tr><td>API</td><td>Bot platform</td><td>\u20BD 0.5M</td><td>\u20BD 8M</td></tr><tr><td><strong>Итого</strong></td><td></td><td><strong>\u20BD 18.9M</strong></td><td><strong>\u20BD 108M</strong></td></tr></table></div>');
-  h.push('<div class="dark-section"><h2>5. Технологический стек</h2><p><strong>Backend:</strong> Node.js 20, Express, WebSocket, Prisma</p><p><strong>DB:</strong> PostgreSQL 16, Redis 7</p><p><strong>Frontend:</strong> React 18, Vite 5, TypeScript 5</p><p><strong>Desktop:</strong> Electron 28</p><p><strong>Mobile:</strong> Expo (React Native)</p><p><strong>Storage:</strong> MinIO + Yandex Object Storage</p><p><strong>Auth:</strong> JWT (EdDSA), OAuth 2.0</p><p><strong>Звонки:</strong> WebRTC</p><p><strong>Деплой:</strong> Docker, Kubernetes (v2+)</p></div>');
+  h.push('<div class="dark-section"><h2>5. Технологический стек</h2><p><strong>Backend:</strong> Node.js 20, Express, WebSocket, Prisma</p><p><strong>DB:</strong> PostgreSQL 16, Redis 7</p><p><strong>Frontend:</strong> React 18, Vite 5, TypeScript 5</p><p><strong>Desktop:</strong> Electron 28</p><p><strong>Mobile:</strong> Expo (React Native)</p><p><strong>Storage:</strong> MinIO + Yandex Object Storage</p><p><strong>Auth:</strong> JWT (HS256), OAuth 2.0</p><p><strong>Звонки:</strong> WebRTC</p><p><strong>Деплой:</strong> Docker, Kubernetes (v2+)</p></div>');
   h.push(screenshotImg('calls', 'WebRTC звонки'));
   h.push(screenshotImg('profile', 'Профили и приватность'));
   h.push('<div class="section"><h2>6. Roadmap</h2><div class="step"><div class="step-number">Q3</div><div class="step-content"><h4>2026 Q3 — Бета</h4><p>Мессенджер, регистрация, профили, 2FA</p></div></div><div class="step"><div class="step-number">Q4</div><div class="step-content"><h4>2026 Q4 — Публичная бета</h4><p>Сторис, опросы, блог, десктоп</p></div></div><div class="step"><div class="step-number">2027 Q1</div><div class="step-content"><h4>Мобильные приложения</h4><p>React Native iOS/Android</p></div></div><div class="step"><div class="step-number">2027 Q2</div><div class="step-content"><h4>Enterprise</h4><p>Self-hosted, SSO, LDAP</p></div></div><div class="step"><div class="step-number">2027 Q4</div><div class="step-content"><h4>Масштабирование</h4><p>Bot platform, E2E шифрование</p></div></div></div></div>');
@@ -759,11 +775,11 @@ function generateInvestorAdsHTML() {
   h.push('<div class="section"><h2>8. Финансы (прогноз)</h2><table><tr><th></th><th>2026</th><th>2027</th><th>2028</th></tr><tr><td>Пользователи</td><td>50K</td><td>500K</td><td>2M</td></tr><tr><td>Доход</td><td>\u20BD 18.9M</td><td>\u20BD 55M</td><td>\u20BD 120M</td></tr></table></div>');
   h.push('<div class="section"><h2>9. Продукт: тур по ключевым сценариям</h2>');
   h.push('<p>Продукт уже собран: 174 экрана макетов, 12 узлов экосистемы, работающий прод на balloo.su. Ниже \u2014 сценарии, которые формируют ежедневное использование.</p>');
-  h.push('<h3>9.1 Группы и сообщества</h3><p>Группы до 200 000 участников, роли и права, модерация, закрепление сообщений, опросы.</p>');
+  h.push('<h3>9.1 Группы и сообщества</h3><p>Группы и каналы: роли и права, модерация, закрепление сообщений, опросы.</p>');
   h.push(screenshotImg('group_create', 'Создание группы'));
   h.push('<h3>9.2 Сторис и вовлечение</h3><p>Сторис с реакциями и статистикой просмотров \u2014 механика удержания и точка для рекламы.</p>');
   h.push(screenshotImg('story_create', 'Создание истории'));
-  h.push('<h3>9.3 Безопасность аккаунта</h3><p>2FA (TOTP/SMS/Email), список активных устройств, журнал входов \u2014 обязательный минимум для корпоративного сегмента.</p>');
+  h.push('<h3>9.3 Безопасность аккаунта</h3><p>Проверка входа: одноразовый код (push на доверенное устройство или email), TOTP и backup-коды \u2014 фолбэк; список активных устройств, журнал входов \u2014 обязательный минимум для корпоративного сегмента.</p>');
   h.push(screenshotImg('two_factor', 'Двухфакторная аутентификация'));
   h.push('<h3>9.4 Монетизация внутри продукта</h3><p>Уровни донатов (free/silver/gold/platinum) с оплатой через СБП и ЮKassa \u2014 первый источник выручки без рекламы.</p>');
   h.push(screenshotImg('donate', 'Донаты'));
@@ -809,7 +825,7 @@ function generateAdvertiserAdsHTML() {
   h.push('<div class="section"><h2>4. Тарифы</h2><table><tr><th>Тариф</th><th>CPM</th><th>Мин. бюджет</th><th>Включено</th></tr><tr><td>Стартовый</td><td>\u20BD 150</td><td>\u20BD 5 000/мес</td><td>Баннеры в каналах</td></tr><tr><td>Бизнес</td><td>\u20BD 250</td><td>\u20BD 20 000/мес</td><td>stories, аналитика</td></tr><tr><td>Корпоративный</td><td>\u20BD 400</td><td>\u20BD 100 000/мес</td><td>Full-stack, менеджер</td></tr></table></div>');
   h.push('<div class="section"><h2>5. Аналитика</h2><ul><li>Охват, Показы, CTR, CPC, Конверсии, ROI, Частота</li></ul></div>');
   h.push('<div class="section"><h2>6. Почему Balloo?</h2><div class="highlight"><p>\u{1F4C8} Мессенджеры — самый потребляемый тип приложений в России.</p></div><ul><li>Нативная интеграция</li><li>20 языков</li><li>Self-hosted</li><li>Честная аналитика</li><li>Соответствие 152-ФЗ</li></ul></div>');
-  h.push('<div class="section"><h2>7. Кейсы</h2><div class="two-col"><div class="info-box"><h4>\u{1F393} Образование</h4><p>CTR 4.2%, регистрация \u20BD 180, охват 50K</p></div><div class="info-box"><h4>\u{1F6D2} E-commerce</h4><p>CTR 5.8%, ROAS 340%, охват 120K</p></div></div></div>');
+  h.push('<div class="section"><h2>7. Сценарии размещения</h2><div class="two-col"><div class="info-box"><h4>\u{1F393} Образование</h4><p>Нативные посты и баннеры в тематических каналах блога</p></div><div class="info-box"><h4>\u{1F6D2} E-commerce</h4><p>Sponsored stories и упоминания в поиске</p></div></div></div>');
   h.push('<div class="section"><h2>8. Модерация и качество трафика</h2>');
   h.push('<ul><li>Ручная проверка креативов до запуска (до 1 рабочего дня)</li><li>Запрещены: взрослый контент, финансы без лицензии, БАДы, политика</li><li>Антифрод: фильтрация накруток и ботов на стороне платформы</li><li>Прозрачная статистика: показы, охват, CTR, CPC, конверсии \u2014 в реальном времени</li><li>Соответствие 152-ФЗ: персональные данные не передаются рекламодателю</li></ul>');
   h.push(screenshotImg('search', 'Реклама в поиске'));
