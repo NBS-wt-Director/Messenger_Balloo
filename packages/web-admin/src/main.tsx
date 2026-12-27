@@ -16,7 +16,7 @@ import './styles/admin.css';
 // Канал «Сообщить о баге» (тик. 1796900310): перехват ошибок и запросов —
 // кнопка 🐞 в единой шапке есть и здесь, техснимок должен быть наполнен.
 import { installBugContext } from '@balloo/ui';
-import { getCookie, THEME_COOKIE, LANGUAGE_COOKIE } from '@/utils/cookieUtils';
+import { getCookie, THEME_COOKIE } from '@/utils/cookieUtils';
 
 // Тема/язык — из тех же cookie, что у balloo.su (тик. 1797841120).
 // Без `data-theme` не срабатывает ни один блок `[data-theme='…']` themes.css →
@@ -28,10 +28,9 @@ document.documentElement.setAttribute(
   'data-theme',
   savedTheme && THEMES.includes(savedTheme) ? savedTheme : 'dark'
 );
-const savedLang = getCookie(LANGUAGE_COOKIE);
-if (savedLang && /^[a-z]{2,3}$/.test(savedLang)) {
-  document.documentElement.setAttribute('lang', savedLang);
-}
+// Админка — только русский (вопрос 12 → «б», тик. 1798401131): I18nProvider
+// не вводим, cookie языка не читаем, переключателей языка в UI нет.
+document.documentElement.setAttribute('lang', 'ru');
 
 installBugContext();
 
