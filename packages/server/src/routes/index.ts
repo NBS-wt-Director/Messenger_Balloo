@@ -29,6 +29,7 @@ import { router as tasksRouter } from './tasks';
 import { router as clientErrorsRouter } from './client-errors';
 import { router as bugReportsRouter } from './bugReports';
 import { router as botsRouter } from './bots';
+import { router as botApiRouter } from './botApi';
 import { router as contactGroupsRouter } from './contactGroups';
 import { router as onboardingRouter } from './onboarding';
 import { channelRouter, followRouter, blockedChannelRouter } from './channels';
@@ -101,6 +102,9 @@ router.use('/api/invites', invitesRouter);
 router.use('/api/support', supportRouter);
 router.use('/api/tasks', tasksRouter);
 router.use('/api/bots', botsRouter);
+// Bot API (тик. 1798401132): бот пишет в свою группу и читает её историю по
+// API-токену (Bearer или токен в пути). Updates — webhook на bot.webhookUrl.
+router.use('/api/v1/bots', botApiRouter);
 router.use('/api/onboarding', onboardingRouter);
 router.use('/api', clientErrorsRouter);
 // Канал «Сообщить о баге» (тик. 1796805236): публичный приём + админка.

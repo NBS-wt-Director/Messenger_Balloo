@@ -19,6 +19,9 @@ import {
 import { recordReactionEvent } from './reactionService';
 // Тик. 1797749000: мут/бан участника блокируют отправку (ChatMute/ChatBan).
 import { assertCanPostMessage } from './chatRestrictionService';
+// Тик. 1798401132 (шаг 2б): webhook-доставка обновлений боту, привязанному к
+// группе (решение 30 → (А)). Fire-and-forget, ошибки логируются, ретраев нет.
+import { notifyBotOfNewMessage } from './botWebhookService';
 
 const prisma = new PrismaClient();
 
@@ -377,6 +380,10 @@ export const sendMessage = async (userId: string, input: SendMessageInput) => {
   } catch (err) {
     console.error('[messages] broadcast message.received failed:', err);
   }
+
+  // Тик. 1798401132: бот, привязанный к группе, получает webhook о новом
+  // сообщении. Асинхронно, не блокирует отправку (см. botWebhookService).
+  notifyBotOfNewMessage(input.chatId, payload);
 
   // Получатели уведомлений — одни участники, замьЮтившие чат, получают
   // молчание (тик. 1796458062 C5, решение Q8: mute убирает уведомления,

@@ -1395,6 +1395,14 @@ model Bot {
   isPublic    Boolean  @default(true)
   creatorId   String
   token       String   @unique @default(cuid()) @db.VarChar(64) // API-токен бота (тик. 1792395490)
+  // Тик. 1798401132 (шаг 1): webhook-доставка обновлений боту (решение 30 (А)).
+  webhookUrl  String?  @db.VarChar(500)
+  // Тик. 1798401132 (шаг 3): бот = группа, 1:1 (решение 31 (А)). Привязка
+  // сразу при создании; уникальность по groupId — один бот на группу.
+  groupId     String?  @unique @db.VarChar(25)
+  // Тик. 1798401132: User-учётка бота (паттерн support/bug-ботов) — от её
+  // имени бот пишет сообщения через messageService и читает историю группы.
+  botUserId   String?  @unique @db.VarChar(25)
   createdAt   BigInt   @default(0)
   updatedAt   BigInt   @default(0)
 

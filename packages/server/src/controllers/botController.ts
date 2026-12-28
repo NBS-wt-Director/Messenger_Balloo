@@ -8,7 +8,22 @@ import {
   getBots,
   getBot,
   deleteBot,
+  BotError,
 } from '../services/botService';
+
+// Маппинг BotError → HTTP-статус (тик. 1798401132: права админов группы,
+// конфликт 1:1-привязки)
+const mapBotError = (res: Response, error: BotError): void => {
+  const status =
+    error.code === 'not_found'
+      ? 404
+      : error.code === 'forbidden'
+        ? 403
+        : error.code === 'conflict'
+          ? 409
+          : 400;
+  res.status(status).json({ error: error.code, message: error.message });
+};
 
 // ============================================================
 // GET /api/bots — список ботов
@@ -24,22 +39,27 @@ export const getBotsCtrl = async (req: Request, res: Response, next: NextFunctio
 };
 
 // ============================================================
-// POST /api/bots — создание бота
+// POST /api/bots — создание бота (тик. 1798401132: только админ группы,
+// бот привязывается к группе 1:1 при создании)
 // ============================================================
 
 export const createBotCtrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user!.id;
-    const { name, description, webhookUrl } = req.body;
+    const { name, description, webhookUrl, groupId } = req.body;
 
     if (!name || typeof name !== 'string') {
       res.status(400).json({ error: 'Bad Request', message: 'Поле "name" обязательно' });
       return;
     }
 
-    const bot = await createBot(userId, { name, description, webhookUrl });
+    const bot = await createBot(userId, { name, description, webhookUrl, groupId });
     res.status(201).json(bot);
   } catch (error: any) {
+    if (error instanceof BotError) {
+      mapBotError(res, error);
+      return;
+    }
     internalError(res, error, 'botController.createBotCtrl');
   }
 };
@@ -61,10 +81,8 @@ export const deleteBotCtrl = async (req: AuthenticatedRequest, res: Response, ne
     await deleteBot(botId, userId);
     res.json({ message: 'Бот удалён' });
   } catch (error: any) {
-    if (error.message === 'Бот не найден') {
-      res.status(404).json({ error: 'Not Found', message: error.message });
-    } else if (error.message === 'Доступ запрещён') {
-      res.status(403).json({ error: 'Forbidden', message: error.message });
+    if (error instanceof BotError) {
+      mapBotError(res, error);
     } else {
       internalError(res, error, 'botController.deleteBotCtrl');
     }
