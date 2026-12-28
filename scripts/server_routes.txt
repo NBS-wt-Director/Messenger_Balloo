@@ -214,6 +214,8 @@ GET /api/users/me/blocked
 GET /api/users/me/export
 GET /api/users/me/subscriptions
 GET /api/users/search
+GET /api/v1/bots/:token/messages
+GET /api/v1/bots/messages
 GET /api/v1/groups
 GET /api/v1/groups/:id
 GET /api/v1/groups/:id/additional-chats
@@ -374,6 +376,7 @@ POST /api/messages/:id/forward
 POST /api/messages/:id/pin
 POST /api/messages/:id/reactions
 POST /api/messages/:id/read
+POST /api/messages/:id/restore
 POST /api/messages/forward
 POST /api/notifications/:id/read
 POST /api/payments/admin/confirm/:id
@@ -410,6 +413,8 @@ POST /api/users/contacts/:userId
 POST /api/users/me/password
 POST /api/users/me/password/send-code
 POST /api/v1/actions/log
+POST /api/v1/bots/:token/sendMessage
+POST /api/v1/bots/sendMessage
 POST /api/v1/groups
 POST /api/v1/groups/:id/advertising
 POST /api/v1/groups/:id/import/members
