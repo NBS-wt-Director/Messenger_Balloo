@@ -1649,10 +1649,13 @@ export const api = {
     request<{ total: number; referrals: any[] }>('/api/invites/referrals'),
 
   // Боты (тик. 1792160017)
+  // Тик. 1798401132 (шаг 3): groupId обязателен — бот = группа, привязка 1:1.
+  // Сервер: 403 (не owner/admin группы), 409 (бот к группе уже привязан),
+  // 400 (нет name/groupId или direct-чат). Токен — только в ответе 201.
   getBots: () =>
     request<any[]>('/api/bots'),
 
-  createBot: (data: { name: string; description?: string; webhookUrl?: string }) =>
+  createBot: (data: { name: string; description?: string; webhookUrl?: string; groupId: string }) =>
     request<any>('/api/bots', { method: 'POST', data }),
 
   deleteBot: (botId: string) =>

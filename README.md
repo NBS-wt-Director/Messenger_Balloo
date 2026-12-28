@@ -115,6 +115,8 @@ balloo/
 │   ├── 12-frontend-architecture.md    ← Frontend архитектура
 │   ├── 13-backend-architecture.md     ← Backend архитектура
 │   ├── 14-business-processes.md       ← Бизнес-процессы
+│   ├── 15-domains.md                  ← Реестр доменов
+│   ├── 16-bot-api.md                  ← Bot API (эндпоинты, webhook, ошибки)
 │   └── 12-security-audit.md           ← Аудит безопасности
 ├── CONTRIBUTING.md              ← Правила вклада в проект
 ├── tickets/                   ← Мультитикеты (план реализации)

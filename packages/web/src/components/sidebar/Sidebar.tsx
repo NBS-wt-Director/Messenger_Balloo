@@ -59,6 +59,8 @@ export function Sidebar() {
     { icon: '📷', label: 'Истории', path: '/stories', badge: hasUnviewedStories ? '•' : undefined },
     { icon: '📨', label: 'Приглашения', path: '/invites' },
     { icon: '📞', label: 'Звонки', path: '/calls' },
+    // Боты (тик. 1798401132, шаг 4): управление ботами группы
+    { icon: '🤖', label: 'Боты', path: '/bots' },
     { icon: '🎧', label: 'Поддержка', path: '/support' },
     { icon: '⚙️', label: 'Настройки', path: '/settings' },
   ];
