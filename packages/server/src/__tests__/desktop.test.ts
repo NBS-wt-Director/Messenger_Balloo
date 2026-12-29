@@ -104,10 +104,12 @@ describe('Desktop API (archive, devices, reports, calls)', () => {
   describe('DELETE /api/devices/:id', () => {
     it('ends a device session', async () => {
       const [key, value] = auth();
+      // Тик. 1798490803: раньше эндпоинт был заглушкой и отвечал 200 на любой
+      // идентификатор. Теперь неизвестная сессия — честный 404 (реальный отзыв
+      // покрыт в device-sessions.test.ts).
       const res = await request(app).delete('/api/devices/some-session-id').set(key, value);
 
-      expect(res.status).toBe(200);
-      expect(res.body).toHaveProperty('message');
+      expect(res.status).toBe(404);
     });
   });
 

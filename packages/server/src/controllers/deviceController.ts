@@ -19,7 +19,8 @@ import type webpush from 'web-push';
 export const getDevicesCtrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user!.id;
-    const result = await getDevices(userId);
+    // Тик. 1798490803: familyId текущей сессии — по нему помечается «это устройство»
+    const result = await getDevices(userId, { familyId: req.user!.familyId });
     res.json(result);
   } catch (error: any) {
     internalError(res, error, 'deviceController.getDevicesCtrl');
@@ -50,9 +51,9 @@ export const endSessionCtrl = async (req: AuthenticatedRequest, res: Response, n
 export const endAllSessionsCtrl = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user!.id;
-    // Текущая сессия — из токена (или можно передать в body)
-    const currentSessionId = (req as any).sessionId;
-    const result = await endAllSessions(userId, currentSessionId);
+    // Тик. 1798490803: текущая сессия — familyId из access-токена (req.user),
+    // раньше сюда читался всегда пустой (req as any).sessionId
+    const result = await endAllSessions(userId, req.user!.familyId);
     res.json(result);
   } catch (error: any) {
     internalError(res, error, 'deviceController.endAllSessionsCtrl');

@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
-import { isSessionRevoked } from '../services/sessionRevocation';
+import { isSessionRevoked, isFamilyRevoked } from '../services/sessionRevocation';
 
 const authPrisma = new PrismaClient();
 
@@ -31,6 +31,10 @@ export interface AuthenticatedRequest extends Request {
     email: string;
     username?: string;
     role?: string;
+    // Тик. 1798490803: familyId текущей сессии — по нему «Мои устройства»
+    // помечают текущее устройство и не отзывают его же при «завершить все
+    // остальные сессии».
+    familyId?: string;
   };
 }
 
@@ -41,6 +45,9 @@ interface JwtPayload {
   username?: string;
   role?: string;
   type: 'access' | 'refresh';
+  // Тик. 1798490803: есть у токенов, выданных после этого тикета. У старых
+  // access-токенов поля нет — они отзываются только общим отзывом по пользователю.
+  familyId?: string;
   iat: number;
   exp: number;
 }
@@ -148,11 +155,24 @@ export const authRequired = async (
       return;
     }
 
+    // Тик. 1798490803: отзыв конкретной сессии («Мои устройства» → «Выйти»).
+    // Access-токен stateless, поэтому единственная серверная метка — familyId
+    // выдачи в Redis (revokeSessionFamily).
+    if (decoded.familyId && (await isFamilyRevoked(decoded.familyId))) {
+      res.status(401).json({
+        error: 'Token revoked',
+        code: 'token_revoked',
+        message: 'Сессия завершена. Войдите заново',
+      });
+      return;
+    }
+
     req.user = {
       id: decoded.userId,
       email: decoded.email,
       username: decoded.username,
       role: decoded.role,
+      familyId: decoded.familyId,
     };
 
     next();
@@ -211,11 +231,22 @@ export const authRefresh = async (
       return;
     }
 
+    // Тик. 1798490803: отзыв конкретной сессии
+    if (decoded.familyId && (await isFamilyRevoked(decoded.familyId))) {
+      res.status(401).json({
+        error: 'Token revoked',
+        code: 'token_revoked',
+        message: 'Сессия завершена. Войдите заново',
+      });
+      return;
+    }
+
     req.user = {
       id: decoded.userId,
       email: decoded.email,
       username: decoded.username,
       role: decoded.role,
+      familyId: decoded.familyId,
     };
 
     next();

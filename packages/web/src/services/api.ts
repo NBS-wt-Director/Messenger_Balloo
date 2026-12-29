@@ -35,6 +35,39 @@ interface ApiOptions extends RequestInit {
 }
 
 /**
+ * Активная сессия устройства (тик. 1798490803) — строка таблицы sessions.
+ * `familyId` (= sessions.sessionToken) идентификатор выдачи токенов: по нему
+ * сервер отзывает именно эту сессию и узнаёт «текущее устройство».
+ */
+export interface DeviceSessionDto {
+  id: string;
+  familyId: string;
+  isActive: boolean;
+  isCurrent: boolean;
+  expires: number;
+  createdAt: number;
+  updatedAt: number;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}
+
+/** Устройство аккаунта (строка devices) вместе с его активными сессиями. */
+export interface DeviceListItem {
+  id: string;
+  name: string;
+  /** DeviceType: web | desktop | android | ios, либо `session` для сессии без devices-строки */
+  type: string;
+  platform?: string | null;
+  lastActive: number;
+  createdAt: number;
+  isCurrent: boolean;
+  isActive: boolean;
+  ipAddress?: string | null;
+  os?: string | null;
+  sessions: DeviceSessionDto[];
+}
+
+/**
  * Ошибка API с HTTP-статусом и признаком временности (тик. 1795343610).
  *
  * `transient` — сбой, при котором сессия НЕ потеряна (429 «слишком много
@@ -1466,12 +1499,21 @@ export const api = {
     request<{ pushEnabled: boolean }>(`/api/accounts/${userId}/notifications`, { method: 'PATCH', data: { enabled } }),
 
   // Devices
+  // Тик. 1798490803 (вопрос 3а): GET /api/devices больше не заглушка — отдаёт
+  // реальные строки devices + активные сессии (sessions) и признак текущего
+  // устройства. Типы описаны здесь же, чтобы экран не гадал по `any`.
   getDevices: () =>
-    request<any>('/api/devices'),
+    request<{
+      devices: DeviceListItem[];
+      currentDeviceId: string | null;
+    }>('/api/devices'),
+  // Отзыв сессии: принимается id сессии, familyId сессии или id устройства
+  // (тогда отзываются все его сессии). Сервер гасит access/refresh-токены
+  // этой выдачи — следующий запрос с ними получает 401 token_revoked.
   endSession: (sessionId: string) =>
-    request<any>(`/api/devices/${sessionId}`, { method: 'DELETE' }),
+    request<{ message: string; revoked: number }>(`/api/devices/${sessionId}`, { method: 'DELETE' }),
   endAllSessions: () =>
-    request<any>('/api/devices/end-all', { method: 'POST' }),
+    request<{ message: string; revoked: number }>('/api/devices/end-all', { method: 'POST' }),
 
   // Reports
   createReport: (data: { messageId?: string; reportedUserId?: string; reason: string; comment?: string; chatId?: string }) =>

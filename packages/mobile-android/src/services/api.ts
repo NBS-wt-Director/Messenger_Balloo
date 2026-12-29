@@ -529,20 +529,27 @@ export const api = {
   getUserPublicProfile: (username: string) =>
     request<any>(`/api/users/${username}`, { method: 'GET' }),
 
-  // GET /api/devices — сервер отвечает { devices: [...] }
-  // (packages/server/src/services/deviceService.ts:34)
-  // ВНИМАНИЕ: этот эндпоинт — серверная заглушка (всегда одно «Текущее
-  // устройство»). Реальный список устройств аккаунта отдаёт
-  // GET /api/auth/devices (packages/server/src/services/authService.ts:1491,
-  // prisma.device.findMany) — см. getAuthDevices().
-  getMyDevices: () => request<{ devices: any[] }>('/api/devices'),
+  // GET /api/devices — реальный список устройств аккаунта (тик. 1798490803).
+  // Раньше это была серверная заглушка (одно «Текущее устройство»), теперь
+  // deviceService отдаёт строки devices + активные сессии из sessions.
+  // GET /api/auth/devices — тот же список (алиас маршрута auth).
+  getMyDevices: () => request<{ devices: any[]; currentDeviceId: string | null }>('/api/devices'),
 
   // Реальный список устройств аккаунта (все платформы: web/desktop/android/ios)
-  getAuthDevices: () => request<{ devices: any[] }>('/api/auth/devices'),
+  getAuthDevices: () => request<{ devices: any[]; currentDeviceId: string | null }>('/api/auth/devices'),
 
-  // Отзыв сессии конкретного устройства (удаляет строку devices)
+  // Отзыв сессии устройства. DELETE /api/devices/:id принимает id сессии,
+  // familyId сессии или id устройства; сервер гасит access/refresh-токены
+  // этой выдачи (отзыв по familyId в Redis + revoked у refresh-токенов в БД).
+  revokeDeviceSession: (deviceId: string) =>
+    request<{ message: string; revoked: number }>(`/api/devices/${deviceId}`, {
+      method: 'DELETE',
+    }),
+
+  // (устаревшее имя, оставлено для совместимости вызовов) — отзыв через
+  // реальный эндпоинт /api/devices/:id вместо /api/auth/devices/:id
   revokeAuthDevice: (deviceId: string) =>
-    request<{ revoked: boolean }>(`/api/auth/devices/${deviceId}`, {
+    request<{ message: string; revoked: number }>(`/api/auth/devices/${deviceId}`, {
       method: 'DELETE',
     }),
 

@@ -1,44 +1,45 @@
 // MyDevices Screen — управление устройствами и сессиями
 // Макет: mockups/balloo-su/my-devices.html
+//
+// Тик. 1798490803 (вопрос 3а): экран переведён на реальный список.
+// Источник — GET /api/devices (packages/server/src/services/deviceService.ts):
+// строки таблицы devices + активные сессии из sessions + признак текущего
+// устройства. Кнопка «Выйти» зовёт DELETE /api/devices/:id — сервер гасит
+// access/refresh-токены этой сессии (метка по familyId в Redis + revoked у
+// refresh-токенов в БД), следующий запрос с ними получает 401 token_revoked.
+//
+// Захардкоженных данных нет: список приходит с сервера; сессия без строки
+// устройства (например, регистрация) отдаётся записью с type = 'session'.
 
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '@/services/api';
+import { api, type DeviceListItem } from '@/services/api';
 import { PageChrome } from '@/components/chrome/PageChrome';
 
-interface Device {
-  id: string;
-  name: string;
-  isCurrent: boolean;
-  type: string; // desktop, mobile, tablet, web
-  location?: string;
-  ipAddress?: string;
-  os?: string;
-  browser?: string;
-  version?: string;
-  lastActive?: number;
-  createdAt?: number;
-  sessions?: Array<{
-    id: string;
-    sessionToken: string;
-    isActive: boolean;
-    expires: number;
-    createdAt: number;
-  }>;
-}
+const TYPE_LABEL: Record<string, string> = {
+  web: 'Веб',
+  desktop: 'Десктоп',
+  android: 'Android',
+  ios: 'iOS',
+  session: 'Сессия',
+};
 
 export default function MyDevicesScreen() {
   const navigate = useNavigate();
-  const [devices, setDevices] = useState<Device[]>([]);
+  const [devices, setDevices] = useState<DeviceListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const fetchDevices = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       const data = await api.getDevices();
       setDevices(data?.devices ?? []);
-    } catch {
+    } catch (e: any) {
+      setError(e?.message || 'Не удалось загрузить список устройств');
       setDevices([]);
     } finally {
       setLoading(false);
@@ -61,22 +62,28 @@ export default function MyDevicesScreen() {
   }, [fetchDevices]);
 
   const stopSession = useCallback(async (sessionId: string) => {
-    if (!confirm('Остановить эту сессию?')) return;
+    if (!confirm('Завершить эту сессию? Устройство выйдет из аккаунта.')) return;
+    setBusyId(sessionId);
     try {
-      await api.stopSession(sessionId);
+      await api.endSession(sessionId);
       await fetchDevices();
-    } catch {
-      // ошибка
+    } catch (e: any) {
+      alert(e?.message || 'Не удалось завершить сессию');
+    } finally {
+      setBusyId(null);
     }
   }, [fetchDevices]);
 
   const stopAllOthers = useCallback(async () => {
     if (!confirm('Завершить все другие сессии? Вы останетесь только на текущем устройстве.')) return;
+    setBusyId('end-all');
     try {
-      await api.stopAllOtherSessions();
+      await api.endAllSessions();
       await fetchDevices();
-    } catch {
-      // ошибка
+    } catch (e: any) {
+      alert(e?.message || 'Не удалось завершить другие сессии');
+    } finally {
+      setBusyId(null);
     }
   }, [fetchDevices]);
 
@@ -89,18 +96,44 @@ export default function MyDevicesScreen() {
     return new Date(ts * 1000).toLocaleString('ru-RU');
   };
 
+  const formatAgo = (ts: number | undefined) => {
+    if (!ts) return 'неактивно';
+    const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+    if (diff < 60) return 'только что';
+    if (diff < 3600) return `${Math.floor(diff / 60)} мин назад`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} ч назад`;
+    return `${Math.floor(diff / 86400)} дн назад`;
+  };
+
   const deviceIcon = (type: string) => {
     switch (type) {
-      case 'mobile': return '📱';
-      case 'tablet': return '📟';
+      case 'android': return '🤖';
+      case 'ios': return '🍎';
       case 'desktop': return '💻';
-      default: return '🖥';
+      case 'session': return '🔑';
+      default: return '🌐';
     }
   };
 
   const currentDevice = devices.find((d) => d.isCurrent);
   const otherDevices = devices.filter((d) => !d.isCurrent);
-  const activeCount = devices.filter((d) => d.sessions?.some((s) => s.isActive)).length;
+  const activeCount = devices.filter((d) => d.isActive).length;
+  const revocableCount = otherDevices.reduce((acc, d) => acc + d.sessions.filter((s) => s.isActive).length, 0);
+
+  const renderSessions = (device: DeviceListItem) =>
+    expandedId === device.id && device.sessions.length > 0 ? (
+      <div className="device-card__details">
+        {device.sessions.map((s) => (
+          <div key={s.id} className="session-row">
+            <code className="session-row__id">{s.ipAddress || s.id}</code>
+            <span className="session-row__status">
+              {s.isCurrent ? 'текущая' : s.isActive ? 'активна' : 'завершена'}
+            </span>
+            <span className="session-row__date">до {formatDate(s.expires)}</span>
+          </div>
+        ))}
+      </div>
+    ) : null;
 
   return (
     <PageChrome title="Мои устройства">
@@ -119,16 +152,25 @@ export default function MyDevicesScreen() {
         </div>
         <div className="device-stat-card">
           <span className="device-stat-card__value device-stat-card__value--accent">{activeCount}</span>
-          <span className="device-stat-card__label">Активных</span>
+          <span className="device-stat-card__label">С активной сессией</span>
         </div>
         <div className="device-stat-card">
-          <span className="device-stat-card__value">{devices.length}</span>
-          <span className="device-stat-card__label">Узлов подключено</span>
+          <span className="device-stat-card__value">{revocableCount}</span>
+          <span className="device-stat-card__label">Сессий можно завершить</span>
         </div>
       </div>
 
       {loading ? (
         <p>Загрузка...</p>
+      ) : error ? (
+        <div>
+          <p>{error}</p>
+          <button className="btn btn--tertiary btn--sm" onClick={fetchDevices}>
+            Повторить
+          </button>
+        </div>
+      ) : devices.length === 0 ? (
+        <p>Устройств нет. Это устройство появится в списке после следующего входа.</p>
       ) : (
         <>
           {/* Текущее устройство */}
@@ -143,27 +185,23 @@ export default function MyDevicesScreen() {
                 <span>{currentDevice.name}</span>
               </div>
               <p className="device-card__meta">
-                {currentDevice.location} · {currentDevice.ipAddress} · {currentDevice.version}
+                {TYPE_LABEL[currentDevice.type] ?? currentDevice.type}
+                {currentDevice.platform ? ` · ${currentDevice.platform}` : ''} ·{' '}
+                {currentDevice.ipAddress || 'IP неизвестен'} · {formatAgo(currentDevice.lastActive)}
               </p>
               <div className="device-card__actions">
-                <button className="btn btn--tertiary btn--sm" onClick={() => renameDevice(currentDevice.id)}>
-                  Переименовать
-                </button>
-                <button className="btn btn--tertiary btn--sm" onClick={() => toggleDetails(currentDevice.id)}>
-                  Подробнее
-                </button>
+                {currentDevice.type !== 'session' && (
+                  <button className="btn btn--tertiary btn--sm" onClick={() => renameDevice(currentDevice.id)}>
+                    Переименовать
+                  </button>
+                )}
+                {currentDevice.sessions.length > 0 && (
+                  <button className="btn btn--tertiary btn--sm" onClick={() => toggleDetails(currentDevice.id)}>
+                    {expandedId === currentDevice.id ? 'Скрыть сессии' : 'Подробнее'}
+                  </button>
+                )}
               </div>
-              {expandedId === currentDevice.id && currentDevice.sessions && (
-                <div className="device-card__details">
-                  {currentDevice.sessions.map((s) => (
-                    <div key={s.id} className="session-row">
-                      <code className="session-row__id">{s.id}</code>
-                      <span className="session-row__status">{s.isActive ? 'активна' : 'завершена'}</span>
-                      <span className="session-row__date">до {formatDate(s.expires)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {renderSessions(currentDevice)}
             </div>
           )}
 
@@ -175,36 +213,36 @@ export default function MyDevicesScreen() {
                 <span>{device.name}</span>
               </div>
               <p className="device-card__meta">
-                {device.location} · {formatDate(device.lastActive)} · {device.version}
+                {TYPE_LABEL[device.type] ?? device.type}
+                {device.platform ? ` · ${device.platform}` : ''} ·{' '}
+                {device.ipAddress || 'IP неизвестен'} · {formatAgo(device.lastActive)}
               </p>
               <div className="device-card__actions">
-                <button className="btn btn--tertiary btn--sm" onClick={() => renameDevice(device.id)}>
-                  Переименовать
-                </button>
-                <button className="btn btn--tertiary btn--sm" onClick={() => toggleDetails(device.id)}>
-                  Подробнее
-                </button>
-                {device.sessions?.filter((s) => s.isActive).map((s) => (
-                  <button
-                    key={s.id}
-                    className="btn btn--danger btn--sm"
-                    onClick={() => stopSession(s.id)}
-                  >
-                    Остановить
+                {device.type !== 'session' && (
+                  <button className="btn btn--tertiary btn--sm" onClick={() => renameDevice(device.id)}>
+                    Переименовать
                   </button>
-                ))}
-              </div>
-              {expandedId === device.id && device.sessions && (
-                <div className="device-card__details">
-                  {device.sessions.map((s) => (
-                    <div key={s.id} className="session-row">
-                      <code className="session-row__id">{s.id}</code>
-                      <span className="session-row__status">{s.isActive ? 'активна' : 'завершена'}</span>
-                      <span className="session-row__date">до {formatDate(s.expires)}</span>
-                    </div>
+                )}
+                {device.sessions.length > 0 && (
+                  <button className="btn btn--tertiary btn--sm" onClick={() => toggleDetails(device.id)}>
+                    {expandedId === device.id ? 'Скрыть сессии' : 'Подробнее'}
+                  </button>
+                )}
+                {/* «Выйти» на этом устройстве: отзыв его живой сессии */}
+                {device.sessions
+                  .filter((s) => s.isActive)
+                  .map((s) => (
+                    <button
+                      key={s.id}
+                      className="btn btn--danger btn--sm"
+                      disabled={busyId === s.id}
+                      onClick={() => stopSession(s.id)}
+                    >
+                      {busyId === s.id ? 'Завершаю…' : 'Выйти'}
+                    </button>
                   ))}
-                </div>
-              )}
+              </div>
+              {renderSessions(device)}
             </div>
           ))}
 
@@ -222,10 +260,14 @@ export default function MyDevicesScreen() {
           </button>
 
           {/* Опасная зона */}
-          {otherDevices.length > 0 && (
+          {revocableCount > 0 && (
             <div className="danger-zone">
-              <button className="btn btn--danger" onClick={stopAllOthers}>
-                Завершить все другие сессии
+              <button
+                className="btn btn--danger"
+                disabled={busyId === 'end-all'}
+                onClick={stopAllOthers}
+              >
+                {busyId === 'end-all' ? 'Завершаю…' : 'Завершить все другие сессии'}
               </button>
             </div>
           )}

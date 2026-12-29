@@ -22,10 +22,14 @@ import {
   verify2FAEnable as verify2FAEnableService,
   requestLoginCode as requestLoginCodeService,
   disable2FA as disable2FAService,
-  getUserDevices,
   revokeDevice,
   OAuthAccountInactiveError,
 } from '../services/authService';
+// Тик. 1798490803: список устройств отдаёт deviceService — единственный источник
+// (раньше здесь был prisma.device.findMany с BigInt-полями, а JSON.stringify(BigInt)
+// бросает TypeError: GET /api/auth/devices падал в 500 у любого пользователя
+// хотя бы с одним устройством).
+import { getDevices as getDeviceList } from '../services/deviceService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { setAuthCookies, clearAuthCookies, ACCESS_COOKIE, REFRESH_COOKIE } from '../middleware/auth';
 import { linkAccountToDevice } from '../services/accountsService';
@@ -777,8 +781,10 @@ export const disable2FA = async (req: AuthenticatedRequest, res: Response, next:
 export const getDevices = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user!.id;
-    const devices = await getUserDevices(userId);
-    res.json({ devices });
+    // Тик. 1798490803: тот же список, что и GET /api/devices (BigInt → Number,
+    // активные сессии, признак текущего устройства)
+    const result = await getDeviceList(userId, { familyId: req.user!.familyId });
+    res.json(result);
   } catch (error: any) {
     internalError(res, error, 'authController.getDevices');
   }

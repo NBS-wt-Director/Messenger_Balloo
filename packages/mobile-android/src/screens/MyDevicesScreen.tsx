@@ -5,10 +5,10 @@
 // с метаданными, переименование, раскрытие деталей, завершение сессии,
 // переход «Добавить устройство».
 //
-// Источник данных: GET /api/auth/devices (packages/server/src/services/
-// authService.ts:1491 — prisma.device.findMany, реальные строки таблицы devices).
-// GET /api/devices НЕ используется: это серверная заглушка, возвращающая одно
-// «Текущее устройство» (packages/server/src/services/deviceService.ts:23).
+// Тикет 1798490803 (вопрос 3а): обход заглушки убран. Экран ходит в те же
+// эндпоинты, что и web: GET /api/devices (реальный список — строки devices +
+// активные сессии из sessions) и DELETE /api/devices/:id (отзыв сессии: гасит
+// access/refresh-токены этой выдачи).
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -30,9 +30,11 @@ interface Device {
   name: string;
   type: string;
   platform: string;
-  lastIp: string;
+  ipAddress: string;
   lastActive: number;
   createdAt: number;
+  isCurrent: boolean;
+  isActive: boolean;
 }
 
 // DeviceType (Prisma enum): web | desktop | android | ios
@@ -41,6 +43,9 @@ const TYPE_ICON: Record<string, string> = {
   desktop: '💻',
   android: '🤖',
   ios: '🍎',
+  // Сессия без строки устройства (например, регистрация) — сервер отдаёт её
+  // отдельной записью с type = 'session'
+  session: '🔑',
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -48,6 +53,7 @@ const TYPE_LABEL: Record<string, string> = {
   desktop: 'Десктоп',
   android: 'Android',
   ios: 'iOS',
+  session: 'Сессия',
 };
 
 const fmtDate = (sec: number): string =>
@@ -75,15 +81,17 @@ export default function MyDevicesScreen({ navigation }: any) {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.getAuthDevices();
+      const res = await api.getMyDevices();
       const list: Device[] = (res?.devices ?? []).map((d: any) => ({
         id: String(d.id ?? ''),
         name: d.name ?? 'Без названия',
         type: String(d.type ?? ''),
         platform: d.platform ?? '',
-        lastIp: d.lastIp ?? '',
+        ipAddress: d.ipAddress ?? '',
         lastActive: Number(d.lastActive) || 0,
         createdAt: Number(d.createdAt) || 0,
+        isCurrent: !!d.isCurrent,
+        isActive: !!d.isActive,
       }));
       setDevices(list);
     } catch (e: any) {
@@ -105,7 +113,7 @@ export default function MyDevicesScreen({ navigation }: any) {
         style: 'destructive',
         onPress: async () => {
           try {
-            await api.revokeAuthDevice(device.id);
+            await api.revokeDeviceSession(device.id);
             setDevices((prev) => prev.filter((d) => d.id !== device.id));
           } catch (e: any) {
             Alert.alert('Ошибка', e?.message || 'Не удалось завершить сессию');
@@ -170,6 +178,7 @@ export default function MyDevicesScreen({ navigation }: any) {
             <Text style={[s.cardMeta, { color: colors.textSecondary }]} numberOfLines={1}>
               {[TYPE_LABEL[item.type] ?? item.type, item.platform].filter(Boolean).join(' · ')}
               {' · '}
+              {item.isCurrent ? 'это устройство · ' : ''}
               {fmtAgo(item.lastActive)}
             </Text>
           </View>
@@ -228,9 +237,12 @@ export default function MyDevicesScreen({ navigation }: any) {
             <Text style={[s.detailRow, { color: colors.textSecondary }]}>ID: {item.id}</Text>
             <Text style={[s.detailRow, { color: colors.textSecondary }]}>Тип: {item.type || '—'}</Text>
             <Text style={[s.detailRow, { color: colors.textSecondary }]}>Платформа: {item.platform || '—'}</Text>
-            <Text style={[s.detailRow, { color: colors.textSecondary }]}>IP: {item.lastIp || '—'}</Text>
+            <Text style={[s.detailRow, { color: colors.textSecondary }]}>IP: {item.ipAddress || '—'}</Text>
             <Text style={[s.detailRow, { color: colors.textSecondary }]}>Создано: {fmtDate(item.createdAt)}</Text>
             <Text style={[s.detailRow, { color: colors.textSecondary }]}>Активность: {fmtDate(item.lastActive)}</Text>
+            <Text style={[s.detailRow, { color: colors.textSecondary }]}>
+              Текущее устройство: {item.isCurrent ? 'да' : 'нет'} · Активная сессия: {item.isActive ? 'да' : 'нет'}
+            </Text>
           </View>
         )}
       </View>

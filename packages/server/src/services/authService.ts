@@ -5,7 +5,7 @@ import { getRedis } from './cacheService';
 import { env } from '../config/env';
 import { PrismaClient } from '@prisma/client';
 import { setAuthCookies, clearAuthCookies } from '../middleware/auth';
-import { revokeAllSessions, isSessionRevoked } from './sessionRevocation';
+import { revokeAllSessions, isSessionRevoked, isFamilyRevoked } from './sessionRevocation';
 import { sendWelcomeEmail, sendVerificationEmail, sendResetPasswordEmail } from './emailService';
 import {
   issueLoginCode,
@@ -130,12 +130,77 @@ export interface TokenPair {
   refreshToken: string;
 }
 
+// Тик. 1798490803: контекст сессии для экрана «Мои устройства». Пишется в
+// таблицу sessions (модель Session) при выдаче пары токенов — это единственная
+// точка, через которую проходят все входы (логин, 2FA, регистрация, OAuth,
+// ротация refresh, QR-привязка), поэтому сессия не теряется ни на одном пути.
+export interface TokenSessionContext {
+  deviceId?: string; // devices.id, если вход создал/знал устройство
+  ip?: string;
+  userAgent?: string;
+}
+
+const REFRESH_TTL_FALLBACK_SEC = 2592000; // 30 дней — дефолт схемы env
+
+// Запись/обновление строки сессии. Fail-soft: экран устройств не должен ронять
+// вход, если таблица недоступна (как и сохранение refresh-токена выше).
+// Ключ строки — familyId (sessions.sessionToken): при ротации refresh
+// обновляется ТА ЖЕ строка, а не создаётся новая на каждый поворот токена.
+const persistSession = async (
+  userId: string,
+  familyId: string,
+  ctx?: TokenSessionContext
+): Promise<void> => {
+  const now = Math.floor(Date.now() / 1000);
+  const ttlSec = Number(env.JWT_REFRESH_EXPIRES_IN) || REFRESH_TTL_FALLBACK_SEC;
+  const expires = BigInt(now + ttlSec);
+
+  try {
+    await prisma.session.upsert({
+      where: { sessionToken: familyId },
+      create: {
+        userId,
+        deviceId: ctx?.deviceId ?? null,
+        sessionToken: familyId,
+        ipAddress: ctx?.ip ? ctx.ip.slice(0, 45) : null,
+        userAgent: ctx?.userAgent ? ctx.userAgent.slice(0, 500) : null,
+        expires,
+        isActive: true,
+        createdAt: BigInt(now),
+        updatedAt: BigInt(now),
+      },
+      update: {
+        // undefined = поле не трогаем: при ротации deviceId/IP остаются
+        // прежними, если новый вход их не прислал
+        deviceId: ctx?.deviceId,
+        ipAddress: ctx?.ip ? ctx.ip.slice(0, 45) : undefined,
+        userAgent: ctx?.userAgent ? ctx.userAgent.slice(0, 500) : undefined,
+        expires,
+        isActive: true,
+        updatedAt: BigInt(now),
+      },
+    });
+  } catch (e) {
+    console.warn('[auth] Failed to persist session to DB:', (e as Error).message);
+  }
+};
+
 // Экспортируется для QR pair-flow (deviceService): подтверждение на втором
 // устройстве выдаёт новой устройству ту же пару токенов, что и обычный вход
-export const generateTokens = async (userId: string, email: string, username?: string, role?: string, familyId?: string): Promise<TokenPair> => {
-  const accessPayload: Record<string, unknown> = { userId, email, username, role, type: 'access' };
+export const generateTokens = async (
+  userId: string,
+  email: string,
+  username?: string,
+  role?: string,
+  familyId?: string,
+  sessionCtx?: TokenSessionContext
+): Promise<TokenPair> => {
   const jti = crypto.randomUUID();
   const fid = familyId || crypto.randomUUID();
+  // Тик. 1798490803: familyId в access-токене — по нему middleware отклоняет
+  // отозванную сессию («Выйти» на конкретном устройстве). Без этого access-
+  // токен был бы stateless и отзывался только целиком по пользователю.
+  const accessPayload: Record<string, unknown> = { userId, email, username, role, type: 'access', familyId: fid };
   const refreshPayload: Record<string, unknown> = { userId, email, username, role, type: 'refresh', jti, familyId: fid };
 
   // А-02: сохраняем refresh-токен в БД для family-revocation
@@ -146,6 +211,8 @@ export const generateTokens = async (userId: string, email: string, username?: s
   } catch (e) {
     console.warn('[auth] Failed to persist refresh token to DB:', (e as Error).message);
   }
+
+  await persistSession(userId, fid, sessionCtx);
 
   return {
     accessToken: jwt.sign(accessPayload, env.JWT_ACCESS_SECRET, {
@@ -453,7 +520,15 @@ export const login = async (input: LoginInput) => {
   // Тик. 1797932025: роль в JWT обязательна — adminOnly/superadminOnly и
   // hasAdminPermission читают её из токена. Без role админка получала 403
   // «Доступ разрешён только администраторам» у любого пользователя.
-  const tokens = await generateTokens(user.id, user.email!, user.username || undefined, user.role);
+  // Тик. 1798490803: контекст сессии — устройство и IP для экрана «Мои устройства».
+  const tokens = await generateTokens(
+    user.id,
+    user.email!,
+    user.username || undefined,
+    user.role,
+    undefined,
+    { deviceId: createdDeviceId, ip: input.deviceInfo?.lastIp }
+  );
 
   return {
     user: {
@@ -546,7 +621,15 @@ export const verify2FA = async (input: Verify2FAInput) => {
   // Тик. 1797932025: роль в JWT обязательна — adminOnly/superadminOnly и
   // hasAdminPermission читают её из токена. Без role админка получала 403
   // «Доступ разрешён только администраторам» у любого пользователя.
-  const tokens = await generateTokens(user.id, user.email!, user.username || undefined, user.role);
+  // Тик. 1798490803: контекст сессии — устройство и IP для экрана «Мои устройства».
+  const tokens = await generateTokens(
+    user.id,
+    user.email!,
+    user.username || undefined,
+    user.role,
+    undefined,
+    { deviceId: createdDeviceId, ip: input.deviceInfo?.lastIp }
+  );
 
   return {
     user: {
@@ -645,6 +728,22 @@ export const refreshTokens = async (refreshToken: string) => {
       if (jti && redis) {
         await redis.setex(`revoked-jti:${jti}`, ttl, '1');
       }
+      throw new Error('Refresh токен отозван');
+    }
+  }
+
+  // 2а. Тик. 1798490803: отзыв ОДНОЙ сессии («Мои устройства» → «Выйти»).
+  // Метка по familyId гасит refresh этой выдачи; проверка флага revoked в БД
+  // нужна для случая, когда метка в Redis протухла/потерялась, а токен ещё жив.
+  const currentFamilyId = decoded.familyId as string | undefined;
+  if (currentFamilyId && (await isFamilyRevoked(currentFamilyId))) {
+    throw new Error('Refresh токен отозван');
+  }
+  if (jti) {
+    const stored = await prisma.refreshToken
+      .findUnique({ where: { jti }, select: { revoked: true } })
+      .catch(() => null);
+    if (stored?.revoked) {
       throw new Error('Refresh токен отозван');
     }
   }
@@ -1366,8 +1465,9 @@ export const oauthLogin = async (input: OAuthLoginInput) => {
     await syncOAuthAvatar(user.id, input.avatarUrl);
   }
 
+  let oauthDeviceId: string | undefined;
   if (input.deviceInfo) {
-    await prisma.device.create({
+    const device = await prisma.device.create({
       data: {
         userId: user.id,
         type: input.deviceInfo.type as any,
@@ -1378,12 +1478,21 @@ export const oauthLogin = async (input: OAuthLoginInput) => {
         createdAt: BigInt(Math.floor(Date.now() / 1000)),
       },
     });
+    oauthDeviceId = device.id;
   }
 
   // Тик. 1797932025: роль в JWT обязательна — adminOnly/superadminOnly и
   // hasAdminPermission читают её из токена. Без role админка получала 403
   // «Доступ разрешён только администраторам» у любого пользователя.
-  const tokens = await generateTokens(user.id, user.email!, user.username || undefined, user.role);
+  // Тик. 1798490803: контекст сессии — устройство и IP для экрана «Мои устройства».
+  const tokens = await generateTokens(
+    user.id,
+    user.email!,
+    user.username || undefined,
+    user.role,
+    undefined,
+    { deviceId: oauthDeviceId, ip: input.deviceInfo?.lastIp }
+  );
 
   // Авто-вступление в новостной канал (идемпотентно, fail-safe)
   joinNewsChannel(user.id);

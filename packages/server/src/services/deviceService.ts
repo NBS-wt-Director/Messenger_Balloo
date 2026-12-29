@@ -1,47 +1,247 @@
 // deviceService.ts — Сервис для управления устройствами и сессиями
-// Заглушка: модель userSession отсутствует в Prisma schema
+//
+// Тик. 1798490803 (вопрос 3а): список устройств и отзыв сессий стали реальными.
+//
+// Источники данных:
+//   - devices  (модель Device)   — «железо»: тип, имя, платформа, IP, активность;
+//   - sessions (модель Session)  — активные выдачи токенов: familyId, IP,
+//     User-Agent, срок жизни. Строку пишет authService.generateTokens (единственная
+//     точка выдачи пары токенов), ключ строки — familyId в sessions.sessionToken.
+//
+// Отзыв: access-токен stateless, поэтому единственная рабочая инвалидация —
+// серверная метка по familyId в Redis (sessionRevocation.revokeSessionFamily),
+// которую middleware/auth проверяет на каждом запросе, + флаг revoked у
+// refresh-токенов этой family в БД (переживает потерю метки в Redis).
 
 import { PrismaClient } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { getRedis } from './cacheService';
 import { generateTokens } from './authService';
+import { revokeSessionFamily } from './sessionRevocation';
 
 const prisma = new PrismaClient();
+
+const nowSec = (): number => Math.floor(Date.now() / 1000);
+
+export interface SessionInfo {
+  id: string;
+  // familyId = sessions.sessionToken: по нему токен узнаётся как «эта сессия»
+  familyId: string;
+  isActive: boolean;
+  isCurrent: boolean;
+  expires: number;
+  createdAt: number;
+  updatedAt: number;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}
 
 export interface DeviceInfo {
   id: string;
   name: string;
   type: string;
+  platform?: string | null;
   lastActive: number;
+  createdAt: number;
   isCurrent: boolean;
+  // Есть ли у устройства живая сессия (не истекла и не отозвана)
+  isActive: boolean;
+  ipAddress?: string | null;
+  os?: string | null;
   location?: string;
-  ipAddress?: string;
-  os?: string;
+  sessions: SessionInfo[];
 }
 
-// Получить список устройств (заглушка — возвращает текущее устройство)
-export const getDevices = async (userId: string, currentDeviceId?: string) => {
-  const devices: DeviceInfo[] = [
-    {
-      id: currentDeviceId || 'current',
-      name: 'Текущее устройство',
-      type: 'desktop',
-      lastActive: Math.floor(Date.now() / 1000),
-      isCurrent: true,
-    },
-  ];
+const toSessionInfo = (s: {
+  id: string;
+  sessionToken: string;
+  isActive: boolean;
+  expires: bigint;
+  createdAt: bigint;
+  updatedAt: bigint;
+  ipAddress: string | null;
+  userAgent: string | null;
+}, currentFamilyId?: string): SessionInfo => ({
+  id: s.id,
+  familyId: s.sessionToken,
+  isActive: s.isActive,
+  isCurrent: !!currentFamilyId && s.sessionToken === currentFamilyId,
+  expires: Number(s.expires),
+  createdAt: Number(s.createdAt),
+  updatedAt: Number(s.updatedAt),
+  ipAddress: s.ipAddress,
+  userAgent: s.userAgent,
+});
 
-  return { devices };
+// Получить список устройств пользователя: реальные строки devices + активные
+// сессии из sessions. Сессия без строки устройства (например, регистрация,
+// которая устройства не создаёт) отдаётся отдельной записью с id сессии —
+// иначе вход только что зарегистрированного пользователя выглядел бы как
+// «устройств нет».
+export const getDevices = async (
+  userId: string,
+  ctx?: { familyId?: string }
+): Promise<{ devices: DeviceInfo[]; currentDeviceId: string | null }> => {
+  const now = nowSec();
+  const currentFamilyId = ctx?.familyId;
+
+  const [devices, sessions] = await Promise.all([
+    prisma.device.findMany({
+      where: { userId },
+      orderBy: { lastActive: 'desc' },
+    }),
+    prisma.session.findMany({
+      where: { userId, isActive: true, expires: { gt: BigInt(now) } },
+      orderBy: { updatedAt: 'desc' },
+    }),
+  ]);
+
+  const deviceIds = new Set(devices.map((d) => d.id));
+  const currentSession = currentFamilyId
+    ? sessions.find((s) => s.sessionToken === currentFamilyId)
+    : undefined;
+  const currentDeviceId =
+    currentSession?.deviceId && deviceIds.has(currentSession.deviceId)
+      ? currentSession.deviceId
+      : null;
+
+  const byDevice = new Map<string, SessionInfo[]>();
+  const orphans: SessionInfo[] = [];
+  for (const s of sessions) {
+    const info = toSessionInfo(s, currentFamilyId);
+    if (s.deviceId && deviceIds.has(s.deviceId)) {
+      const list = byDevice.get(s.deviceId) ?? [];
+      list.push(info);
+      byDevice.set(s.deviceId, list);
+    } else {
+      orphans.push(info);
+    }
+  }
+
+  const deviceItems: DeviceInfo[] = devices.map((d) => ({
+    id: d.id,
+    name: d.name || 'Без названия',
+    type: d.type,
+    platform: d.platform,
+    lastActive: Number(d.lastActive),
+    createdAt: Number(d.createdAt),
+    isCurrent: d.id === currentDeviceId,
+    isActive: (byDevice.get(d.id)?.length ?? 0) > 0,
+    ipAddress: d.lastIp,
+    os: d.platform,
+    sessions: byDevice.get(d.id) ?? [],
+  }));
+
+  const sessionItems: DeviceInfo[] = orphans.map((s) => ({
+    id: s.id,
+    name: s.isCurrent ? 'Текущее устройство' : 'Другое устройство',
+    type: 'session',
+    platform: null,
+    lastActive: s.updatedAt,
+    createdAt: s.createdAt,
+    isCurrent: s.isCurrent,
+    isActive: s.isActive,
+    ipAddress: s.ipAddress,
+    os: null,
+    sessions: [s],
+  }));
+
+  // Свежие сначала: текущее устройство — первым, затем по активности
+  const all = [...deviceItems, ...sessionItems].sort((a, b) => {
+    if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+    return b.lastActive - a.lastActive;
+  });
+
+  return { devices: all, currentDeviceId };
 };
 
-// Завершить сессию устройства (заглушка)
-export const endSession = async (sessionId: string, userId: string) => {
-  return { message: 'Сессия завершена' };
+// Завершить сессию. Принимает любой из идентификаторов экрана «Мои устройства»:
+//   - id сессии (sessions.id),
+//   - familyId сессии (sessions.sessionToken),
+//   - id устройства (devices.id) → отзываются все его активные сессии.
+export const endSession = async (
+  sessionId: string,
+  userId: string
+): Promise<{ message: string; revoked: number }> => {
+  if (!sessionId) throw new Error('Сессия не найдена');
+  const now = BigInt(nowSec());
+
+  let session = await prisma.session.findFirst({ where: { id: sessionId, userId } });
+  if (!session) {
+    session = await prisma.session.findFirst({ where: { sessionToken: sessionId, userId } });
+  }
+
+  if (session) {
+    await revokeSessionFamily(session.sessionToken);
+    await prisma.refreshToken.updateMany({
+      where: { familyId: session.sessionToken, revoked: false },
+      data: { revoked: true },
+    });
+    await prisma.session.update({
+      where: { id: session.id },
+      data: { isActive: false, updatedAt: now },
+    });
+    return { message: 'Сессия завершена', revoked: 1 };
+  }
+
+  // Идентификатор может оказаться устройством — тогда гасим все его сессии
+  const device = await prisma.device.findFirst({ where: { id: sessionId, userId } });
+  if (!device) throw new Error('Сессия не найдена');
+
+  const deviceSessions = await prisma.session.findMany({
+    where: { userId, deviceId: device.id },
+    select: { sessionToken: true },
+  });
+  for (const s of deviceSessions) {
+    await revokeSessionFamily(s.sessionToken);
+    await prisma.refreshToken.updateMany({
+      where: { familyId: s.sessionToken, revoked: false },
+      data: { revoked: true },
+    });
+  }
+  await prisma.session.updateMany({
+    where: { userId, deviceId: device.id },
+    data: { isActive: false, updatedAt: now },
+  });
+  await prisma.device.delete({ where: { id: device.id } });
+
+  return { message: 'Устройство отключено', revoked: deviceSessions.length };
 };
 
-// Завершить все сессии кроме текущей (заглушка)
-export const endAllSessions = async (userId: string, currentDeviceId?: string) => {
-  return { message: 'Все остальные сессии завершены' };
+// Завершить все сессии кроме текущей. Текущая определяется по familyId из
+// access-токена; если токен выдан до тикета 1798490803 (familyId в payload нет)
+// — ничего не отзываем: лучше не тронуть живую сессию пользователя, чем
+// выбросить его из аккаунта собственным запросом.
+export const endAllSessions = async (
+  userId: string,
+  currentFamilyId?: string
+): Promise<{ message: string; revoked: number }> => {
+  if (!currentFamilyId) {
+    return { message: 'Текущая сессия не определена, сессии не завершены', revoked: 0 };
+  }
+
+  const now = BigInt(nowSec());
+  const others = await prisma.session.findMany({
+    where: { userId, isActive: true, sessionToken: { not: currentFamilyId } },
+    select: { sessionToken: true },
+  });
+
+  for (const s of others) {
+    await revokeSessionFamily(s.sessionToken);
+    await prisma.refreshToken.updateMany({
+      where: { familyId: s.sessionToken, revoked: false },
+      data: { revoked: true },
+    });
+  }
+
+  if (others.length > 0) {
+    await prisma.session.updateMany({
+      where: { userId, sessionToken: { not: currentFamilyId } },
+      data: { isActive: false, updatedAt: now },
+    });
+  }
+
+  return { message: 'Все остальные сессии завершены', revoked: others.length };
 };
 
 // Переименовать устройство (PATCH /api/devices/:id)
@@ -173,7 +373,16 @@ export const confirmPair = async (
     },
   });
 
-  const tokens = await generateTokens(user.id, user.email, user.username || undefined, user.role);
+  const tokens = await generateTokens(
+    user.id,
+    user.email,
+    user.username || undefined,
+    user.role,
+    undefined,
+    // Тик. 1798490803: сессия привязывается к созданному устройству —
+    // экран «Мои устройства» показывает её в карточке этого устройства
+    { deviceId: deviceRow.id, ip: device.ip }
+  );
 
   const confirmed: PairRecord = {
     status: 'confirmed',
