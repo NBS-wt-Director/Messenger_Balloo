@@ -38,6 +38,10 @@ WS-событие `message.deleted`.
   юридической оценки (152-ФЗ, ст. 21) — **до этапа 2** (вопрос 26).
   Уведомление — `PrivacyScreen` п.6.1; тикет юроценки —
   `tickets/active/1798401133-yur-ocenka-152fz-deleted-messages.md`.
+  ✅ 29.12.2026 (тик. `1798490805`, вопрос 16а): первое из двух условий решения
+  25 выполнено — уведомление о хранении удалённых добавлено также в
+  `RulesScreen` п.7.3 (Privacy не тронута). Второе условие — юроценка 152-ФЗ
+  (тик. `1798401133`, до этапа 2).
 - [x] 7. Тесты: server jest (soft-delete, WS `message.deleted`, права) → 0 failed;
   `pnpm --filter @balloo/server exec tsc --noEmit`; `pnpm --filter @balloo/web exec tsc --noEmit`.
 - [ ] 8. Коммиты: `feat(messages): soft-delete вместо физического удаления (вопросы 23–25)`.
