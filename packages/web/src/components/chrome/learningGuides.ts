@@ -1,8 +1,10 @@
+import type { TranslationKey } from '@balloo/shared';
+
 export interface LearningGuide {
   id: string;
   version: number;
-  title: string;
-  hints: { icon: string; text: string }[];
+  titleKey: TranslationKey;
+  hints: { icon: string; textKey: TranslationKey }[];
 }
 
 // Increment a guide's version when the screen gains user-facing capabilities; this triggers a one-time prompt on each device.
@@ -10,10 +12,10 @@ const GUIDES: { pattern: RegExp; guide: LearningGuide }[] = [
   {
     pattern: /^\/(?:polls(?:\/[^/]+)?|chat\/[^/]+\/poll)$/,
     guide: {
-      id: 'polls', version: 1, title: 'Опросы', hints: [
-        { icon: '📊', text: 'На экране опроса прочитайте вопрос и доступные варианты ответа.' },
-        { icon: '☑️', text: 'Выберите один вариант или несколько, если это разрешено настройками опроса, затем подтвердите голос.' },
-        { icon: '👁️', text: 'Результаты и сведения об участниках отображаются в соответствии с настройками опроса.' },
+      id: 'polls', version: 1, titleKey: 'guide.polls.title', hints: [
+        { icon: '📊', textKey: 'guide.polls.hint1' },
+        { icon: '☑️', textKey: 'guide.polls.hint2' },
+        { icon: '👁️', textKey: 'guide.polls.hint3' },
       ],
     },
   },
@@ -22,319 +24,319 @@ const GUIDES: { pattern: RegExp; guide: LearningGuide }[] = [
     guide: {
       id: 'chat',
       version: 2,
-      title: 'Чаты и переписка',
+      titleKey: 'guide.chat.title',
       hints: [
-        { icon: '💬', text: 'Слева выберите существующий чат. Справа откроется переписка и история сообщений.' },
-        { icon: '🔎', text: 'Чтобы найти чат или сообщение, откройте «Поиск» в боковом меню и введите имя или ключевые слова.' },
-        { icon: '✍️', text: 'Введите текст в поле внизу и нажмите Enter или кнопку отправки. Кнопка скрепки рядом добавляет доступные вложения.' },
-        { icon: '↩️', text: 'Используйте меню сообщения, чтобы ответить, отредактировать или выполнить другие доступные действия. Набор действий зависит от сообщения и ваших прав.' },
+        { icon: '💬', textKey: 'guide.chat.hint1' },
+        { icon: '🔎', textKey: 'guide.chat.hint2' },
+        { icon: '✍️', textKey: 'guide.chat.hint3' },
+        { icon: '↩️', textKey: 'guide.chat.hint4' },
       ],
     },
   },
   {
     pattern: /^\/group\/[^/]+\/voice$/,
     guide: {
-      id: 'voice-channels', version: 1, title: 'Голосовой канал группы', hints: [
-        { icon: '🔊', text: 'Список показывает участников и состояние их микрофонов; счётчик показывает число участников канала.' },
-        { icon: '🎤', text: 'Кнопка микрофона меняет своё состояние. Если экран сообщает, что аудиопоток ещё недоступен, учитывайте это: вход в канал сам по себе не подтверждает, что звук передаётся.' },
-        { icon: '🚪', text: 'Кнопка «Отключиться от канала» завершает ваше участие; если вы ещё не вошли, нажмите «Войти в канал».' },
-        { icon: '🛠️', text: 'Кнопки управления участниками (микрофон, трибуна, исключение) доступны только уполномоченным ролям.' }
+      id: 'voice-channels', version: 1, titleKey: 'guide.voice-channels.title', hints: [
+        { icon: '🔊', textKey: 'guide.voice-channels.hint1' },
+        { icon: '🎤', textKey: 'guide.voice-channels.hint2' },
+        { icon: '🚪', textKey: 'guide.voice-channels.hint3' },
+        { icon: '🛠️', textKey: 'guide.voice-channels.hint4' }
       ],
     },
   },
   {
     pattern: /^\/(?:group|channel)(?:\/.*)?$/,
     guide: {
-      id: 'groups-channels', version: 1, title: 'Группы и каналы', hints: [
-        { icon: '👥', text: 'В группе участники общаются; в канале публикации зависят от прав и настроек канала.' },
-        { icon: '⚙️', text: 'В настройках доступны только те действия, которые разрешены вашей ролью.' },
-        { icon: '🔗', text: 'Чтобы пригласить человека, используйте кнопку приглашения или ссылку в настройках, если она доступна.' },
+      id: 'groups-channels', version: 1, titleKey: 'guide.groups-channels.title', hints: [
+        { icon: '👥', textKey: 'guide.groups-channels.hint1' },
+        { icon: '⚙️', textKey: 'guide.groups-channels.hint2' },
+        { icon: '🔗', textKey: 'guide.groups-channels.hint3' },
       ],
     },
   },
   {
     pattern: /^\/(?:contacts|contact-groups)(?:\/.*)?$/,
     guide: {
-      id: 'contacts', version: 1, title: 'Контакты', hints: [
-        { icon: '👥', text: 'Здесь собраны ваши контакты и доступные действия для работы с ними.' },
-        { icon: '🔍', text: 'Используйте поиск и фильтры на экране, чтобы быстрее найти нужного человека.' },
-        { icon: '💬', text: 'Откройте карточку контакта, чтобы посмотреть доступную информацию и перейти к переписке.' },
+      id: 'contacts', version: 1, titleKey: 'guide.contacts.title', hints: [
+        { icon: '👥', textKey: 'guide.contacts.hint1' },
+        { icon: '🔍', textKey: 'guide.contacts.hint2' },
+        { icon: '💬', textKey: 'guide.contacts.hint3' },
       ],
     },
   },
   {
     pattern: /^\/(?:search|archive)$/,
     guide: {
-      id: 'search-archive', version: 1, title: 'Поиск и архив', hints: [
-        { icon: '🔎', text: 'В поиске введите имя, фразу или другой доступный критерий, чтобы найти нужный результат.' },
-        { icon: '🗂️', text: 'Архив помогает открыть переписки, убранные из основного списка.' },
-        { icon: '↩️', text: 'Откройте найденный чат или элемент, чтобы перейти к подробностям.' },
+      id: 'search-archive', version: 1, titleKey: 'guide.search-archive.title', hints: [
+        { icon: '🔎', textKey: 'guide.search-archive.hint1' },
+        { icon: '🗂️', textKey: 'guide.search-archive.hint2' },
+        { icon: '↩️', textKey: 'guide.search-archive.hint3' },
       ],
     },
   },
   {
     pattern: /^\/(?:chats\/[^/]+\/attachments)$/,
     guide: {
-      id: 'chat-attachments', version: 1, title: 'Вложения чата', hints: [
-        { icon: '📎', text: 'Здесь собраны файлы, которыми делились в выбранном чате.' },
-        { icon: '🔍', text: 'Просмотрите список и откройте нужный материал, если он ещё доступен.' },
-        { icon: '↩️', text: 'Вернитесь в чат, чтобы продолжить переписку или добавить новое вложение.' },
+      id: 'chat-attachments', version: 1, titleKey: 'guide.chat-attachments.title', hints: [
+        { icon: '📎', textKey: 'guide.chat-attachments.hint1' },
+        { icon: '🔍', textKey: 'guide.chat-attachments.hint2' },
+        { icon: '↩️', textKey: 'guide.chat-attachments.hint3' },
       ],
     },
   },
   {
     pattern: /^\/messages\/[^/]+\/edit$/,
     guide: {
-      id: 'message-edit', version: 1, title: 'Изменение сообщения', hints: [
-        { icon: '✏️', text: 'Измените текст в поле редактирования и проверьте его перед сохранением.' },
-        { icon: '💾', text: 'Нажмите кнопку сохранения, чтобы применить изменения, или отмените действие, чтобы оставить прежний текст.' },
+      id: 'message-edit', version: 1, titleKey: 'guide.message-edit.title', hints: [
+        { icon: '✏️', textKey: 'guide.message-edit.hint1' },
+        { icon: '💾', textKey: 'guide.message-edit.hint2' },
       ],
     },
   },
   {
     pattern: /^\/messages\/[^/]+\/report$/,
     guide: {
-      id: 'message-report', version: 1, title: 'Жалоба на сообщение', hints: [
-        { icon: '🚩', text: 'Выберите причину, которая лучше всего описывает проблему с сообщением.' },
-        { icon: '📨', text: 'Проверьте выбранную причину и отправьте жалобу. Не включайте в пояснение пароли и коды входа.' },
+      id: 'message-report', version: 1, titleKey: 'guide.message-report.title', hints: [
+        { icon: '🚩', textKey: 'guide.message-report.hint1' },
+        { icon: '📨', textKey: 'guide.message-report.hint2' },
       ],
     },
   },
   {
     pattern: /^\/stories(?:\/.*)?$/,
     guide: {
-      id: 'stories', version: 1, title: 'Истории', hints: [
-        { icon: '◉', text: 'В ленте можно открыть опубликованную историю и переходить между её кадрами.' },
-        { icon: '➕', text: 'Если доступна кнопка создания, нажмите её, выберите фото или видео и проверьте настройки публикации.' },
-        { icon: '💡', text: 'Действия и видимость истории зависят от того, просматриваете вы её или создаёте.' },
+      id: 'stories', version: 1, titleKey: 'guide.stories.title', hints: [
+        { icon: '◉', textKey: 'guide.stories.hint1' },
+        { icon: '➕', textKey: 'guide.stories.hint2' },
+        { icon: '💡', textKey: 'guide.stories.hint3' },
       ],
     },
   },
   {
     pattern: /^\/story-view$/,
     guide: {
-      id: 'story-view', version: 1, title: 'Просмотр истории', hints: [
-        { icon: '◉', text: 'Сверху показаны прогресс по кадрам и счётчик «кадр N из M»; фото-кадры сменяются автоматически.' },
-        { icon: '◀️', text: 'Нажмите на левую часть кадра или клавишу ←, чтобы вернуться назад; правая часть и → ведут к следующему кадру.' },
-        { icon: '🔗', text: 'Если кадр содержит ссылку, откройте её кнопкой внизу кадра.' },
-        { icon: '✕', text: 'Кнопка ✕ или клавиша Esc закрывают окно просмотра; внизу показано число просмотров истории.' },
+      id: 'story-view', version: 1, titleKey: 'guide.story-view.title', hints: [
+        { icon: '◉', textKey: 'guide.story-view.hint1' },
+        { icon: '◀️', textKey: 'guide.story-view.hint2' },
+        { icon: '🔗', textKey: 'guide.story-view.hint3' },
+        { icon: '✕', textKey: 'guide.story-view.hint4' },
       ],
     },
   },
   {
     pattern: /^\/calls$/,
     guide: {
-      id: 'call-history', version: 1, title: 'История звонков', hints: [
-        { icon: '📞', text: 'В списке отображаются предыдущие звонки и их статус.' },
-        { icon: '🎧', text: 'Кнопки аудио и видео помогают отфильтровать историю по типу звонка.' },
-        { icon: '➕', text: 'Чтобы начать звонок, используйте кнопку нового звонка; для группового выберите группу, если у вас есть такая возможность.' },
-        { icon: '⚙️', text: 'Перед вызовом можно проверить устройства через действие проверки оборудования.' },
+      id: 'call-history', version: 1, titleKey: 'guide.call-history.title', hints: [
+        { icon: '📞', textKey: 'guide.call-history.hint1' },
+        { icon: '🎧', textKey: 'guide.call-history.hint2' },
+        { icon: '➕', textKey: 'guide.call-history.hint3' },
+        { icon: '⚙️', textKey: 'guide.call-history.hint4' },
       ],
     },
   },
   {
     pattern: /^\/active-call$/,
     guide: {
-      id: 'active-call', version: 1, title: 'Личный звонок', hints: [
-        { icon: '🎤', text: 'Кнопка микрофона включает или выключает передачу вашего голоса.' },
-        { icon: '📹', text: 'Кнопка камеры управляет видео. Браузер может запросить разрешение на её использование.' },
-        { icon: '🖥️', text: 'Для демонстрации выберите кнопку экрана, затем источник, который хотите показать.' },
-        { icon: '☎️', text: 'Красная кнопка завершает ваш звонок.' },
+      id: 'active-call', version: 1, titleKey: 'guide.active-call.title', hints: [
+        { icon: '🎤', textKey: 'guide.active-call.hint1' },
+        { icon: '📹', textKey: 'guide.active-call.hint2' },
+        { icon: '🖥️', textKey: 'guide.active-call.hint3' },
+        { icon: '☎️', textKey: 'guide.active-call.hint4' },
       ],
     },
   },
   {
     pattern: /^\/group-call$/,
     guide: {
-      id: 'group-call', version: 1, title: 'Групповой звонок', hints: [
-        { icon: '🎤', text: 'Кнопка микрофона включает или выключает передачу вашего голоса.' },
-        { icon: '📹', text: 'Кнопка камеры управляет видео. Браузер может запросить разрешение на её использование.' },
-        { icon: '🖥️', text: 'Демонстрация экрана доступна через кнопку экрана; выберите окно или экран в системном запросе браузера.' },
-        { icon: '🚪', text: 'Кнопка выхода прекращает ваше участие. Действие завершения звонка может зависеть от вашей роли.' },
+      id: 'group-call', version: 1, titleKey: 'guide.group-call.title', hints: [
+        { icon: '🎤', textKey: 'guide.active-call.hint1' },
+        { icon: '📹', textKey: 'guide.active-call.hint2' },
+        { icon: '🖥️', textKey: 'guide.group-call.hint3' },
+        { icon: '🚪', textKey: 'guide.group-call.hint4' },
       ],
     },
   },
   {
     pattern: /^\/settings\/privacy$/,
     guide: {
-      id: 'privacy-settings', version: 1, title: 'Приватность и безопасность', hints: [
-        { icon: '🔒', text: 'Переключайтесь между вкладками приватности и безопасности, чтобы просмотреть доступные параметры.' },
-        { icon: '🛡️', text: 'Открыть настройку двухфакторной проверки можно через действие управления 2FA.' },
-        { icon: 'ℹ️', text: 'Не считайте изменение сохранённым, пока экран явно не подтвердил сохранение.' },
+      id: 'privacy-settings', version: 1, titleKey: 'guide.privacy-settings.title', hints: [
+        { icon: '🔒', textKey: 'guide.privacy-settings.hint1' },
+        { icon: '🛡️', textKey: 'guide.privacy-settings.hint2' },
+        { icon: 'ℹ️', textKey: 'guide.privacy-settings.hint3' },
       ],
     },
   },
   {
     pattern: /^\/settings\/blocked$/,
     guide: {
-      id: 'blocked-users', version: 1, title: 'Заблокированные пользователи', hints: [
-        { icon: '🔎', text: 'Поле поиска помогает отфильтровать уже заблокированных пользователей.' },
-        { icon: '➕', text: 'Нажмите «Заблокировать», найдите человека и подтвердите действие.' },
-        { icon: '↩️', text: 'Чтобы снять блокировку, выберите «Разблокировать» и подтвердите запрос.' },
+      id: 'blocked-users', version: 1, titleKey: 'guide.blocked-users.title', hints: [
+        { icon: '🔎', textKey: 'guide.blocked-users.hint1' },
+        { icon: '➕', textKey: 'guide.blocked-users.hint2' },
+        { icon: '↩️', textKey: 'guide.blocked-users.hint3' },
       ],
     },
   },
   {
     pattern: /^\/settings(?:\/.*)?$/,
     guide: {
-      id: 'settings', version: 1, title: 'Настройки', hints: [
-        { icon: '⚙️', text: 'Разделы настроек сгруппированы по темам. Выберите нужный пункт, чтобы открыть его параметры.' },
-        { icon: '🔐', text: 'Настройки приватности определяют, какие сведения и действия доступны другим людям.' },
-        { icon: '🔔', text: 'В настройках уведомлений можно управлять тем, о чём и как Balloo сообщает вам.' },
-        { icon: '✅', text: 'После изменения проверьте сообщение или состояние сохранения на экране.' },
+      id: 'settings', version: 1, titleKey: 'guide.settings.title', hints: [
+        { icon: '⚙️', textKey: 'guide.settings.hint1' },
+        { icon: '🔐', textKey: 'guide.settings.hint2' },
+        { icon: '🔔', textKey: 'guide.settings.hint3' },
+        { icon: '✅', textKey: 'guide.settings.hint4' },
       ],
     },
   },
   {
     pattern: /^\/profile\/[^/]+$/,
     guide: {
-      id: 'public-profile', version: 1, title: 'Профиль пользователя', hints: [
-        { icon: '👤', text: 'На странице показана информация, которую пользователь сделал доступной для просмотра.' },
-        { icon: '💬', text: 'Чтобы начать переписку, используйте кнопку сообщения, если она доступна.' },
-        { icon: '🛡️', text: 'Действия вроде добавления в контакты или блокировки доступны в меню, если они разрешены.' },
+      id: 'public-profile', version: 1, titleKey: 'guide.public-profile.title', hints: [
+        { icon: '👤', textKey: 'guide.public-profile.hint1' },
+        { icon: '💬', textKey: 'guide.public-profile.hint2' },
+        { icon: '🛡️', textKey: 'guide.public-profile.hint3' },
       ],
     },
   },
   {
     pattern: /^\/(?:profile|accounts|my-devices)(?:\/.*)?$/,
     guide: {
-      id: 'profile', version: 1, title: 'Профиль и устройства', hints: [
-        { icon: '👤', text: 'В профиле находится ваша публичная информация и доступные действия аккаунта.' },
-        { icon: '🖼️', text: 'Нажмите на элемент профиля, который хотите изменить; интерфейс покажет доступные варианты.' },
-        { icon: '📱', text: 'В разделе устройств просмотрите активные сеансы и завершите те, которыми больше не пользуетесь.' },
+      id: 'profile', version: 1, titleKey: 'guide.profile.title', hints: [
+        { icon: '👤', textKey: 'guide.profile.hint1' },
+        { icon: '🖼️', textKey: 'guide.profile.hint2' },
+        { icon: '📱', textKey: 'guide.profile.hint3' },
       ],
     },
   },
   {
     pattern: /^\/invites(?:\/.*)?$/,
     guide: {
-      id: 'invites', version: 1, title: 'Приглашения', hints: [
-        { icon: '🔗', text: 'Создайте приглашение, выбрав доступные параметры на экране.' },
-        { icon: '📋', text: 'После создания скопируйте или отправьте ссылку человеку, которого хотите пригласить.' },
-        { icon: '⏳', text: 'Перед отправкой проверьте срок действия и другие ограничения, если они настроены.' },
+      id: 'invites', version: 1, titleKey: 'guide.invites.title', hints: [
+        { icon: '🔗', textKey: 'guide.invites.hint1' },
+        { icon: '📋', textKey: 'guide.invites.hint2' },
+        { icon: '⏳', textKey: 'guide.invites.hint3' },
       ],
     },
   },
   {
     pattern: /^\/join\/[^/]+$/,
     guide: {
-      id: 'join-invite', version: 1, title: 'Приглашение в Balloo', hints: [
-        { icon: '👤', text: 'Проверьте, кто вас приглашает, и в какие группы или каналы предстоит вступить.' },
-        { icon: '✉️', text: 'Текст приглашения показан в карточке; иногда пригласивший также добавляет вас в свои контакты.' },
-        { icon: '✅', text: 'Кнопка «Присоединиться» вводит вас в группы. Если требуется одобрение администратора, экран сообщит, что заявка отправлена.' },
-        { icon: '📝', text: 'Если вы ещё не зарегистрированы, кнопка переведёт на регистрацию, и приглашение будет засчитано. У недействительного приглашения вместо кнопки показана причина.' },
+      id: 'join-invite', version: 1, titleKey: 'guide.join-invite.title', hints: [
+        { icon: '👤', textKey: 'guide.join-invite.hint1' },
+        { icon: '✉️', textKey: 'guide.join-invite.hint2' },
+        { icon: '✅', textKey: 'guide.join-invite.hint3' },
+        { icon: '📝', textKey: 'guide.join-invite.hint4' },
       ],
     },
   },
   {
     pattern: /^\/donat$/,
     guide: {
-      id: 'donat', version: 1, title: 'Поддержите нас', hints: [
-        { icon: '📱', text: 'Откройте приложение банка, выберите «Сканировать QR» и наведите камеру на QR-код СБП на экране.' },
-        { icon: '📞', text: 'Можно перевести по номеру: банк, номер и имя получателя указаны на карточке.' },
-        { icon: 'ℹ️', text: 'Автоматические платежи (ЮKassa) пока не подключены — донаты принимаются вручную по QR-коду и переводу на номер.' },
+      id: 'donat', version: 1, titleKey: 'guide.donat.title', hints: [
+        { icon: '📱', textKey: 'guide.donat.hint1' },
+        { icon: '📞', textKey: 'guide.donat.hint2' },
+        { icon: 'ℹ️', textKey: 'guide.donat.hint3' },
       ],
     },
   },
   {
     pattern: /^\/my-donates$/,
     guide: {
-      id: 'my-donates', version: 1, title: 'Мои донаты', hints: [
-        { icon: '📊', text: 'Сводка сверху показывает, сколько всего пожертвовано, число пожертвований и активных подписок.' },
-        { icon: '🔁', text: 'В списке активных подписок видно сумму в месяц и дату следующего списания.' },
-        { icon: '🧾', text: 'История пожертвований показывает сумму, дату и статус каждого платежа.' },
-        { icon: '💝', text: 'Кнопка «Сделать пожертвование» открывает страницу пожертвований.' },
+      id: 'my-donates', version: 1, titleKey: 'guide.my-donates.title', hints: [
+        { icon: '📊', textKey: 'guide.my-donates.hint1' },
+        { icon: '🔁', textKey: 'guide.my-donates.hint2' },
+        { icon: '🧾', textKey: 'guide.my-donates.hint3' },
+        { icon: '💝', textKey: 'guide.my-donates.hint4' },
       ],
     },
   },
   {
     pattern: /^\/balance$/,
     guide: {
-      id: 'balance', version: 1, title: 'Баланс', hints: [
-        { icon: '💰', text: 'Здесь показан ваш текущий баланс баллов; баллы начисляются при регистрации.' },
-        { icon: 'ℹ️', text: 'Платных услуг в Balloo нет — пополнять баланс не нужно.' },
-        { icon: '❤️', text: 'Кнопка поддержки проекта открывает страницу пожертвований.' },
+      id: 'balance', version: 1, titleKey: 'guide.balance.title', hints: [
+        { icon: '💰', textKey: 'guide.balance.hint1' },
+        { icon: 'ℹ️', textKey: 'guide.balance.hint2' },
+        { icon: '❤️', textKey: 'guide.balance.hint3' },
       ],
     },
   },
   {
     pattern: /^\/bots$/,
     guide: {
-      id: 'bots', version: 1, title: 'Боты', hints: [
-        { icon: '➕', text: 'Чтобы создать бота, укажите имя, при желании описание и Webhook URL, затем нажмите «Создать бота».' },
-        { icon: '🔑', text: 'Токен показывается сразу после создания — скопируйте его кнопкой «Копировать токен». В списке ботов токен скрыт.' },
-        { icon: '📚', text: 'В разделе «API документация» есть пример отправки сообщения и ссылка на полную документацию Bot API.' },
+      id: 'bots', version: 1, titleKey: 'guide.bots.title', hints: [
+        { icon: '➕', textKey: 'guide.bots.hint1' },
+        { icon: '🔑', textKey: 'guide.bots.hint2' },
+        { icon: '📚', textKey: 'guide.bots.hint3' },
       ],
     },
   },
   {
     pattern: /^\/login$/,
     guide: {
-      id: 'login', version: 1, title: 'Вход в Balloo', hints: [
-        { icon: '✉️', text: 'Введите адрес электронной почты и пароль, связанные с аккаунтом, затем нажмите «Войти».' },
-        { icon: '🔑', text: 'Если пароль не подходит или вы его забыли, откройте ссылку восстановления пароля под полем.' },
-        { icon: '📱', text: 'Для входа через уже авторизованное устройство выберите кнопку входа по QR-коду.' },
-        { icon: '📘', text: 'Подробные шаги по регистрации и работе в мессенджере есть в полной инструкции пользователя.' },
+      id: 'login', version: 1, titleKey: 'guide.login.title', hints: [
+        { icon: '✉️', textKey: 'guide.login.hint1' },
+        { icon: '🔑', textKey: 'guide.login.hint2' },
+        { icon: '📱', textKey: 'guide.login.hint3' },
+        { icon: '📘', textKey: 'guide.login.hint4' },
       ],
     },
   },
   {
     pattern: /^\/reset-password$/,
     guide: {
-      id: 'password-reset', version: 1, title: 'Восстановление пароля', hints: [
-        { icon: '✉️', text: 'Укажите email аккаунта и пройдите проверку, которую показывает экран.' },
-        { icon: '📨', text: 'Откройте письмо от Balloo и перейдите по ссылке сброса пароля. Если письмо не пришло, проверьте папку со спамом.' },
-        { icon: '🔑', text: 'Задайте новый пароль и повторите его без ошибок. Не пересылайте ссылку сброса другим людям.' },
+      id: 'password-reset', version: 1, titleKey: 'guide.password-reset.title', hints: [
+        { icon: '✉️', textKey: 'guide.password-reset.hint1' },
+        { icon: '📨', textKey: 'guide.password-reset.hint2' },
+        { icon: '🔑', textKey: 'guide.password-reset.hint3' },
       ],
     },
   },
   {
     pattern: /^\/two-factor$/,
     guide: {
-      id: 'two-factor', version: 1, title: 'Дополнительная проверка входа', hints: [
-        { icon: '📨', text: 'На экране входа получите код предложенным способом и введите его полностью.' },
-        { icon: '⏱️', text: 'Если код не пришёл, проверьте подсказку о канале доставки и дождитесь возможности отправить его повторно.' },
-        { icon: '🔐', text: 'При настройке дополнительной защиты сохраните резервные коды отдельно и не передавайте их другим людям.' },
+      id: 'two-factor', version: 1, titleKey: 'guide.two-factor.title', hints: [
+        { icon: '📨', textKey: 'guide.two-factor.hint1' },
+        { icon: '⏱️', textKey: 'guide.two-factor.hint2' },
+        { icon: '🔐', textKey: 'guide.two-factor.hint3' },
       ],
     },
   },
   {
     pattern: /^\/(?:add-device|pair-scan)$/,
     guide: {
-      id: 'device-pairing', version: 1, title: 'Вход с другого устройства', hints: [
-        { icon: '📱', text: 'На экране устройства, которое нужно подключить, откройте показанный QR-код.' },
-        { icon: '🔓', text: 'На уже авторизованном устройстве подтвердите вход только если это ваш новый сеанс.' },
-        { icon: '⌛', text: 'QR-код действует ограниченное время. Если он устарел, обновите его и отсканируйте новый.' },
+      id: 'device-pairing', version: 1, titleKey: 'guide.device-pairing.title', hints: [
+        { icon: '📱', textKey: 'guide.device-pairing.hint1' },
+        { icon: '🔓', textKey: 'guide.device-pairing.hint2' },
+        { icon: '⌛', textKey: 'guide.device-pairing.hint3' },
       ],
     },
   },
   {
     pattern: /^\/support$/,
     guide: {
-      id: 'support', version: 1, title: 'Поддержка', hints: [
-        { icon: '❔', text: 'Выберите тему или вопрос, который ближе всего к вашей ситуации.' },
-        { icon: '📝', text: 'В обращении опишите, на каком экране и после какого действия возникла проблема.' },
-        { icon: '🔒', text: 'Не отправляйте пароль, коды подтверждения и ссылки авторизации.' },
+      id: 'support', version: 1, titleKey: 'guide.support.title', hints: [
+        { icon: '❔', textKey: 'guide.support.hint1' },
+        { icon: '📝', textKey: 'guide.support.hint2' },
+        { icon: '🔒', textKey: 'guide.support.hint3' },
       ],
     },
   },
   {
     pattern: /^\/onboarding$/,
     guide: {
-      id: 'onboarding', version: 1, title: 'Первое знакомство', hints: [
-        { icon: '👋', text: 'Прочитайте короткие вводные шаги и переходите дальше кнопкой «Далее».' },
-        { icon: '●', text: 'Точки прогресса показывают ваше положение и позволяют перейти к доступному шагу.' },
-        { icon: '⏭️', text: 'Онбординг можно пропустить. После входа подробное обучение по экрану доступно повторно по нажатию на заголовок.' },
+      id: 'onboarding', version: 1, titleKey: 'guide.onboarding.title', hints: [
+        { icon: '👋', textKey: 'guide.onboarding.hint1' },
+        { icon: '●', textKey: 'guide.onboarding.hint2' },
+        { icon: '⏭️', textKey: 'guide.onboarding.hint3' },
       ],
     },
   },
   {
     pattern: /^\/register$/,
     guide: {
-      id: 'register', version: 1, title: 'Регистрация', hints: [
-        { icon: '📝', text: 'Заполните поля формы и используйте надёжный пароль, который не применяете на других сайтах.' },
-        { icon: '📨', text: 'Если Balloo просит подтвердить почту или телефон, следуйте подсказкам на экране.' },
-        { icon: '📘', text: 'После регистрации можно вернуться к инструкции пользователя по ссылке на экране входа.' },
+      id: 'register', version: 1, titleKey: 'guide.register.title', hints: [
+        { icon: '📝', textKey: 'guide.register.hint1' },
+        { icon: '📨', textKey: 'guide.register.hint2' },
+        { icon: '📘', textKey: 'guide.register.hint3' },
       ],
     },
   },
@@ -343,11 +345,11 @@ const GUIDES: { pattern: RegExp; guide: LearningGuide }[] = [
 const DEFAULT_GUIDE: LearningGuide = {
   id: 'general',
   version: 1,
-  title: 'Навигация по Balloo',
+  titleKey: 'guide.general.title',
   hints: [
-    { icon: '🧭', text: 'Откройте меню разделов, чтобы перейти к чатам и другим доступным частям мессенджера.' },
-    { icon: '👤', text: 'Меню профиля находится справа в шапке; там собраны личные настройки и действия аккаунта.' },
-    { icon: '❔', text: 'Нажмите на заголовок в верхней части экрана, чтобы снова открыть обучение для этого раздела.' },
+    { icon: '🧭', textKey: 'guide.general.hint1' },
+    { icon: '👤', textKey: 'guide.general.hint2' },
+    { icon: '❔', textKey: 'guide.general.hint3' },
   ],
 };
 

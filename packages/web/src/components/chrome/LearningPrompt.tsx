@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useI18n } from '@/components/providers/I18nProvider';
 import type { LearningGuide } from './learningGuides';
 import { markGuideSeen, shouldPromptForGuide } from './learningGuides';
 
@@ -9,6 +10,7 @@ interface LearningPromptProps {
 
 export function LearningPrompt({ guide, onStart }: LearningPromptProps) {
   const [visible, setVisible] = useState(false);
+  const { t } = useI18n();
 
   useEffect(() => {
     const dismissedKey = `balloo.learning-prompt.${guide.id}.${guide.version}`;
@@ -33,17 +35,17 @@ export function LearningPrompt({ guide, onStart }: LearningPromptProps) {
   };
 
   return (
-    <aside className="learning-prompt" aria-label="Предложение пройти обучение">
+    <aside className="learning-prompt" aria-label={t('learning.prompt.aria')}>
       <div>
-        <strong>Хотите освоиться?</strong>
-        <p>Коротко покажем, что доступно на экране. Обучение можно открыть снова в любой момент.</p>
+        <strong>{t('learning.prompt.title')}</strong>
+        <p>{t('learning.prompt.body')}</p>
       </div>
       <div className="learning-prompt__actions">
         <button type="button" className="btn btn--primary btn--sm" onClick={onStart}>
-          Показать
+          {t('learning.prompt.start')}
         </button>
         <button type="button" className="btn btn--tertiary btn--sm" onClick={dismiss}>
-          Позже
+          {t('learning.prompt.later')}
         </button>
       </div>
     </aside>

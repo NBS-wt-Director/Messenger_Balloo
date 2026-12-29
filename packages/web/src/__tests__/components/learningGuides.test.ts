@@ -7,9 +7,9 @@ describe('learning guides', () => {
     const settings = getLearningGuide('/settings/privacy');
 
     expect(chat?.id).toBe('chat');
-    expect(chat?.hints.some(({ text }) => text.includes('сообщение'))).toBe(true);
+    expect(chat?.hints.some(({ textKey }) => textKey.startsWith('guide.chat.'))).toBe(true);
     expect(settings?.id).toBe('privacy-settings');
-    expect(settings?.hints.some(({ text }) => text.includes('приватности'))).toBe(true);
+    expect(settings?.hints.some(({ textKey }) => textKey.startsWith('guide.privacy-settings.'))).toBe(true);
   });
 
   it('covers the key user flows with dedicated guides instead of the generic fallback', () => {
