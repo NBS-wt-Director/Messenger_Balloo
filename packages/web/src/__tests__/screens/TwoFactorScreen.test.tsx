@@ -8,11 +8,22 @@ import { MemoryRouter } from 'react-router-dom';
 
 const send2FACode = vi.fn().mockResolvedValue({ channel: 'email', expiresIn: 300, message: '' });
 const verify2FA = vi.fn().mockResolvedValue({ success: true });
+// Тик. 1798490800: setup-сценарий — enable2FA отдаёт qrCodeUrl (otpauth://),
+// включение подтверждается отдельным verify2FAEnable (/2fa/verify-enable).
+const enable2FA = vi.fn().mockResolvedValue({
+  qrCodeUrl:
+    'otpauth://totp/Balloo Messenger:user@test.balloo.ru?secret=AABBCCDDEE&issuer=Balloo Messenger&algorithm=SHA1&digits=6&period=30',
+  secret: 'AABBCCDDEE',
+  backupCodes: ['AAAA-1111', 'BBBB-2222'],
+});
+const verify2FAEnable = vi.fn().mockResolvedValue({ enabled: true });
 
 vi.mock('@/services/api', () => ({
   api: {
     send2FACode: (...args: unknown[]) => send2FACode(...args),
     verify2FA: (...args: unknown[]) => verify2FA(...args),
+    enable2FA: (...args: unknown[]) => enable2FA(...args),
+    verify2FAEnable: (...args: unknown[]) => verify2FAEnable(...args),
   },
 }));
 
@@ -91,5 +102,63 @@ describe('TwoFactorScreen (login, 13-значный код)', () => {
     const resend = await screen.findByTestId('twofa-resend');
     expect(resend).toBeDisabled();
     expect(resend.textContent).toMatch(/Отправить снова \(\d+\)/);
+  });
+});
+
+// Тик. 1798490800: setup-сценарий включения 2FA.
+describe('TwoFactorScreen (setup, включение 2FA)', () => {
+  function renderSetup() {
+    return render(
+      <MemoryRouter initialEntries={['/settings/2fa']}>
+        <TwoFactorScreen mode="setup" />
+      </MemoryRouter>
+    );
+  }
+
+  beforeEach(() => {
+    enable2FA.mockResolvedValue({
+      qrCodeUrl:
+        'otpauth://totp/Balloo Messenger:user@test.balloo.ru?secret=AABBCCDDEE&issuer=Balloo Messenger&algorithm=SHA1&digits=6&period=30',
+      secret: 'AABBCCDDEE',
+      backupCodes: ['AAAA-1111', 'BBBB-2222'],
+    });
+    verify2FAEnable.mockResolvedValue({ enabled: true });
+  });
+
+  it('по «Создать QR-код» рисует настоящий QR (svg из otpauth URL), не canvas-заглушку', async () => {
+    renderSetup();
+    fireEvent.click(screen.getByText('Создать QR-код'));
+    await waitFor(() => expect(enable2FA).toHaveBeenCalledTimes(1));
+    const img = await screen.findByTestId('twofa-qr');
+    // Старая заглушка давала data:image/png с canvas (случайный узор);
+    // настоящий QR — SVG, построенный из otpauth://-URL (viewBox с модулями).
+    const src = img.getAttribute('src') || '';
+    expect(src).toContain('data:image/svg+xml');
+    expect(decodeURIComponent(src)).toContain('<svg');
+    expect(src).not.toContain('image/png');
+  });
+
+  it('показывает секрет для ручного ввода', async () => {
+    renderSetup();
+    fireEvent.click(screen.getByText('Создать QR-код'));
+    expect(await screen.findByText('AABBCCDDEE')).toBeInTheDocument();
+  });
+
+  it('подтверждение кода зовёт verify2FAEnable и показывает backup-коды', async () => {
+    renderSetup();
+    fireEvent.click(screen.getByText('Создать QR-код'));
+    await screen.findByTestId('twofa-qr');
+    fireEvent.click(screen.getByText('Далее →'));
+
+    const input = screen.getByPlaceholderText('000 000');
+    fireEvent.change(input, { target: { value: '123456' } });
+    fireEvent.click(screen.getByText('Подтвердить'));
+
+    await waitFor(() => expect(verify2FAEnable).toHaveBeenCalledWith('123456'));
+    // verify-код для входа (/2fa/verify) в setup-режиме не вызывается.
+    expect(verify2FA).not.toHaveBeenCalled();
+    expect(await screen.findByText(/2FA успешно включена/)).toBeInTheDocument();
+    expect(screen.getByText('AAAA-1111')).toBeInTheDocument();
+    expect(screen.getByText('BBBB-2222')).toBeInTheDocument();
   });
 });

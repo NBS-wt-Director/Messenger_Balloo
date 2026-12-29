@@ -280,8 +280,11 @@ export const api = {
     }),
 
   // 2FA
+  // Тик. 1798490800: сервер (authService.enable2FA) возвращает `qrCodeUrl` —
+  // otpauth://-URL, который клиент кодирует в QR сам (библиотека `qrcode`),
+  // а не поле `qrCode` с картинкой.
   enable2FA: () =>
-    request<{ qrCode: string; secret: string; backupCodes: string[] }>(
+    request<{ qrCodeUrl: string; secret: string; backupCodes: string[] }>(
       '/api/auth/2fa/enable',
       { method: 'POST' }
     ),
@@ -290,6 +293,15 @@ export const api = {
     request<{ success: boolean; backupCodes?: string[] }>('/api/auth/2fa/verify', {
       method: 'POST',
       data: { code, email },
+    }),
+
+  // Подтверждение ВКЛЮЧЕНИЯ 2FA (setup-режим): отдельный эндпоинт
+  // routes/auth.ts `/2fa/verify-enable`; verify-код для входа остаётся
+  // на `/2fa/verify`. Образец вызова — mobile-android/src/services/api.ts.
+  verify2FAEnable: (code: string) =>
+    request<{ enabled: boolean }>('/api/auth/2fa/verify-enable', {
+      method: 'POST',
+      data: { code },
     }),
 
   // Код входа (13 цифр) на доверенное устройство (push) или email —

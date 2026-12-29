@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import QRCodeLib from 'qrcode';
 import { useAuthStore } from '@/store/authStore';
 import { api } from '@/services/api';
 import { CodeInput } from '@/components/auth/CodeInput';
@@ -40,7 +41,10 @@ function TwoFactorScreen({ mode = 'login' }: TwoFactorScreenProps) {
   const [resendIn, setResendIn] = useState(0);
 
   // Setup mode state
-  const [qrCode, setQrCode] = useState<string | null>(null);
+  // Тик. 1798490800: сервер отдаёт otpauth://-URL (`qrCodeUrl`); QR кодируем
+  // на клиенте через `qrcode` (SVG — работает и в jsdom-тестах).
+  const [otpauthUrl, setOtpauthUrl] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -80,39 +84,30 @@ function TwoFactorScreen({ mode = 'login' }: TwoFactorScreenProps) {
     return () => clearTimeout(t);
   }, [resendIn]);
 
-  // Generate QR code placeholder (in real app, use QR library)
-  const generateQRPlaceholder = () => {
-    // In production, this would be a real QR code image
-    // For now, use a data URL with a simple QR-like pattern
-    const canvas = document.createElement('canvas');
-    canvas.width = 200;
-    canvas.height = 200;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, 200, 200);
-      ctx.fillStyle = '#000000';
-
-      // Simple grid pattern to simulate QR
-      const size = 8;
-      for (let x = 0; x < 200; x += size) {
-        for (let y = 0; y < 200; y += size) {
-          if (Math.random() > 0.5) {
-            ctx.fillRect(x, y, size, size);
-          }
-        }
-      }
-
-      // Corner markers
-      ctx.fillRect(10, 10, 50, 50);
-      ctx.fillRect(140, 10, 50, 50);
-      ctx.fillRect(10, 140, 50, 50);
-      ctx.clearRect(18, 18, 34, 34);
-      ctx.clearRect(148, 18, 34, 34);
-      ctx.clearRect(18, 148, 34, 34);
+  // Настоящий QR из otpauth://-URL (тик. 1798490800): раньше на экране была
+  // canvas-заглушка со случайным узором, которую сканеры не читали.
+  // Кодируем SVG через `qrcode` — тот же паттерн, что в screens/auth/AddDeviceScreen.tsx.
+  useEffect(() => {
+    if (!otpauthUrl) {
+      setQrDataUrl(null);
+      return;
     }
-    return canvas.toDataURL();
-  };
+    let cancelled = false;
+    QRCodeLib.toString(otpauthUrl, {
+      type: 'svg',
+      margin: 1,
+      errorCorrectionLevel: 'M',
+    })
+      .then((svg) => {
+        if (!cancelled) setQrDataUrl(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [otpauthUrl]);
 
   // Setup 2FA
   const handleEnable2FA = async () => {
@@ -120,7 +115,7 @@ function TwoFactorScreen({ mode = 'login' }: TwoFactorScreenProps) {
     setError('');
     try {
       const data = await api.enable2FA();
-      setQrCode(data.qrCode || generateQRPlaceholder());
+      setOtpauthUrl(data.qrCodeUrl);
       setSecret(data.secret);
       setBackupCodes(data.backupCodes);
       setStep(2);
@@ -142,17 +137,19 @@ function TwoFactorScreen({ mode = 'login' }: TwoFactorScreenProps) {
     setLoading(true);
     setError('');
     try {
-      const data = await api.verify2FA(code, mode === 'login' ? emailFromState : undefined);
-
       if (mode === 'login') {
-        // After login 2FA verification, go to main chat
+        // Вход: verify-код на /2fa/verify (13-значный код входа).
+        await api.verify2FA(code, emailFromState);
         navigate('/chat', { replace: true });
       } else if (mode === 'setup') {
-        // After setup verification, show backup codes
-        if (data.backupCodes) {
-          setBackupCodes(data.backupCodes);
+        // Тик. 1798490800: включение подтверждается на /2fa/verify-enable
+        // (ранее setup звал /2fa/verify — эндпоинт входа — и включение
+        // физически не завершалось). Backup-коды приходят из /2fa/enable.
+        const res = await api.verify2FAEnable(code);
+        if (res.enabled) {
+          updateUser({ isTwoFAEnabled: true });
+          setStep(4);
         }
-        setStep(4);
       }
     } catch (err: any) {
       setError(err.message || 'Неверный код');
@@ -443,7 +440,7 @@ function TwoFactorScreen({ mode = 'login' }: TwoFactorScreenProps) {
         )}
 
         {/* Step 2: QR Code */}
-        {step === 2 && qrCode && (
+        {step === 2 && otpauthUrl && (
           <div>
             <div className="section-title">Шаг 2. Отсканируйте QR-код</div>
             <div className="card mb-6" style={{ textAlign: 'center' }}>
@@ -456,14 +453,20 @@ function TwoFactorScreen({ mode = 'login' }: TwoFactorScreenProps) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  borderRadius: '8px',
                 }}
               >
-                <img
-                  src={qrCode}
-                  alt="QR Code"
-                  style={{ width: '180px', height: '180px' }}
-                />
+                {qrDataUrl ? (
+                  <img
+                    data-testid="twofa-qr"
+                    src={qrDataUrl}
+                    alt="QR Code"
+                    style={{ width: '180px', height: '180px' }}
+                  />
+                ) : (
+                  <span style={{ color: '#000', fontSize: '12px', padding: '8px' }}>
+                    Не удалось построить QR — введите секрет вручную
+                  </span>
+                )}
               </div>
               {secret && (
                 <>
