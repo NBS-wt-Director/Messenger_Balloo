@@ -23,7 +23,7 @@ export default {
       },
       package: "su.balloo.messenger",
       versionCode: 1,
-      permissions: ["INTERNET"],
+      permissions: ["INTERNET", "android.permission.CAMERA"],
       allowBackup: true
     },
     web: {
@@ -31,6 +31,10 @@ export default {
     },
     plugins: [
       "expo-router",
+      // Тик. 1798490804 (вопрос 1, уточнение владельца): сканирование QR
+      // привязки устройства камерой. Требуется dev-build/EAS (камера —
+      // кастомный нативный модуль, в Expo Go SDK 51 не работает).
+      "expo-camera",
       [
         "expo-build-properties",
         {

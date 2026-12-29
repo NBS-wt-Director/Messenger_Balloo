@@ -46,6 +46,10 @@ export default function ContactsScreen({ navigation }: ContactsScreenProps) {
   const [blockedUsers, setBlockedUsers] = useState<Contact[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Тик. 1798490804 (вопрос 5а): silent-fallback на мок-данные убран —
+  // при сбое сети показываем ошибку с кнопкой «Повторить», при пустом
+  // ответе — пустое состояние (образец: решение по /hiring, тик. 1798401122).
+  const [loadError, setLoadError] = useState<string | null>(null);
   const theme = useUIStore((s) => s.theme);
   const colors = getThemeColors(theme);
 
@@ -53,8 +57,9 @@ export default function ContactsScreen({ navigation }: ContactsScreenProps) {
     try {
       const data = await api.getContacts();
       setContacts(data || []);
+      setLoadError(null);
     } catch (error: any) {
-      // Silent fail — use mock data for demo
+      setLoadError(error?.message || 'Не удалось загрузить контакты');
     } finally {
       setLoading(false);
     }
@@ -64,8 +69,8 @@ export default function ContactsScreen({ navigation }: ContactsScreenProps) {
     try {
       const data = await api.getBlockedUsers();
       setBlockedUsers(data?.blocked ?? []);
-    } catch {
-      // Silent fail
+    } catch (error: any) {
+      setLoadError(error?.message || 'Не удалось загрузить чёрный список');
     }
   }, []);
 
@@ -291,7 +296,28 @@ export default function ContactsScreen({ navigation }: ContactsScreenProps) {
     />
   );
 
+  // Состояние ошибки загрузки с кнопкой «Повторить» (тик. 1798490804, вопрос 5а).
+  const renderErrorState = () => (
+    <View style={styles.emptyState}>
+      <Text style={[styles.emptyIcon]}>⚠️</Text>
+      <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+        {loadError}
+      </Text>
+      <TouchableOpacity
+        style={[styles.createGroupBtn, { backgroundColor: colors.accent }]}
+        onPress={() => {
+          setLoadError(null);
+          fetchContacts();
+          fetchBlocked();
+        }}
+      >
+        <Text style={styles.createGroupBtnText}>Повторить</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   const renderContent = () => {
+    if (loadError) return renderErrorState();
     switch (activeTab) {
       case 'contacts': return renderContactsTab();
       case 'groups': return renderGroupsTab();
