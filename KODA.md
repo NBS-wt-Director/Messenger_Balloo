@@ -183,7 +183,12 @@ pnpm docker:logs
 - **Скругления (border-radius) не используются:** глобальный токен `--radius: 0`;
   вместо скруглений — полигоны (clip-path, восьми-/шестнадцатиугольники,
   утилиты `.poly-8`/`.poly-16` в `packages/ui/src/styles/polygons.css`).
+  `50%`/`999px` допустимы только для круглых точек, аватарок и статусов.
   Новые файлы — без border-radius.
+  **`.poly-16` — зарезервировано, 0 применений в коде**, применяется по мере
+  касания файла (решение 12б, тик. `1798490801`); проверка:
+  `grep -rn "poly-16" packages/ --include=*.tsx --include=*.ts --include=*.css | grep -v /dist/ | grep -v polygons.css`
+  (ожидаемо — пусто).
 - **web-admin — только русский** (решение владельца 28.12.2026, вопрос 12):
   I18nProvider не вводится, переключатели языка в админке не добавляются,
   `lang` фиксирован `ru`.
@@ -254,8 +259,9 @@ pnpm docker:logs
 > ```
 >
 > `BUILD_TAG` обязан быть задан **в обеих** командах: защита `STALE_ASSETS`
-> (`docker/Dockerfile.web:173`) при незаполненном `BUILD_TAG` сравнивает `unknown`
-> с `unknown` и молча проходит. Правки в `packages/ui/*` требуют пересборки и
+> (`docker/Dockerfile.web`, номер строки — `grep -n "STALE_ASSETS" docker/Dockerfile.web`)
+> при незаполненном `BUILD_TAG` сравнивает `unknown` с `unknown` и молча проходит.
+> Правки в `packages/ui/*` требуют пересборки и
 > `web-nodes` (их импортирует `web-admin`).
 >
 > Маркер «новый код доехал» — хэш `assets/index-*.js` в `curl -s http://127.0.0.1:8090/`
@@ -293,11 +299,23 @@ prune -a`; миграции/`prisma db push` «на всякий случай».
 
 | Файл | Что содержит | В git? |
 |---|---|---|
-| `docker/prod/.env.production` | переменные продакшена (домены, `DATABASE_URL`, `REDIS_URL`, SMTP, OAuth, `VAPID_*`, ключи) | ❌ (секретный, на сервере) |
+| `docker/prod/.env.production` | переменные продакшена (домены, `DATABASE_URL`, `REDIS_URL`, SMTP, OAuth, `VAPID_*`, ключи) | ✅ **да, файл в git** (проверка: `git ls-files docker/prod/.env.production`) |
 | `.env.production.example` | список ключей с пустыми значениями и комментариями «где взять» | ✅ |
 | `.env.example` | пример ENV для разработки | ✅ |
 
-Секреты генерируются на сервере, не хранятся в репозитории и не передаются в чат.
+**Факт (решение 3, вопрос 8а):** `docker/prod/.env.production` **хранится в
+репозитории** — это не «секретный файл вне git». В `.gitignore` соответствующая
+строка закомментирована с пометкой «`.env.production` — коммитится (для деплоя на
+сервер)». Проверка: `git ls-files docker/prod/.env.production`.
+
+**Секреты не трогаем до 1000 пользователей** (решение 3): ротация ключей,
+вынос в secret-manager, перенос файла из git — не делаем и не предлагаем.
+
+> ⚠️ **Запрещено на прод-сервере:** `git checkout -- .`, `git checkout .`,
+> `git restore .`, `git clean -fd`, `git reset --hard`. На сервере
+> `docker/prod/.env.production` и другие untracked-файлы живут в рабочем дереве и
+> будут молча перезаписаны или удалены (тик. `1798387109`). Обновление кода —
+> только `git fetch origin` + `git checkout -B main origin/main`.
 
 ---
 
@@ -314,7 +332,8 @@ prune -a`; миграции/`prisma db push` «на всякий случай».
   к проду (read-only `curl`, `scripts/p37-prod-check.cjs`) или выводом сервера.
 - **Service API** — `/api/service/*` с заголовком `X-Service-Key` (`SERVICE_API_KEY`
   из `.env.production`): админские операции без сессии (уборка тестовых данных,
-  создание пользователей, контакты). Подключён в `routes/index.ts:93`.
+  создание пользователей, контакты). Подключён в `routes/index.ts`
+  (номер строки не фиксируем: `grep -n "api/service" packages/server/src/routes/index.ts`).
 - **Клиент `services/api.ts`:** `request()` НЕ ставит `Content-Type: application/json`,
   когда тело — `FormData` (загрузка файла/аватара/истории). Иначе глобальный
   `express.json()` парсит multipart как JSON и отдаёт `400` (тик. `1795381463`).
@@ -331,6 +350,8 @@ prune -a`; миграции/`prisma db push` «на всякий случай».
 - **Реальные данные прода:** пользователи `o8eryuhtin` (admin), `chiv2607`,
   `lev224838` — не трогать. Тестовые чаты/пользователи удаляются скриптом тикета
   `1795254659` (порядок: сначала чаты, потом пользователи).
-- **Масштаб (на 23.11.2026):** Prisma — 82 модели, 22 миграции; миграции только
-  аддитивные, диапазоны деплоя часто идут без миграций (проверять
+- **Масштаб:** цифры не фиксируем — они устаревают; замерять на месте:
+  `grep -c "^model " packages/shared/prisma/schema.prisma` (модели),
+  `ls packages/shared/prisma/migrations | wc -l` (миграции).
+  Миграции только аддитивные, диапазоны деплоя часто идут без миграций (проверять
   `git diff --stat <a>..<b> -- packages/shared/prisma`).

@@ -57,4 +57,4 @@
 - Октагон-аватары (clip-path: var(--octagon-clip-stories))
 - Story viewer: чёрный фон, белые элементы
 - Без border-radius
-- 3 темы: dark, light, russian
+- 4 темы: dark, light, russian, ural

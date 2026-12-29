@@ -54,4 +54,4 @@
 - Аватары — октагон, двойная рамка
 - Chip: accent (принят) / danger (пропущен)
 - Без border-radius
-- 3 темы: dark, light, russian
+- 4 темы: dark, light, russian, ural

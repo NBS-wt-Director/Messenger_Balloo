@@ -16,10 +16,10 @@
 - `TwoFactorSetup` (десктоп-адаптация компонента balloo.su)
 
 ## API
-- `POST /auth/2fa/setup`
-- `POST /auth/2fa/verify`
-- `DELETE /auth/2fa`
-- `POST /auth/2fa/backup-codes/regenerate`
+- `POST /auth/2fa/send-code` — код на email (основной способ)
+- `POST /auth/2fa/verify` — подтверждение кода при входе
+- `POST /auth/2fa/enable` → `POST /auth/2fa/verify-enable` — TOTP (фолбэк)
+- `POST /auth/2fa/disable` — отключить 2FA
 
 ## Технологии
 - Electron / Tauri

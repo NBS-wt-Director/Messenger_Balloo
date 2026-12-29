@@ -41,7 +41,7 @@
 - Оффлайн-кэш: кэш сообщений, авто-очистка, очередь отправки
 
 #### 🎨 Оформление
-- 3 темы: 🌙 Тёмная (активна), ☀️ Светлая, 🇷🇺 Российская
+- 4 темы: 🌙 Тёмная (активна), ☀️ Светлая, 🇷🇺 Российская, 💚 Уральская
 - `setTheme('dark'|'light'|'russian')`
 
 #### 🌍 Язык
@@ -67,13 +67,14 @@
 - Мультиаккаунт: Иван (активный), Баллоо Блог, Рабочий
 - «+ Добавить аккаунт»
 
-#### 🔐 Безопасность (2FA) — EMAIL-КОД, НЕ TOTP
+#### 🔐 Безопасность (2FA) — ОСНОВНОЙ СПОСОБ: КОД НА EMAIL
 - 2FA через email (switch)
 - Email для получения кода (input)
 - «📧 Отправить код» — `send2FACode()`
 - Код подтверждения (input)
 - Отключение 2FA — подтверждение email-кодом — `disable2FA()`
-- **Без QR-кода, без TOTP, без backup-кодов**
+- QR-код, TOTP-секрет и backup-коды на экран **не выводятся**: TOTP/backup —
+  рабочий фолбэк сервера (`services/authService.ts`), но не сценарий UI
 
 #### 💾 Оффлайн-кэш
 - Настройки кэширования (4 switch)
@@ -117,12 +118,12 @@
 - `disable2FA()` — отключение 2FA (подтверждение email-кодом)
 - `setTheme(theme)` — переключение темы
 
-### API (2FA — email-код, не TOTP)
+### API (2FA — основной способ: код на email)
 - `POST /api/auth/2fa/send-code` — отправить email-код
 - `POST /api/auth/2fa/verify` — подтвердить код
-- `DELETE /api/auth/2fa` — отключить 2FA
-- **Нет** `POST /api/auth/2fa/setup` (TOTP)
-- **Нет** backup-кодов
+- `POST /api/auth/2fa/disable` — отключить 2FA
+- Фолбэк (на экран не выводится): `POST /api/auth/2fa/enable` →
+  `POST /api/auth/2fa/verify-enable` — TOTP с `qrCodeUrl` и `backupCodes`
 
 ## Адаптация под mobile
 
@@ -134,7 +135,7 @@
 | — | tabbar внизу (Настройки активна) |
 
 ## Темы
-- 3 темы: dark, light, russian (через `setTheme()`)
+- 4 темы: dark, light, russian, ural (через `setTheme()`)
 
 ## Технологии
 - Expo (React Native)

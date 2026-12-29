@@ -122,9 +122,9 @@
 | `2_01_05` | `POST` | `/auth/logout` | Выход (текущее устройство) | `JWT` |
 | `2_01_06` | `POST` | `/auth/password-reset/request` | Запрос восстановления пароля (письмо) | `Public` |
 | `2_01_07` | `POST` | `/auth/password-reset/confirm` | Установка нового пароля по коду | `Public` |
-| `2_01_08` | `POST` | `/auth/2fa/enable` | Включение 2FA (TOTP), выдача секрета и QR | `JWT` |
+| `2_01_08` | `POST` | `/auth/2fa/enable` | Включение 2FA (TOTP — фолбэк), выдача секрета и QR | `JWT` |
 | `2_01_09` | `POST` | `/auth/2fa/verify` | Подтверждение кода 2FA (при входе или включении) | `Public` |
-| `2_01_10` | `DELETE` | `/auth/2fa` | Отключение 2FA | `JWT` |
+| `2_01_10` | `POST` | `/auth/2fa/disable` | Отключение 2FA | `JWT` |
 | `2_01_11` | `GET` | `/auth/accounts` | Список привязанных аккаунтов (мультиаккаунт) | `JWT` |
 | `2_01_12` | `POST` | `/auth/accounts/switch` | Переключение активного аккаунта | `JWT` |
 | `2_01_13` | `POST` | `/ban/appeal` | Обжалование бана (экран 1_00_08) | `Public` |
@@ -357,11 +357,11 @@ _нет_
 
 **Ошибки:** `UNAUTHORIZED (неверный код)`, `RATE_LIMITED`
 
-### `DELETE /auth/2fa`
+### `POST /auth/2fa/disable`
 
 **ID:** `2_01_10` · **Авторизация:** `JWT`
 
-Отключение 2FA
+Отключение 2FA (подтверждение email-кодом)
 
 **Тело запроса:**
 
@@ -2080,7 +2080,7 @@ _нет_
 | `2_01_79` | `POST` | `/support/tickets` | Создать обращение в поддержку | `JWT` |
 | `2_01_80` | `GET` | `/support/tickets/{ticketId}/messages` | Переписка с поддержкой | `JWT` |
 | `2_01_81` | `GET` | `/bots` | Каталог ботов | `JWT` |
-| `2_01_82` | `POST` | `/bots/{botId}/start` | Начать диалог с ботом | `JWT` |
+| `2_01_82` | `POST` | `/api/v1/bots/:token/sendMessage` | Отправить сообщение от имени бота (внешний Bot API) | `Bot token` |
 | `2_01_83` | `GET` | `/donate/tiers` | Тарифы доната (seed) | `Public` |
 | `2_01_84` | `POST` | `/donate/checkout` | Создать платёж/подписку доната | `JWT` |
 | `2_01_85` | `GET` | `/donate/my` | Мои донаты и подписки (1_01_31) | `JWT` |
@@ -2218,25 +2218,35 @@ _нет_
 }
 ```
 
-### `POST /bots/{botId}/start`
+### `POST /api/v1/bots/:token/sendMessage`
 
-**ID:** `2_01_82` · **Авторизация:** `JWT`
+**ID:** `2_01_82` · **Авторизация:** `Bot token` (в пути `:token` либо
+`Authorization: Bearer <token>` — `packages/server/src/routes/botApi.ts`)
 
-Начать диалог с ботом
+Отправить сообщение от имени бота. Внешний Bot API; updates доставляются
+webhook'ом на `bot.webhookUrl`, long polling не реализован. Родственный
+эндпоинт чтения — `GET /api/v1/bots/:token/messages`.
 
 **Тело запроса:**
 
-_нет_
-
-**Успешный ответ:**
-
 ```json
 {
-  "chat": "Chat"
+  "content": "string (обязательно)",
+  "chatId": "string (по умолчанию — группа бота)",
+  "replyToId": "string (опционально)",
+  "type": "string (опционально)"
 }
 ```
 
-**Ошибки:** `NOT_FOUND`
+**Успешный ответ:** `201 Created` — объект `Message`
+
+```json
+{
+  "message": "Message"
+}
+```
+
+**Ошибки:** `401 unauthorized` (неверный токен), `403 forbidden`, `400 bad_request`
 
 ### `GET /donate/tiers`
 

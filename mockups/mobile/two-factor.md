@@ -3,7 +3,10 @@
 **ID:** `1_08_04`  
 **Узел:** `у_08` — mobile (сборные мобильные макеты)  
 **Web-источник:** `balloo-su/two-factor.html`  
-**ВАЖНО:** 2FA через **email-код** (не TOTP, без QR-кода, без backup-кодов)
+**ВАЖНО:** основной способ 2FA — **код входа на email**. TOTP/QR/backup-коды —
+рабочий **фолбэк** (реализованы в `packages/server/src/services/authService.ts`,
+эндпоинты `POST /auth/2fa/enable`, `POST /auth/2fa/verify-enable`), но на экран
+макетом не выводятся.
 
 ## Описание
 
@@ -34,19 +37,23 @@
 - После отправки кода ссылка «Отправить снова» блокируется на 60 секунд
 - Обратный отсчёт отображается в тексте ссылки
 
-## API-зависимости (email-code, НЕ TOTP)
+## API-зависимости (основной способ — email-код)
 
 | Метод | Эндпоинт | Описание |
 |---|---|---|
-| `POST` | `/auth/2fa/send-code` | Отправить 6-значный код на email |
-| `POST` | `/auth/2fa/verify` | Подтвердить код (email + code) |
-| `DELETE` | `/auth/2fa` | Отключить 2FA (подтверждение email-кодом) |
+| `POST` | `/auth/2fa/send-code` | Отправить 6-значный код на email (основной способ) |
+| `POST` | `/auth/2fa/verify` | Подтвердить код при входе (email + code) |
+| `POST` | `/auth/2fa/disable` | Отключить 2FA (подтверждение email-кодом) |
 
-**Удалено (не используется):**
-- ~~`POST /auth/2fa/setup`~~ — TOTP setup удалён
-- ~~`POST /auth/2fa/backup-codes/regenerate`~~ — backup-коды не нужны
-- ~~QR-код аутентификатора~~ — удалён
-- ~~Backup-коды (6×2 сетка)~~ — удалён
+**Фолбэк (реализован, на экран макета не выводится):**
+
+- `POST /auth/2fa/enable` → `POST /auth/2fa/verify-enable` — подключение TOTP,
+  в ответе `qrCodeUrl` (`otpauth://totp/...`) и `backupCodes`.
+- При входе принимается и email-код, и TOTP, и backup-код
+  (`services/authService.ts`: «TOTP и backup-коды остаются рабочим фолбэком»).
+
+**Не выводится на экран макета:** QR-код аутентификатора, сетка backup-кодов
+(6×2), отдельный шаг «TOTP setup» — это фолбэк-путь, а не основной сценарий.
 
 ## Навигация
 - Аватар в topbar → `profile.html`
@@ -57,6 +64,6 @@
 | Web | Mobile |
 |---|---|
 | sidebar + content layout | single-column в phone-frame |
-| TOTP setup с QR | email-код (без QR, без backup) |
-| 3 шага (QR → код → backup) | 2 шага (email → код) |
+| TOTP setup с QR (фолбэк) | email-код — основной способ, QR не показывается |
+| 3 шага (QR → код → backup) | 2 шага (email → код); backup-коды — фолбэк, на экран не выводятся |
 | отключение по паролю | отключение по email-коду |

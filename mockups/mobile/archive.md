@@ -45,5 +45,5 @@
 - Дизайн-система: `mockups/assets/common.css`
 - Аватары — октагон (clip-path), двойная рамка
 - Без border-radius (кроме switch и аватарок)
-- 3 темы: dark, light, russian
+- 4 темы: dark, light, russian, ural
 - Tabbar: активный элемент — accent-цвет

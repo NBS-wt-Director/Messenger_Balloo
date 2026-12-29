@@ -78,5 +78,5 @@
 - Дизайн-система: `mockups/assets/common.css`
 - Пузыри: clip-path bubble-sender / bubble-receiver (без скруглений)
 - Аватары — октагон, двойная рамка
-- 3 темы: dark, light, russian
+- 4 темы: dark, light, russian, ural
 - Шрифт: Inter / Manrope

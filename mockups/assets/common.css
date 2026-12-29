@@ -826,7 +826,8 @@ img { max-width: 100%; display: block; }
   /* Рамка кнопкам (тик. 1796322339) — --border-strong, т.к. --border-color на
      dark-теме (alpha 0.08) не читается */
   border: 1px solid var(--border-strong);
-  border-radius: 3px;
+  /* Без скруглений (решение 11а): --radius: 0, «мягкие» формы — полигоны */
+  border-radius: 0;
   color: var(--text-secondary);
   cursor: pointer;
   transition: color 0.15s, background 0.15s, border-color 0.15s;
@@ -2251,7 +2252,8 @@ img { max-width: 100%; display: block; }
 .balloo-footer__copyright {
   /* Рамка кнопке (тик. 1796322339) */
   border: 1px solid var(--border-strong);
-  border-radius: 3px;
+  /* Без скруглений (решение 11а) */
+  border-radius: 0;
   padding: 3px 8px;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
@@ -2720,7 +2722,8 @@ html {
   border-left: none;
   border-right: none;
   border-top: 1px solid var(--border-strong);
-  border-radius: 12px 12px 0 0;
+  /* Без скруглений (решение 11а): верхние углы листа — прямые */
+  border-radius: 0;
   transform: translateY(100%);
 }
 

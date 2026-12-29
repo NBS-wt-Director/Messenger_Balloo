@@ -20,13 +20,15 @@
 - Опасные действия — red border (--danger)
 
 ## Компоненты (React)
-- `TwoFactorSetup` — QR-код TOTP + backup-коды + отключение
+- `TwoFactorSetup` — основной сценарий: email-код (отправка, ввод, отключение);
+  QR/TOTP/backup-коды — фолбэк сервера, на экран не выводятся
 
 ## API
-- `POST /auth/2fa/setup` — инициализация 2FA (возвращает QR + secret)
-- `POST /auth/2fa/verify` — подтверждение 2FA-кода при входе/настройке
-- `DELETE /auth/2fa` — отключить 2FA (требует пароль/код)
-- `POST /auth/2fa/backup-codes/regenerate` — перегенерация backup-кодов
+- `POST /auth/2fa/send-code` — отправить 6-значный код на email (основной способ)
+- `POST /auth/2fa/verify` — подтверждение кода при входе
+- `POST /auth/2fa/enable` → `POST /auth/2fa/verify-enable` — подключение TOTP
+  (фолбэк; в ответе `qrCodeUrl` + `backupCodes`)
+- `POST /auth/2fa/disable` — отключить 2FA (подтверждение email-кодом)
 
 ## Адаптивность
 - Desktop: page-container--narrow, сайдбар слева

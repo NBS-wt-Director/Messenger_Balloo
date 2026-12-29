@@ -54,4 +54,4 @@
 - Цитируемое сообщение: border-left 3px danger
 - Radio: accent-фон при выборе, ✓ внутри
 - Без border-radius
-- 3 темы: dark, light, russian
+- 4 темы: dark, light, russian, ural

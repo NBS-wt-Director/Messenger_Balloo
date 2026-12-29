@@ -251,14 +251,14 @@
 - group-create.html, poll-editor.html → Чаты (или без активного)
 
 **API-зависимости этого тикета:**
-- 2FA вкладка в settings использует: `POST /auth/2fa/send-code`, `POST /auth/2fa/verify`, `DELETE /auth/2fa` (email-код, не TOTP)
+- 2FA вкладка в settings использует: `POST /auth/2fa/send-code`, `POST /auth/2fa/verify`, `POST /auth/2fa/disable` (основной способ — email-код; TOTP/QR/backup — фолбэк сервера, на экран не выводятся)
 - Экспорт чата группы: `GET /api/v1/groups/:id/export` (`format=json|csv|html|pdf`; PDF — puppeteer, по умолчанию всем членам группы, `exportAccess='mods'` — админ/модератор) (решение владельца 23.12.2026, тик. 1798026591, уточнение 32.2)
 - Экспорт чата: `GET /chats/:id/export?format=json|csv|html|pdf` (PDF — puppeteer)
 - `POST /users/me` — обновление профиля (имя, био, статус, аватар, язык, тема)
 - `POST /attachments/cloud` — загрузка на Yandex Disk / Mail.ru Cloud
 
 **Особенности:**
-- `settings.html` — скопировать все табы и switch-компоненты из web. Вкладка 2FA — **email-код (не TOTP)**, без QR и backup-кодов
+- `settings.html` — скопировать все табы и switch-компоненты из web. Вкладка 2FA — **основной способ: код на email**; QR/TOTP/backup-коды на экран не выводятся (фолбэк сервера)
 - `group-create.html` — тип группы = выпадающий список (не радио-кнопки); автогенерация аватарки = случайный градиентный фон + случайный символ; можно перегенерировать или загрузить свою; можно загрузить обложку; срок ссылки-приглашения (3 типа: бессрочный / срочный 1–90 дней / единоразовый) настраивается в «Приглашениях» и в настройках группы (решение владельца 23.12.2026, тик. 1798026591)
 - `poll-editor.html` — 5 типов интерактивов: опрос, квиз, активный список, пассивный список, персонали
 
@@ -282,9 +282,9 @@
 **Topbar:** ДА на всех (с dropdown, аватаром, lang/theme toggle).
 
 **API-зависимости этого тикета:**
-- **2FA: email-код (не TOTP).** Эндпоинты: `POST /auth/2fa/send-code` (отправить код), `POST /auth/2fa/verify` (подтвердить), `DELETE /auth/2fa` (отключить).
-- **Нет** `POST /auth/2fa/setup` (TOTP setup) — удалён
-- **Нет** `POST /auth/2fa/backup-codes/regenerate` — удалён (backup-коды не нужны)
+- **2FA: основной способ — код на email.** Эндпоинты: `POST /auth/2fa/send-code` (отправить код), `POST /auth/2fa/verify` (подтвердить), `POST /auth/2fa/disable` (отключить).
+- **Фолбэк (есть на сервере, на экран не выводится):** `POST /auth/2fa/enable` → `POST /auth/2fa/verify-enable` — TOTP с `qrCodeUrl` и `backupCodes`
+- QR-код и сетка backup-кодов в UI не показываются: TOTP/backup — резервный путь входа, а не сценарий настройки
 - Капча: собственная серверная генерация (не reCAPTCHA/hCaptcha)
 - Rate limiting: 5 попыток/мин на login, капча после 3 неудач
 - OAuth: Яндекс, Mail.ru, Rambler (redirect URI `/api/auth/oauth/<provider>/callback`)
@@ -293,7 +293,7 @@
 
 **Особенности:**
 - `password-reset.html` — капча: 6 кириллических символов, случайный наклон (до 45°), градиентный фон, градиент символов (один тон совпадает с фоном), кнопка «Другой»
-- `two-factor.html` — **2FA через email-код (не TOTP).** Сервер отправляет код на email, пользователь вводит его. Нет QR-кода, нет backup-кодов. Отключение — подтверждение email-кодом. Это вкладка в settings.
+- `two-factor.html` — **основной способ 2FA — код на email.** Сервер отправляет код на email, пользователь вводит его. QR-код и backup-коды на экран не выводятся (TOTP/backup — фолбэк сервера). Отключение — подтверждение email-кодом. Это вкладка в settings.
 - `login.html` — скопировать OAuth-кнопки (Яндекс, Mail.ru, Rambler), QR-вход
 
 ---
@@ -382,7 +382,7 @@
 - Остальные — single-column (форма по центру) или sidebar+content
 
 **API-зависимости этого тикета:**
-- **2FA вкладка в settings:** `POST /auth/2fa/send-code` (отправить email-код), `POST /auth/2fa/verify` (подтвердить), `DELETE /auth/2fa` (отключить). **Нет** TOTP setup, **нет** backup-кодов.
+- **2FA вкладка в settings:** `POST /auth/2fa/send-code` (отправить email-код), `POST /auth/2fa/verify` (подтвердить), `POST /auth/2fa/disable` (отключить). Основной способ — email-код; TOTP/QR/backup-коды — фолбэк сервера, на экран не выводятся.
 - `POST /api/v1/groups` — создание группы (MVP1: ordinary/public/media/corporate; topic — v2) (решение владельца 23.12.2026, тик. 1798026591)
 - `POST /api/v1/groups/:id/polls` — создание опроса/квиза/списка/персонали
 - `PATCH /users/me` — обновление профиля
@@ -395,7 +395,7 @@
 
 **Особенности:**
 - `group-create.html` — тип группы = выпадающий список; автогенерация аватарки; обложка; срок ссылки-приглашения (3 типа срока, только slug) настраивается в «Приглашениях» и в настройках группы (решение владельца 23.12.2026, тик. 1798026591)
-- `settings.html` — скопировать все табы: уведомления, приватность, темы, языки, медиа, устройства, аккаунты, 2FA (email-код, не TOTP)
+- `settings.html` — скопировать все табы: уведомления, приватность, темы, языки, медиа, устройства, аккаунты, 2FA (основной способ — код на email)
 - `my-donates.html` — публичная видимость: имя, уровень, общая сумма, кол-во; скрыто: email, точные суммы, ID
 
 ---

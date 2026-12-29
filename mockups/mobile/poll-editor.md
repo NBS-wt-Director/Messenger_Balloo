@@ -80,7 +80,7 @@
 | — | tabbar внизу (Чаты активна) |
 
 ## Темы
-- 3 темы: dark, light, russian (через `data-theme-toggle`)
+- 4 темы: dark, light, russian, ural (через `data-theme-toggle`)
 
 ## Технологии
 - Expo (React Native)
