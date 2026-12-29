@@ -97,9 +97,8 @@ export function useExpoNavigation(): ExpoNavigationShim {
         case 'ContactsTab':
           router.push('/contacts');
           break;
-        case 'BlogTab':
-          router.push('/blog');
-          break;
+        // BlogTab убран из MVP1 (тик. 1798490806, вопрос 21а) — переход ведёт
+        // в default-ветку («Экран недоступен»).
         case 'SettingsTab':
         case 'Settings':
           router.push({ pathname: '/settings', params: { tab: str(params?.tab) } });
@@ -120,22 +119,9 @@ export function useExpoNavigation(): ExpoNavigationShim {
         case 'Stories':
           router.push('/stories');
           break;
-        case 'BlogPost':
-          router.push({
-            pathname: '/blog-post',
-            params: { postId: str(params?.postId), postTitle: str(params?.postTitle) },
-          });
-          break;
-        case 'Knowledge':
-        case 'KnowledgePage':
-          router.push({
-            pathname: '/knowledge',
-            params: { pageId: str(params?.pageId), pageTitle: str(params?.pageTitle) },
-          });
-          break;
-        case 'Hiring':
-          router.push('/hiring');
-          break;
+        // BlogPost / Knowledge / KnowledgePage / Hiring — выведены из MVP1
+        // (тик. 1798490806, вопрос 21а): переходы убраны, экраны остаются в
+        // src/screens/; вызовы попадут в default-ветку («Экран недоступен»).
 
         // --- Устройства ---
         case 'Devices':

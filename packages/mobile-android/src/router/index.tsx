@@ -1,6 +1,8 @@
 // Expo Router — mobile navigation
-// Stack-based navigation with auth guard + bottom tabs (Chats, Contacts, Blog, Settings)
-// Stack navigator for detail screens (ChatView, ChannelView, CreateGroup, BlogPost, KnowledgePage, Stories, Search)
+// Stack-based navigation with auth guard + bottom tabs (Chats, Contacts, Settings)
+// Stack navigator for detail screens (ChatView, ChannelView, CreateGroup, Stories, Search)
+// Тик. 1798490806 (вопрос 21а): вкладки Blog/Knowledge/Hiring выведены из MVP1 —
+// экраны остаются в src/screens/, маршруты убраны из таб-бара и стека.
 
 import React from 'react';
 import { useAuthStore } from '../store/authStore';
@@ -26,9 +28,8 @@ import ProfileScreen from '../screens/ProfileScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import ContactsScreen from '../screens/ContactsScreen';
 import CreateGroupScreen from '../screens/CreateGroupScreen';
-import BlogScreen from '../screens/BlogScreen';
-import KnowledgeScreen from '../screens/KnowledgeScreen';
-import HiringScreen from '../screens/HiringScreen';
+// BlogScreen / KnowledgeScreen / HiringScreen — выведены из MVP1 (тик. 1798490806):
+// импорты убраны, экраны остаются в src/screens/.
 
 // New screens (тик. 1792160026)
 import CallHistoryScreen from '../screens/CallHistoryScreen';
@@ -62,8 +63,6 @@ export type MainStackParamList = {
   Search: undefined;
   Stories: undefined;
   CreateGroup: undefined;
-  BlogPost: { postId: string; postTitle: string };
-  KnowledgePage: { pageId: string; pageTitle: string };
   Donate: undefined;
   MyDonates: undefined;
   Devices: undefined;
@@ -85,7 +84,6 @@ export type MainStackParamList = {
 export type TabParamList = {
   ChatsTab: undefined;
   ContactsTab: undefined;
-  BlogTab: undefined;
   SettingsTab: undefined;
 };
 
@@ -137,11 +135,6 @@ function MainTabNavigator() {
         options={{ tabBarLabel: '👥 Контакты' }}
       />
       <Tab.Screen
-        name="BlogTab"
-        component={BlogScreen}
-        options={{ tabBarLabel: '📝 Блог' }}
-      />
-      <Tab.Screen
         name="SettingsTab"
         component={SettingsScreen}
         options={{ tabBarLabel: '⚙ Настройки' }}
@@ -159,8 +152,6 @@ function MainNavigator() {
       <MainStack.Screen name="Search" component={SearchScreen} />
       <MainStack.Screen name="Stories" component={StoriesScreen} />
       <MainStack.Screen name="CreateGroup" component={CreateGroupScreen} />
-      <MainStack.Screen name="BlogPost" component={BlogScreen} />
-      <MainStack.Screen name="KnowledgePage" component={KnowledgeScreen} />
       <MainStack.Screen name="Donate" component={DonateScreen} />
       <MainStack.Screen name="MyDonates" component={MyDonatesScreen} />
       <MainStack.Screen name="Devices" component={MyDevicesScreen} />

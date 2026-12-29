@@ -39,9 +39,8 @@ export default function RootLayout() {
           <Stack.Screen name="donates" />
           <Stack.Screen name="create-group" />
           <Stack.Screen name="channel" />
-          <Stack.Screen name="blog-post" />
-          <Stack.Screen name="knowledge" />
-          <Stack.Screen name="hiring" />
+          {/* blog-post / knowledge / hiring — выведены из MVP1 (тик. 1798490806,
+              вопрос 21а): route-файлы удалены, экраны остаются в src/screens/. */}
           <Stack.Screen name="stories" />
           <Stack.Screen name="attachments" />
           <Stack.Screen name="poll" />

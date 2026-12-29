@@ -302,7 +302,9 @@ export default function BotsScreen() {
   "content": "Привет!"
 }`}
         </pre>
-        <a href="/docs" className="btn btn--tertiary">
+        {/* Тик. 1798490806 (вопрос 21а): внутренний /docs выведен из MVP1 —
+            ссылка ведёт на внешний домен документации. */}
+        <a href="https://docs.balloo.su" target="_blank" rel="noopener noreferrer" className="btn btn--tertiary">
           📚 Полная документация API →
         </a>
       </div>

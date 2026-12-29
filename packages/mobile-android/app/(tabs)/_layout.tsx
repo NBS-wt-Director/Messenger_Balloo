@@ -37,15 +37,9 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="blog"
-        options={{
-          title: 'Блог',
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 20 }}>📝</Text>
-          ),
-        }}
-      />
+      {/* Вкладка «Блог» убрана из MVP1 (тик. 1798490806, вопрос 21а):
+          route-файл app/(tabs)/blog.tsx удалён, экран остаётся в
+          src/screens/BlogScreen.tsx (blog.balloo.su — вне MVP1). */}
       <Tabs.Screen
         name="settings"
         options={{

@@ -59,9 +59,11 @@ const StoryCreateScreen = lazy(() => import('@/screens/stories/StoryCreateScreen
 // Тик. 1797139687: просмотрщик кадров в отдельном подокне (десктоп).
 const StoryViewerWindow = lazy(() => import('@/screens/stories/StoryViewerWindow'));
 const PollScreen = lazy(() => import('@/screens/polls/PollScreen'));
-const KnowledgeScreen = lazy(() => import('@/screens/knowledge/KnowledgeScreen').then((m) => ({ default: m.KnowledgeScreen })));
-const KnowledgePageScreen = lazy(() => import('@/screens/knowledge/KnowledgePageScreen').then((m) => ({ default: m.KnowledgePageScreen })));
-const EditPageScreen = lazy(() => import('@/screens/knowledge/EditPageScreen').then((m) => ({ default: m.EditPageScreen })));
+// Knowledge — выведено из MVP1 (тик. 1798490806, вопрос 21а): вызовы убраны,
+// экраны остаются в screens/knowledge/ (портал command.balloo.su — вне MVP1).
+// const KnowledgeScreen = lazy(() => import('@/screens/knowledge/KnowledgeScreen').then((m) => ({ default: m.KnowledgeScreen })));
+// const KnowledgePageScreen = lazy(() => import('@/screens/knowledge/KnowledgePageScreen').then((m) => ({ default: m.KnowledgePageScreen })));
+// const EditPageScreen = lazy(() => import('@/screens/knowledge/EditPageScreen').then((m) => ({ default: m.EditPageScreen })));
 const NotFoundScreen = lazy(() => import('@/screens/shared/NotFoundScreen'));
 // Тик. 1797603571: маршруты /403 и /500 — экраны уже существовали компонентами.
 const ForbiddenPage = lazy(() => import('@/pages/ForbiddenPage'));
@@ -88,10 +90,11 @@ const DonateScreen = lazy(() => import('@/screens/donate/DonateScreen').then((m)
 // const MyApplicationsScreen = lazy(() => import('@/screens/hiring/MyApplicationsScreen'));
 // const InterviewScreen = lazy(() => import('@/screens/hiring/InterviewScreen'));
 
-// Features screens — тикет №55
-const FeaturesListScreen = lazy(() => import('@/screens/features/FeaturesListScreen').then((m) => ({ default: m.FeaturesListScreen })));
-const FeatureCreateScreen = lazy(() => import('@/screens/features/FeatureCreateScreen').then((m) => ({ default: m.FeatureCreateScreen })));
-const FeatureDetailScreen = lazy(() => import('@/screens/features/FeatureDetailScreen').then((m) => ({ default: m.FeatureDetailScreen })));
+// Features screens — тикет №55. Выведено из MVP1 (тик. 1798490806, вопрос 21а):
+// вызовы убраны, экраны остаются в screens/features/ (витрина features.balloo.su).
+// const FeaturesListScreen = lazy(() => import('@/screens/features/FeaturesListScreen').then((m) => ({ default: m.FeaturesListScreen })));
+// const FeatureCreateScreen = lazy(() => import('@/screens/features/FeatureCreateScreen').then((m) => ({ default: m.FeatureCreateScreen })));
+// const FeatureDetailScreen = lazy(() => import('@/screens/features/FeatureDetailScreen').then((m) => ({ default: m.FeatureDetailScreen })));
 
 // History screens — тикет №56
 const HistoryScreen = lazy(() => import('@/screens/history/HistoryScreen').then((m) => ({ default: m.HistoryScreen })));
@@ -102,11 +105,12 @@ const CompareScreen = lazy(() => import('@/screens/history/CompareScreen').then(
 const DownloadScreen = lazy(() => import('@/screens/download/DownloadScreen').then((m) => ({ default: m.DownloadScreen })));
 const DownloadProgressScreen = lazy(() => import('@/screens/download/DownloadProgressScreen').then((m) => ({ default: m.DownloadProgressScreen })));
 
-// Docs screens — тикет №58
-const DocsScreen = lazy(() => import('@/screens/docs/DocsScreen').then((m) => ({ default: m.DocsScreen })));
+// Docs screens — тикет №58. Выведено из MVP1 (тик. 1798490806, вопрос 21а):
+// вызовы убраны, экран остаётся в screens/docs/ (docs.balloo.su — вне MVP1).
+// const DocsScreen = lazy(() => import('@/screens/docs/DocsScreen').then((m) => ({ default: m.DocsScreen })));
 
-// Specifity screens — тикет №59
-const SpecifityScreen = lazy(() => import('@/screens/specifity/SpecifityScreen').then((m) => ({ default: m.SpecifityScreen })));
+// Specifity screens — тикет №59. Выведено из MVP1 (тик. 1798490806, вопрос 21а).
+// const SpecifityScreen = lazy(() => import('@/screens/specifity/SpecifityScreen').then((m) => ({ default: m.SpecifityScreen })));
 
 // Calls — тикет 1792137287
 const CallsScreen = lazy(() => import('@/screens/calls/CallsScreen'));
@@ -655,23 +659,24 @@ export const router = createHashRouter([
         element: <BalanceScreen />,
       },
       // Blog (internal) — moved to blog-landing (public, тикет №60)
-      // Knowledge
-      {
-        path: 'knowledge',
-        element: <KnowledgeScreen />,
-      },
-      {
-        path: 'knowledge/page/:pageId',
-        element: <KnowledgePageScreen />,
-      },
-      {
-        path: 'knowledge/create',
-        element: <EditPageScreen />,
-      },
-      {
-        path: 'knowledge/edit/:pageId',
-        element: <EditPageScreen />,
-      },
+      // Knowledge — выведено из MVP1 (тик. 1798490806, вопрос 21а): маршруты
+      // убраны, экраны остаются в screens/knowledge/.
+      // {
+      //   path: 'knowledge',
+      //   element: <KnowledgeScreen />,
+      // },
+      // {
+      //   path: 'knowledge/page/:pageId',
+      //   element: <KnowledgePageScreen />,
+      // },
+      // {
+      //   path: 'knowledge/create',
+      //   element: <EditPageScreen />,
+      // },
+      // {
+      //   path: 'knowledge/edit/:pageId',
+      //   element: <EditPageScreen />,
+      // },
       // --- Hiring ---
       // тик. 1798401122: скрыто до переноса на command.balloo.su (вопрос 35 → «б»)
       // {
@@ -701,41 +706,43 @@ export const router = createHashRouter([
     ],
   },
 
-  // --- Features (узел 04) — тикет №55 ---
-  {
-    path: '/features',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <FeaturesListScreen />
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
-  {
-    path: '/features/create',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <PageChrome title="Новый фич-реквест">
-            <FeatureCreateScreen />
-          </PageChrome>
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
-  {
-    path: '/features/:id',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <PageChrome title="Фич-реквест">
-            <FeatureDetailScreen />
-          </PageChrome>
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
+  // --- Features (узел 04) — тикет №55. Выведено из MVP1 (тик. 1798490806,
+  // вопрос 21а): маршруты убраны, экраны остаются в screens/features/
+  // (витрина features.balloo.su). Несуществующий /features уходит в 404-splat.
+  // {
+  //   path: '/features',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <FeaturesListScreen />
+  //       </Suspense>
+  //     </ErrorBoundary>
+  //   ),
+  // },
+  // {
+  //   path: '/features/create',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <PageChrome title="Новый фич-реквест">
+  //           <FeatureCreateScreen />
+  //         </PageChrome>
+  //       </Suspense>
+  //     </ErrorBoundary>
+  //   ),
+  // },
+  // {
+  //   path: '/features/:id',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <PageChrome title="Фич-реквест">
+  //           <FeatureDetailScreen />
+  //         </PageChrome>
+  //       </Suspense>
+  //     </ErrorBoundary>
+  //   ),
+  // },
   // --- History (узел 05) — тикет №56 ---
   {
     path: '/history',
@@ -814,70 +821,73 @@ export const router = createHashRouter([
     ),
   },
 
-  // --- Docs (узел 07) — тикет №58 ---
-  // Тик. 1797603541 P-3: ссылки ведут на /docs — оставляем /doc алиасом.
-  {
-    path: '/doc',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <DocsScreen />
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
-  {
-    path: '/docs',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <DocsScreen />
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
-  {
-    path: '/doc/endpoint/:path',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <DocsScreen />
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
-  {
-    path: '/doc/ws',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <DocsScreen />
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
+  // --- Docs (узел 07) — тикет №58. Выведено из MVP1 (тик. 1798490806,
+  // вопрос 21а): маршруты /doc и /docs убраны, экран остаётся в screens/docs/
+  // (docs.balloo.su — вне MVP1). Тик. 1797603541 P-3 (/doc алиас) снят вместе
+  // с маршрутами. Несуществующий /docs уходит в 404-splat.
+  // {
+  //   path: '/doc',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <DocsScreen />
+  //       </Suspense>
+  //     </ErrorBoundary>
+  //   ),
+  // },
+  // {
+  //   path: '/docs',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <DocsScreen />
+  //       </Suspense>
+  //     </ErrorBoundary>
+  //   ),
+  // },
+  // {
+  //   path: '/doc/endpoint/:path',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <DocsScreen />
+  //       </Suspense>
+  //     </ErrorBoundary>
+  //   ),
+  // },
+  // {
+  //   path: '/doc/ws',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <DocsScreen />
+  //       </Suspense>
+  //     </ErrorBoundary>
+  //   ),
+  // },
 
-  // --- Specifity (узел 10) — тикет №59 ---
-  {
-    path: '/spec',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <SpecifityScreen />
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
-  {
-    path: '/spec/:nodeId/:screenId',
-    element: (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingFallback />}>
-          <SpecifityScreen />
-        </Suspense>
-      </ErrorBoundary>
-    ),
-  },
+  // --- Specifity (узел 10) — тикет №59. Выведено из MVP1 (тик. 1798490806,
+  // вопрос 21а): маршруты /spec убраны, экран остаётся в screens/specifity/.
+  // {
+  //   path: '/spec',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <SpecifityScreen />
+  //       </Suspense>
+ //     </ErrorBoundary>
+  //   ),
+  // },
+  // {
+  //   path: '/spec/:nodeId/:screenId',
+  //   element: (
+  //     <ErrorBoundary>
+  //       <Suspense fallback={<LoadingFallback />}>
+  //         <SpecifityScreen />
+  //       </Suspense>
+  //     </ErrorBoundary>
+  //   ),
+  // },
 
   // --- Blog Landing (узел 11) выведен из MVP1 — тик. 1795094088 ---
   // Маршруты /blog* удалены по решению владельца 19.11.2026; код экранов
