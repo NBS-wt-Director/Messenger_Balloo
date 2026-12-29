@@ -74,7 +74,9 @@ balloo/
 │   ├── web-features/      ← витрина фич (features.balloo.su)
 │   ├── web-history/       ← история версий (history.balloo.su)
 │   ├── web-download/      ← страница загрузок (download.balloo.su)
-│   ├── desktop/           ← Electron (main + React renderer)
+│   ├── desktop/           ← Electron-обёртка над web (решение 2б, тик. `1798490808`:
+│   │                          НЕ нативный клиент; рендер монтирует web-роутер
+│   │                          `@balloo/web/router`, своих экранов/роутера нет)
 │   ├── mobile-android/    ← Expo + React Native (Android)
 │   ├── mobile-ios/        ← Expo-конфиг (вне MVP1)
 │   └── downloads/         ← артефакты сборок для скачивания

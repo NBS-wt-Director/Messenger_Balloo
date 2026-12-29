@@ -27,6 +27,7 @@
       "@/components/*": ["../web/src/components/*"],
       "@/screens/*": ["../web/src/screens/*"],
       "@/layouts/*": ["../web/src/layouts/*"],
+      "@/pages/*": ["../web/src/pages/*"],
       "@/hooks/*": ["../web/src/hooks/*"],
       "@/services/*": ["../web/src/services/*"],
       "@/utils/*": ["../web/src/utils/*"],
