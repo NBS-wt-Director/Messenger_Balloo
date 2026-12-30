@@ -14,10 +14,12 @@ import { StoriesTray } from '@/components/stories/StoriesTray';
 import { AppTopbar } from '@/components/chrome/AppTopbar';
 import { AppFooter } from '@/components/chrome/AppFooter';
 import { sectionTitleForPath } from '@/components/chrome/sectionTitles';
+import { useI18n } from '@/components/providers/I18nProvider';
 
 function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useI18n();
   const isSidebarOpen = useUIStore((s) => s.isSidebarOpen);
   const setSidebarOpen = useUIStore((s) => s.setSidebarOpen);
   // U10: индикация новых историй на кнопке шапки
@@ -94,7 +96,7 @@ function MainLayout() {
           Заголовок — раздел текущего маршрута (тик. 1795292000);
           правый блок (колокольчик + аватар / «Войти») строит AppTopbar. */}
       <AppTopbar
-        title={sectionTitleForPath(location.pathname)}
+        title={sectionTitleForPath(location.pathname, t)}
         onToggleSidebar={() => setSidebarOpen(!isSidebarOpen)}
         sidebarOpen={isSidebarOpen}
         actions={
