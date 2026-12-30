@@ -8,6 +8,7 @@
 
 import React from 'react';
 import type { AuthUser } from '@/store/authStore';
+import { useI18n } from '@/components/providers/I18nProvider';
 
 interface UserCardProps {
   user: AuthUser;
@@ -18,6 +19,7 @@ interface UserCardProps {
 
 export function UserCard({ user, collapsed = false, onClick }: UserCardProps) {
   const displayName = user.displayName || user.username || 'User';
+  const { t } = useI18n();
   const initials = displayName
     .split(' ')
     .map((n) => n[0])
@@ -31,7 +33,7 @@ export function UserCard({ user, collapsed = false, onClick }: UserCardProps) {
       className="sidebar-user-card"
       onClick={onClick}
       title={collapsed ? displayName : undefined}
-      aria-label={`${displayName} — профиль`}
+      aria-label={t('sidebar.userProfile', { name: displayName })}
       style={{
         display: 'flex',
         alignItems: 'center',

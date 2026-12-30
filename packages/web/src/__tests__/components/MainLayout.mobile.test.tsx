@@ -11,9 +11,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { I18nProvider } from '@balloo/ui';
 import MainLayout from '@/layouts/MainLayout';
 import { useAuthStore } from '@/store/authStore';
-import { useUIStore } from '@/store/uiStore';
+import { useUIStore, useThemeLanguageStore } from '@/store/uiStore';
 import { useChatStore } from '@/store/chatStore';
 
 // Истории/чаты в шапке и сайдбаре дёргают API — тест идёт без сервера:
@@ -50,6 +51,7 @@ function setViewport(width: number) {
 function renderLayout(initialPath: string) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
+      <I18nProvider>
       <Routes>
         {/* Layout-роут: MainLayout живёт на любом маршруте — как в App.tsx */}
         <Route element={<MainLayout />}>
@@ -59,6 +61,7 @@ function renderLayout(initialPath: string) {
           <Route path="*" element={<div data-testid="outlet">OTHER</div>} />
         </Route>
       </Routes>
+      </I18nProvider>
     </MemoryRouter>
   );
 }
@@ -71,6 +74,9 @@ describe('MainLayout — мобильная левая панель (тик. 179
     useAuthStore.setState({ user: user as never, isAuthenticated: true });
     useChatStore.setState({ chats: [], messages: {}, typingUsers: {} } as never);
     useUIStore.getState().setSidebarOpen(false);
+    // i18n (тик. 1798401130 Ф1): метки сайдбара — через t(); в тестах фиксируем ru
+    // Язык живёт в @balloo/ui useUIStore (web uiStore реэкспортирует его как useThemeLanguageStore)
+    useThemeLanguageStore.getState().setLanguage('ru');
     setViewport(375);
   });
 

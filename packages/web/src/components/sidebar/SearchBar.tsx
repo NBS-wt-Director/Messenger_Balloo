@@ -2,14 +2,16 @@
 // Input с иконкой лупы
 
 import React, { useState } from 'react';
+import { useI18n } from '@/components/providers/I18nProvider';
 
 interface SearchBarProps {
   onSearch?: (query: string) => void;
   placeholder?: string;
 }
 
-export function SearchBar({ onSearch, placeholder = 'Поиск...' }: SearchBarProps) {
+export function SearchBar({ onSearch, placeholder }: SearchBarProps) {
   const [query, setQuery] = useState('');
+  const { t } = useI18n();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -41,7 +43,7 @@ export function SearchBar({ onSearch, placeholder = 'Поиск...' }: SearchBar
         type="text"
         value={query}
         onChange={handleChange}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('search.placeholder')}
         style={{
           flex: 1,
           background: 'transparent',

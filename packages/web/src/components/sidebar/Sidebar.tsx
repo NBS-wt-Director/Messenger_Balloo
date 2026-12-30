@@ -14,6 +14,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
 import { useStoriesStore } from '@/store/storiesStore';
 import { useIsMobile } from '@/hooks/useIsMobile';
+import { useI18n } from '@/components/providers/I18nProvider';
 import { UserCard } from './UserCard';
 import { NavItem } from './NavItem';
 import { SearchBar } from './SearchBar';
@@ -32,6 +33,8 @@ export function Sidebar() {
   // U10: бейдж новых историй
   const hasUnviewedStories = useStoriesStore((s) => s.hasUnviewed);
   const refreshStories = useStoriesStore((s) => s.refresh);
+  // i18n (тик. 1798401130 Ф1): метки навигации — ключи словаря
+  const { t } = useI18n();
 
   React.useEffect(() => { void refreshStories(); }, [refreshStories]);
 
@@ -52,17 +55,17 @@ export function Sidebar() {
   };
 
   const navItems = [
-    { icon: '💬', label: 'Чаты', path: '/chat' },
-    { icon: '👥', label: 'Контакты', path: '/contacts' },
+    { icon: '💬', label: t('section.chats'), path: '/chat' },
+    { icon: '👥', label: t('menu.contacts'), path: '/contacts' },
     // Истории и Приглашения — по запросу владельца (тик. 1795282577)
     // U10: бейдж, если есть непросмотренные истории.
-    { icon: '📷', label: 'Истории', path: '/stories', badge: hasUnviewedStories ? '•' : undefined },
-    { icon: '📨', label: 'Приглашения', path: '/invites' },
-    { icon: '📞', label: 'Звонки', path: '/calls' },
+    { icon: '📷', label: t('menu.stories'), path: '/stories', badge: hasUnviewedStories ? '•' : undefined },
+    { icon: '📨', label: t('menu.invites'), path: '/invites' },
+    { icon: '📞', label: t('section.calls'), path: '/calls' },
     // Боты (тик. 1798401132, шаг 4): управление ботами группы
-    { icon: '🤖', label: 'Боты', path: '/bots' },
-    { icon: '🎧', label: 'Поддержка', path: '/support' },
-    { icon: '⚙️', label: 'Настройки', path: '/settings' },
+    { icon: '🤖', label: t('bots'), path: '/bots' },
+    { icon: '🎧', label: t('menu.support'), path: '/support' },
+    { icon: '⚙️', label: t('menu.settings'), path: '/settings' },
   ];
 
   // Админка в левой панели НЕ показывается (U9, тик. 1795683301): она живёт
@@ -71,9 +74,9 @@ export function Sidebar() {
 
   // Legal nav items (visible only when sidebar is expanded)
   const legalItems = [
-    { icon: '📜', label: 'Правила', path: '/rules' },
-    { icon: '🔒', label: 'Конфиденциальность', path: '/privacy' },
-    { icon: '🍪', label: 'Cookies', path: '/cookies' },
+    { icon: '📜', label: t('footer.rules'), path: '/rules' },
+    { icon: '🔒', label: t('footer.privacy'), path: '/privacy' },
+    { icon: '🍪', label: t('footer.cookies'), path: '/cookies' },
   ];
 
   // Ширины: десктоп/планшет — 280px / 64px (как раньше), мобиле —
